@@ -5,8 +5,10 @@ import { cn } from "@/lib/cn";
 
 /** The text styles a line can stand for. */
 const SIZES = {
+	readout: "text-readout",
 	figure: "text-figure",
 	heading: "text-heading",
+	"body-lg": "text-body-lg",
 	body: "text-body",
 	label: "text-label",
 	caption: "text-caption",

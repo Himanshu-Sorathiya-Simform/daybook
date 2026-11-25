@@ -3,6 +3,9 @@ import type { CurrencyCode } from "@/lib/currency";
 import { type DailyOut, daysInMonth } from "@/lib/dashboard/figures";
 import { transactionsHref } from "@/lib/transactions/url";
 
+/** Which of the summary's two views of spending shows (BR-F08-29). */
+export type StripView = "daily" | "pace";
+
 /** Out for each day of `month`, the 1st first (BR-F08-30): the days `daily` has no entry for
  * are 0. `daily` also holds the month before, which is left out. */
 export function dayOuts(daily: readonly DailyOut[], month: Month): number[] {

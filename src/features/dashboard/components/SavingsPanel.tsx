@@ -9,6 +9,7 @@ import { PAGE_TEXT } from "../lib/messages";
 import { incomeHref } from "../lib/summary";
 import { FigureLink } from "./FigureLink";
 import { NetSavingsSplit } from "./NetSavingsSplit";
+import { FIGURES_GRID, SAVINGS_COLUMN } from "./summaryLayout";
 
 export type SavingsPanelProps = { data: DashboardAnswer; locale: PageLocale };
 
@@ -67,8 +68,8 @@ export function SavingsPanel({ data, locale }: Readonly<SavingsPanelProps>) {
 		},
 	];
 	return (
-		<div className="flex flex-col gap-6.5 pt-2">
-			<div className="grid grid-cols-[repeat(auto-fit,minmax(8.75rem,1fr))] gap-5">
+		<div className={SAVINGS_COLUMN}>
+			<div className={FIGURES_GRID}>
 				{figures.map(({ label, note, value }) => (
 					<div key={label}>
 						<div className="text-label text-ink-2">{label}</div>

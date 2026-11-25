@@ -40,8 +40,13 @@ export type DayStripProps = {
 const LABEL_H = 15;
 const BARS_H = 64;
 const BASELINE_AT = LABEL_H + BARS_H;
-/** The days that carry a number under the strip. */
-const AXIS_DAYS: ReadonlySet<number> = new Set([1, 8, 15, 22, 29]);
+/** The refunds row below the line, and the axis row under it. */
+const REFUNDS_H = 18;
+const AXIS_H = 14;
+/** The strip's whole height in pixels: a loading skeleton reserves exactly this much. */
+export const STRIP_HEIGHT = BASELINE_AT + 1.5 + REFUNDS_H + AXIS_H;
+/** The days that carry a number under the strip, and under the Pace chart (BR-F08-29). */
+export const AXIS_DAYS: ReadonlySet<number> = new Set([1, 8, 15, 22, 29]);
 
 /**
  * A month's daily spending (BR-F08-30): one bar for each day, Out above a line and refunds

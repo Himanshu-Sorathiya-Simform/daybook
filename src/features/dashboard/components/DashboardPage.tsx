@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { InvalidLinkNotice } from "@/components/feedback/InvalidLinkNotice";
 import { Section } from "@/components/surfaces/Section";
@@ -13,6 +15,7 @@ import { useDashboard } from "../hooks/useDashboard";
 import { useDashboardUrl } from "../hooks/useDashboardUrl";
 import { useMonthAnnouncement } from "../hooks/useMonthAnnouncement";
 import { PAGE_TEXT } from "../lib/messages";
+import type { StripView } from "../lib/summary";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { MonthSummary } from "./MonthSummary";
@@ -43,6 +46,9 @@ export function DashboardPage({ locale, className }: Readonly<DashboardPageProps
 	const known = query.data;
 	const failed = query.isError || (!data && query.fetchStatus === "paused");
 	const announcement = useMonthAnnouncement(url.month, locale.dateLocale);
+	// Daily or Pace stays while the page is open, across months, and starts on Daily after a
+	// reload (BR-F08-29, D-651). The summary below is remounted for each month, so it is kept here.
+	const [stripView, setStripView] = useState<StripView>("daily");
 
 	const body = () => {
 		if (failed) {
@@ -65,6 +71,8 @@ export function DashboardPage({ locale, className }: Readonly<DashboardPageProps
 				key={data.month}
 				data={data}
 				locale={locale}
+				stripView={stripView}
+				onStripViewChange={setStripView}
 			/>
 		);
 	};

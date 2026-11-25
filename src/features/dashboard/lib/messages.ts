@@ -22,6 +22,9 @@ export const PAGE_TEXT = {
 	previousDay: "Previous day",
 	nextDay: "Next day",
 	closeDay: "Close",
+	stripView: "Strip view",
+	daily: "Daily",
+	pace: "Pace",
 } as const;
 
 /** "Spent in November 2026 · to date" (BR-F08-07): `month` is the month control's label. */

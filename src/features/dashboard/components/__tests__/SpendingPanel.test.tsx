@@ -1,6 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+
+vi.mock("@/components/charts/Chart", () => import("./chartStub"));
 
 import { AppProviders } from "@/components/app/AppProviders";
 import { ok, route, testClient, testNetwork } from "@/hooks/__tests__/helpers";
@@ -12,10 +15,29 @@ import {
 	dayAnswer,
 	novemberAnswer,
 } from "../../lib/__tests__/fixtures";
+import type { StripView } from "../../lib/summary";
 import { SpendingPanel } from "../SpendingPanel";
 import { IN } from "./helpers";
 
 const network = testNetwork();
+
+/** The page's part: it holds Daily or Pace above the panel, which is remounted for each month
+ * (D-651), and hands the panel its view. */
+function Panel({
+	data,
+	locale = IN,
+}: Readonly<{ data: DashboardAnswer; locale?: typeof IN }>) {
+	const [view, setView] = useState<StripView>("daily");
+	return (
+		<SpendingPanel
+			key={data.month}
+			data={data}
+			locale={locale}
+			view={view}
+			onViewChange={setView}
+		/>
+	);
+}
 
 /** Serves each day's list: Amazon Prime on 12 October, nothing on any other day. */
 function days(
@@ -34,10 +56,7 @@ function renderPanel(data: DashboardAnswer = dashboardAnswer()) {
 			navigate={() => {}}
 			queryClient={testClient()}
 		>
-			<SpendingPanel
-				data={data}
-				locale={IN}
-			/>
+			<Panel data={data} />
 		</AppProviders>,
 	);
 	return { ...view, reads, user: userEvent.setup() };
@@ -149,7 +168,7 @@ describe("the strip and its hint (BR-F08-30)", () => {
 				navigate={() => {}}
 				queryClient={testClient()}
 			>
-				<SpendingPanel
+				<Panel
 					data={dashboardAnswer()}
 					locale={{ ...IN, numberLocale: "de-DE" }}
 				/>
@@ -336,6 +355,162 @@ describe("the day popover (BR-F08-31, AC-F08-16)", () => {
 	});
 });
 
+describe("Daily and Pace (BR-F08-29, AC-F08-28)", () => {
+	const radio = (name: string) => screen.getByRole("radio", { name });
+	const chart = () => screen.queryByTestId("chart");
+
+	test("a group named Strip view offers Daily and Pace, Daily chosen", () => {
+		renderPanel();
+		expect(screen.getByRole("radiogroup", { name: "Strip view" })).toBeVisible();
+		expect(radio("Daily")).toBeChecked();
+		expect(radio("Pace")).not.toBeChecked();
+		expect(chart()).toBeNull();
+	});
+
+	test("Pace swaps the strip and its hint for the chart and the sentence", async () => {
+		const { user } = renderPanel();
+		await user.click(radio("Pace"));
+		expect(screen.queryByRole("group", { name: "Daily spending" })).toBeNull();
+		expect(screen.queryByText(new RegExp(HINT))).toBeNull();
+		expect(chart()).toHaveAttribute(
+			"aria-label",
+			"Running total: ₹31,168.00 by day 31, against ₹28,049.00 in September.",
+		);
+		expect(
+			screen.getByText(
+				"By day 31 you had spent ₹31,168.00, ₹3,119.00 more than by the same day in September.",
+			),
+		).toBeVisible();
+		expect(radio("Pace")).toBeChecked();
+	});
+
+	test("Daily brings the strip back, with no day selected", async () => {
+		const { user } = renderPanel();
+		await user.click(radio("Pace"));
+		await user.click(radio("Daily"));
+		expect(screen.getByRole("group", { name: "Daily spending" })).toBeVisible();
+		expect(chart()).toBeNull();
+		expect(screen.getByText(new RegExp(HINT))).toBeVisible();
+		expect(popover()).toBeNull();
+	});
+
+	test("the figure, the comparison and the Strip view stay in both views", async () => {
+		const { user } = renderPanel();
+		await user.click(radio("Pace"));
+		expect(screen.getByText("Spent in October 2026")).toBeVisible();
+		expect(screen.getByRole("link", { name: /^₹31,168.00/ })).toBeVisible();
+		expect(
+			screen.getByText("₹3,119.00 more than September (+11.1%)"),
+		).toBeVisible();
+		expect(screen.getByRole("radiogroup", { name: "Strip view" })).toBeVisible();
+	});
+
+	test("switching to Pace closes the day popover, and Daily does not reopen it (D-643)", async () => {
+		const { user } = renderPanel();
+		await user.click(bar("12 Oct: ₹1,499.00"));
+		await screen.findByRole("dialog");
+		await user.click(radio("Pace"));
+		expect(popover()).toBeNull();
+		await user.click(radio("Daily"));
+		expect(popover()).toBeNull();
+		expect(bar("12 Oct: ₹1,499.00")).toHaveAttribute("aria-pressed", "false");
+	});
+
+	// A press on the control is already an outside press; the keyboard makes none.
+	test("switching by keyboard closes the popover too, and Daily does not reopen it", async () => {
+		const { user } = renderPanel();
+		await user.click(bar("12 Oct: ₹1,499.00"));
+		await screen.findByRole("dialog");
+		radio("Daily").focus();
+		await user.keyboard("{ArrowRight}");
+		expect(chart()).toBeInTheDocument();
+		expect(popover()).toBeNull();
+		await user.keyboard("{ArrowLeft}");
+		expect(popover()).toBeNull();
+		expect(bar("12 Oct: ₹1,499.00")).toHaveAttribute("aria-pressed", "false");
+	});
+
+	test("the arrow keys move between the two, as a radio group does", async () => {
+		const { user } = renderPanel();
+		radio("Daily").focus();
+		await user.keyboard("{ArrowRight}");
+		expect(radio("Pace")).toBeChecked();
+		expect(chart()).toBeInTheDocument();
+		await user.keyboard("{ArrowLeft}");
+		expect(radio("Daily")).toBeChecked();
+	});
+
+	test("the choice is the page's, not the panel's: a new month's panel keeps it (D-651)", async () => {
+		const reads = days();
+		const client = testClient();
+		const tree = (data: DashboardAnswer) => (
+			<AppProviders
+				navigate={() => {}}
+				queryClient={client}
+			>
+				<Panel data={data} />
+			</AppProviders>
+		);
+		const user = userEvent.setup();
+		const { rerender } = render(tree(dashboardAnswer()));
+		await user.click(radio("Pace"));
+		rerender(tree(novemberAnswer()));
+		expect(radio("Pace")).toBeChecked();
+		expect(chart()).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"By day 2 you had spent ₹18,420.00, ₹420.00 more than by the same day in October.",
+			),
+		).toBeVisible();
+		expect(reads).toHaveLength(0);
+	});
+
+	test("Daily chosen stays through a month change too", async () => {
+		const client = testClient();
+		days();
+		const tree = (data: DashboardAnswer) => (
+			<AppProviders
+				navigate={() => {}}
+				queryClient={client}
+			>
+				<Panel data={data} />
+			</AppProviders>
+		);
+		const user = userEvent.setup();
+		const { rerender } = render(tree(dashboardAnswer()));
+		await user.click(radio("Pace"));
+		await user.click(radio("Daily"));
+		rerender(tree(novemberAnswer()));
+		expect(radio("Daily")).toBeChecked();
+		expect(screen.getByRole("group", { name: "Daily spending" })).toBeVisible();
+	});
+
+	test("a panel mounted afresh, as after a reload, starts on Daily (BR-F08-29)", async () => {
+		const first = renderPanel();
+		await first.user.click(radio("Pace"));
+		first.unmount();
+		renderPanel(novemberAnswer());
+		expect(radio("Daily")).toBeChecked();
+	});
+
+	test("November's Pace is about today, day 2", async () => {
+		const { user } = renderPanel(novemberAnswer());
+		await user.click(radio("Pace"));
+		expect(
+			screen.getByText(
+				"By day 2 you had spent ₹18,420.00, ₹420.00 more than by the same day in October.",
+			),
+		).toBeVisible();
+	});
+
+	test("a press elsewhere in Pace does nothing, with no popover to close", async () => {
+		const { user } = renderPanel();
+		await user.click(radio("Pace"));
+		await user.click(screen.getByText("Spent in October 2026"));
+		expect(chart()).toBeInTheDocument();
+	});
+});
+
 describe("a press outside closes it (D-648)", () => {
 	test("a press on the page outside the strip and the popover closes it", async () => {
 		const { user } = renderPanel();
@@ -491,11 +666,7 @@ describe("remounting (D-643)", () => {
 				navigate={() => {}}
 				queryClient={client}
 			>
-				<SpendingPanel
-					key={data.month}
-					data={data}
-					locale={IN}
-				/>
+				<Panel data={data} />
 			</AppProviders>
 		);
 		const user = userEvent.setup();

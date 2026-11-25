@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { delay, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+vi.mock("@/components/charts/Chart", () => import("./chartStub"));
+
 import { AppProviders } from "@/components/app/AppProviders";
 import {
 	ok,
@@ -738,6 +740,118 @@ describe("the month summary (BR-F08-07, BR-F08-08, AC-F08-19)", () => {
 		expect(
 			await screen.findByRole("link", { name: /^₹19,000.00/ }),
 		).toBeVisible();
+	});
+});
+
+describe("Pace and the month (BR-F08-29, D-651)", () => {
+	const pace = () => screen.getByRole("radio", { name: "Pace" });
+	const daily = () => screen.getByRole("radio", { name: "Daily" });
+
+	test("Pace stays when the month changes, back and forward", async () => {
+		const { user } = renderPage("", { seed: novemberAnswer() });
+		await user.click(pace());
+		await user.click(previous());
+		await screen.findByText("Spent in October 2026");
+		expect(pace()).toBeChecked();
+		expect(screen.getByTestId("chart")).toBeInTheDocument();
+		expect(screen.queryByRole("group", { name: "Daily spending" })).toBeNull();
+		await user.click(next());
+		expect(pace()).toBeChecked();
+		expect(screen.getByTestId("chart")).toBeInTheDocument();
+	});
+
+	test("each month's Pace is its own: October's sentence, then November's", async () => {
+		const { user } = renderPage("", { seed: novemberAnswer() });
+		await user.click(pace());
+		expect(screen.getByText(/By day 2 you had spent/)).toBeVisible();
+		await user.click(previous());
+		expect(await screen.findByText(/By day 31 you had spent/)).toBeVisible();
+	});
+
+	test("Pace stays through the loading of the next month", async () => {
+		let release: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const { user } = renderPage("", {
+			seed: novemberAnswer(),
+			answer: async (month) => {
+				await gate;
+				return ok(dashboardAnswer({ month }));
+			},
+		});
+		await user.click(pace());
+		await user.click(previous());
+		expect(skeleton()).toBeVisible();
+		release();
+		await screen.findByText("Spent in October 2026");
+		expect(pace()).toBeChecked();
+	});
+
+	test("Daily stays too, once chosen again", async () => {
+		const { user } = renderPage("", { seed: novemberAnswer() });
+		await user.click(pace());
+		await user.click(daily());
+		await user.click(previous());
+		await screen.findByText("Spent in October 2026");
+		expect(daily()).toBeChecked();
+		expect(screen.getByRole("group", { name: "Daily spending" })).toBeVisible();
+	});
+
+	test("a month change still closes a selected day in Daily (D-643)", async () => {
+		route(network, "get", "/api/transactions", () => ok(dayAnswer()));
+		const { user } = renderPage("", { seed: novemberAnswer() });
+		await user.click(screen.getByRole("button", { name: "1 Nov: ₹18,420.00" }));
+		await screen.findByRole("dialog");
+		await user.click(previous());
+		await screen.findByText("Spent in October 2026");
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	test("the choice is the page's: a page opened afresh, as after a reload, starts on Daily", async () => {
+		const first = renderPage("", { seed: novemberAnswer() });
+		await first.user.click(pace());
+		first.unmount();
+		renderPage("", { seed: novemberAnswer() });
+		expect(daily()).toBeChecked();
+	});
+
+	test("the Pace view of a month read from the server render needs no request", async () => {
+		const { user, reads } = renderPage("", { seed: novemberAnswer() });
+		await user.click(pace());
+		expect(reads).toHaveLength(0);
+		expect(
+			screen.getByText(
+				"By day 2 you had spent ₹18,420.00, ₹420.00 more than by the same day in October.",
+			),
+		).toBeVisible();
+	});
+});
+
+describe("the skeleton while a month loads (section 6)", () => {
+	test("is drawn like the summary: both halves, the control's place and the strip's", async () => {
+		let release: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const { user, container } = renderPage("", {
+			seed: novemberAnswer(),
+			answer: async (month) => {
+				await gate;
+				return ok(dashboardAnswer({ month }));
+			},
+		});
+		await user.click(previous());
+		const status = skeleton() as HTMLElement;
+		expect(status.querySelector('[data-part="spending"]')).not.toBeNull();
+		expect(status.querySelector('[data-part="savings"]')).not.toBeNull();
+		expect(status.querySelectorAll('[data-part="figure"]')).toHaveLength(3);
+		expect(status.querySelector('[data-part="strip"]')?.children).toHaveLength(
+			31,
+		);
+		expect(container.querySelectorAll("section")).toHaveLength(1);
+		release();
+		await screen.findByText("Spent in October 2026");
 	});
 });
 

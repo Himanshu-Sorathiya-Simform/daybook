@@ -33,6 +33,9 @@ describe("the page's own words (F08 sections 6 and 8)", () => {
 			previousDay: "Previous day",
 			nextDay: "Next day",
 			closeDay: "Close",
+			stripView: "Strip view",
+			daily: "Daily",
+			pace: "Pace",
 		});
 	});
 

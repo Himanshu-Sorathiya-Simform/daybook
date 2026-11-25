@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { PAGE_TEXT } from "../lib/messages";
 import { netSplit, toGoalsHref } from "../lib/summary";
 import { FigureLink } from "./FigureLink";
+import { SPLIT_COLUMN } from "./summaryLayout";
 
 export type NetSavingsSplitProps = {
 	savings: DashboardAnswer["savings"];
@@ -29,7 +30,7 @@ export function NetSavingsSplit({
 }: Readonly<NetSavingsSplitProps>) {
 	const split = netSplit(savings.netMinor, savings.toGoalsMinor);
 	return (
-		<div className="flex flex-col gap-2.25">
+		<div className={SPLIT_COLUMN}>
 			<div className="text-label text-ink-2">{PAGE_TEXT.netSavingsWent}</div>
 			{split.kind === "split" ?
 				<>
