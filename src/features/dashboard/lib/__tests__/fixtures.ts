@@ -1,0 +1,232 @@
+import { GOLDEN_SUBSCRIPTIONS, goldenRow } from "../../../../../seed/golden";
+import type { DashboardAnswer, LayoutAnswer } from "@/lib/dashboard/answers";
+import { defaultWidgets } from "@/lib/dashboard/views";
+import type { ListAnswer } from "@/lib/transactions/answers";
+import type { Transaction } from "@/lib/transactions/model";
+
+/** The days of September and October whose Out is not 0 (F08 section 5), oldest first. */
+const DAILY: DashboardAnswer["daily"] = [
+	["2026-09-01", 1800000],
+	["2026-09-03", 185000],
+	["2026-09-05", 64900],
+	["2026-09-08", 240000],
+	["2026-09-10", 150000],
+	["2026-09-12", 320000],
+	["2026-09-20", 45000],
+	["2026-10-01", 1800000],
+	["2026-10-04", 230000],
+	["2026-10-05", 64900],
+	["2026-10-07", 450000],
+	["2026-10-09", -150000],
+	["2026-10-11", 180000],
+	["2026-10-12", 149900],
+	["2026-10-14", 290000],
+	["2026-10-19", 64000],
+	["2026-10-31", 38000],
+].map(([date, outMinor]) => ({ date: String(date), outMinor: Number(outMinor) }));
+
+const MONTHS_OF_OCTOBER = [
+	"2025-11",
+	"2025-12",
+	"2026-01",
+	"2026-02",
+	"2026-03",
+	"2026-04",
+	"2026-05",
+	"2026-06",
+	"2026-07",
+	"2026-08",
+	"2026-09",
+	"2026-10",
+] as const;
+
+/** `GET /api/dashboard?month=2026-10` on golden at 2 November (F08 section 5): spending
+ * 31,168.00 against September's 28,049.00, income 85,000.00, Budgets 2 over, 1 at limit and 1
+ * near, Coming up with four renewals. Goals and Investments are as before F06 and F07 (D-640). */
+export function dashboardAnswer(
+	changes: Partial<DashboardAnswer> = {},
+): DashboardAnswer {
+	return {
+		month: "2026-10",
+		partial: false,
+		earliestMonth: "2026-09",
+		accountEmpty: false,
+		currency: "INR",
+		spending: {
+			outMinor: 3116800,
+			previousOutMinor: 2804900,
+			deltaMinor: 311900,
+			deltaTenths: 111,
+		},
+		savings: {
+			incomeMinor: 8500000,
+			outMinor: 3116800,
+			netMinor: 5383200,
+			toGoalsMinor: 700000,
+			unallocatedMinor: 4683200,
+			rateTenths: 633,
+			previous: { incomeMinor: 9700000, netMinor: 6895100, rateTenths: 711 },
+		},
+		daily: DAILY,
+		months: [
+			{ month: "2026-09", outMinor: 2804900 },
+			{ month: "2026-10", outMinor: 3116800 },
+			{ month: "2026-11", outMinor: 1842000 },
+		],
+		budgets: {
+			overall: {
+				limitMinor: 1100000,
+				spentMinor: 1316800,
+				utilizationTenths: 1197,
+				state: "over",
+			},
+			summary: { over: 2, atLimit: 1, near: 1 },
+			count: 4,
+			top: [
+				{
+					category: "entertainment",
+					limitMinor: 100000,
+					spentMinor: 214800,
+					utilizationTenths: 2148,
+					state: "over",
+				},
+				{
+					category: "food",
+					limitMinor: 500000,
+					spentMinor: 622000,
+					utilizationTenths: 1244,
+					state: "over",
+				},
+				{
+					category: "shopping",
+					limitMinor: 300000,
+					spentMinor: 300000,
+					utilizationTenths: 1000,
+					state: "over",
+				},
+				{
+					category: "transportation",
+					limitMinor: 200000,
+					spentMinor: 180000,
+					utilizationTenths: 900,
+					state: "warning",
+				},
+			],
+			unbudgeted: [{ category: "housing", outMinor: 1800000 }],
+		},
+		categories: [
+			{ category: "housing", outMinor: 1800000 },
+			{ category: "food", outMinor: 622000 },
+			{ category: "shopping", outMinor: 300000 },
+			{ category: "entertainment", outMinor: 214800 },
+			{ category: "transportation", outMinor: 180000 },
+		],
+		incomeExpenses: MONTHS_OF_OCTOBER.map((month) => ({
+			month,
+			incomeMinor:
+				month === "2026-09" ? 9700000
+				: month === "2026-10" ? 8500000
+				: 0,
+			outMinor:
+				month === "2026-09" ? 2804900
+				: month === "2026-10" ? 3116800
+				: 0,
+		})),
+		goals: [],
+		subscriptions: {
+			monthlyMinor: 2027392,
+			yearlyMinor: 24328700,
+			count: 4,
+			upcoming: [
+				["netflix", "2026-11-05", 64900],
+				["cultGym", "2026-11-10", 150000],
+				["sunrise", "2026-12-01", 1800000],
+				["amazonPrime", "2027-10-12", 149900],
+			].map(([key, dueOn, amountMinor]) => ({
+				subscriptionId:
+					GOLDEN_SUBSCRIPTIONS[key as keyof typeof GOLDEN_SUBSCRIPTIONS]
+						.id,
+				name: GOLDEN_SUBSCRIPTIONS[key as keyof typeof GOLDEN_SUBSCRIPTIONS]
+					.name,
+				dueOn: String(dueOn),
+				amountMinor: Number(amountMinor),
+			})),
+		},
+		investments: null,
+		recent: { items: [], groups: [] },
+		...changes,
+	};
+}
+
+/** Golden row #20, Amazon Prime's charge on 12 October (1,499.00), as the list answers it. */
+export function amazonCharge(): Transaction {
+	const row = goldenRow(20);
+	return {
+		id: row.id,
+		type: row.type,
+		amountMinor: row.amountMinor,
+		occurredAt: row.occurredAt,
+		occurredOn: row.occurredOn,
+		category: row.category,
+		goalId: row.goalId,
+		payee: row.payee,
+		description: row.description,
+		note: row.note,
+		source: row.source,
+		demo: row.demo,
+		subscriptionId: row.subscriptionId,
+		dueOn: row.dueOn,
+		edited: row.edited,
+		version: row.version,
+		createdAt: row.createdAt,
+		updatedAt: row.updatedAt,
+		subscription: {
+			id: GOLDEN_SUBSCRIPTIONS.amazonPrime.id,
+			name: GOLDEN_SUBSCRIPTIONS.amazonPrime.name,
+		},
+	};
+}
+
+/** `GET /api/transactions?from=2026-10-12&to=2026-10-12&limit=4`: the day's one row and its
+ * day group's totals (BR-F03-56). */
+export function dayAnswer(items: Transaction[] = [amazonCharge()]): ListAnswer {
+	const out = items.reduce((sum, row) => sum + row.amountMinor, 0);
+	return {
+		items,
+		nextCursor: null,
+		prevCursor: null,
+		groups:
+			items.length === 0 ?
+				[]
+			:	[
+					{
+						key: "2026-10-12",
+						label: null,
+						count: items.length,
+						inMinor: 0,
+						outMinor: out,
+						toGoalsMinor: 0,
+					},
+				],
+		order: null,
+		currency: "INR",
+	};
+}
+
+/** `GET /api/layout` after one view was made (F08 section 15). */
+export function layoutAnswer(
+	views: LayoutAnswer["views"] = [
+		{
+			id: "0192f0c4-7a1e-7c3b-9d2a-000000000001",
+			name: "Budget watch",
+			widgets: defaultWidgets().map((widget) => ({
+				...widget,
+				size: widget.id === "budgets" ? 4 : widget.size,
+				hidden: widget.id === "investments",
+			})),
+			changedAt: "2026-11-02T09:00:00.000Z",
+		},
+	],
+): LayoutAnswer {
+	return { views };
+}

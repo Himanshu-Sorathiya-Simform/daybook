@@ -6,6 +6,7 @@ import type { Transaction } from "@/lib/transactions/model";
 import type { NextRenewal } from "@/lib/subscriptions/answers";
 
 import type { BudgetCounts, DailyOut } from "./figures";
+import type { DashboardView } from "./views";
 
 /** `GET /api/dashboard?month=` (F08 section 15). Every money figure is an integer in the
  * currency's smallest unit (MON-1); `…Tenths` figures are tenths of a percent. Pending changes
@@ -100,3 +101,7 @@ export type DashboardInvestments = {
 	asOfPriceDate: string;
 	series: { date: string; valueMinor: number }[];
 };
+
+/** `GET /api/layout` (F08 section 11): the user's live views, normalized, oldest first.
+ * Overview is defined in code and is never in it. */
+export type LayoutAnswer = { views: DashboardView[] };

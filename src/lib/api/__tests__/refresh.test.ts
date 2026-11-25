@@ -14,6 +14,10 @@ const KEYS = {
 	payees: [QUERY_ROOTS.payees, "list"],
 	budgetMonth: [QUERY_ROOTS.budgets, "month", "2026-11"],
 	budgetHistory: [QUERY_ROOTS.budgets, "history", "food", "2026-10", 6],
+	dashboardMonth: [QUERY_ROOTS.dashboard, "month", "2026-11"],
+	dashboardOtherMonth: [QUERY_ROOTS.dashboard, "month", "2026-10"],
+	dashboardDay: [QUERY_ROOTS.dashboard, "day", "2026-11-01"],
+	layout: [QUERY_ROOTS.layout, "views"],
 	profile: [QUERY_ROOTS.profile],
 	views: [QUERY_ROOTS.transactionViews, "list"],
 	me: ME_KEY,
@@ -57,6 +61,9 @@ describe("refreshAfterChargeChange (F05 sections 7.2 and 12, F03 section 12)", (
 			[
 				"budgetHistory",
 				"budgetMonth",
+				"dashboardDay",
+				"dashboardMonth",
+				"dashboardOtherMonth",
 				"payees",
 				"subscriptionCharges",
 				"subscriptionList",
@@ -77,6 +84,16 @@ describe("refreshAfterChargeChange (F05 sections 7.2 and 12, F03 section 12)", (
 		await refreshAfterChargeChange(queryClient);
 		expect(fetched.has("me")).toBe(false);
 		expect(fetched.has("views")).toBe(false);
+	});
+
+	// D-295: the whole Dashboard prefix, so a month other than the one shown is fresh when opened.
+	test("refreshes every Dashboard month and the open day popover, and not the saved views", async () => {
+		const { queryClient, fetched } = seeded();
+		await refreshAfterChargeChange(queryClient);
+		expect(fetched.has("dashboardMonth")).toBe(true);
+		expect(fetched.has("dashboardOtherMonth")).toBe(true);
+		expect(fetched.has("dashboardDay")).toBe(true);
+		expect(fetched.has("layout")).toBe(false);
 	});
 
 	test("settles only once the refetches have", async () => {

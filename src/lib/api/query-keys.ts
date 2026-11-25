@@ -11,6 +11,10 @@ export const QUERY_ROOTS = {
 	transactionViews: "transactionViews",
 	budgets: "budgets",
 	subscriptions: "subscriptions",
+	/** Each month's Dashboard figures and each day popover's Transactions (F08 section 12). */
+	dashboard: "dashboard",
+	/** The Dashboard's saved views (F08, BR-F08-22). */
+	layout: "layout",
 } as const;
 
 export type QueryRoot = (typeof QUERY_ROOTS)[keyof typeof QUERY_ROOTS];
