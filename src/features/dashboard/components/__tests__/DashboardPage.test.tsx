@@ -15,7 +15,11 @@ import {
 } from "@/hooks/__tests__/helpers";
 import type { DashboardAnswer } from "@/lib/dashboard/answers";
 import { dashboardKeys } from "../../lib/keys";
-import { dashboardAnswer } from "../../lib/__tests__/fixtures";
+import {
+	dashboardAnswer,
+	dayAnswer,
+	novemberAnswer,
+} from "../../lib/__tests__/fixtures";
 import { DashboardPage } from "../DashboardPage";
 import { entryApi, IN, monthGridRects, WithEntryDialog } from "./helpers";
 
@@ -623,5 +627,196 @@ describe("the page's structure", () => {
 			</AppProviders>,
 		);
 		expect(container.firstElementChild).toHaveClass("probe");
+	});
+});
+
+describe("the month summary (BR-F08-07, BR-F08-08, AC-F08-19)", () => {
+	test("an account with Transactions sees it under the header, and no onboarding panel", () => {
+		renderPage("?month=2026-10", {
+			seed: dashboardAnswer({ month: "2026-10" }),
+		});
+		expect(screen.getByText("Spent in October 2026")).toBeVisible();
+		expect(screen.getByText("Where net savings went")).toBeVisible();
+		expect(welcome()).toBeNull();
+		const heading = screen.getByRole("heading", { level: 1 });
+		const spent = screen.getByText("Spent in October 2026");
+		expect(
+			heading.compareDocumentPosition(spent)
+				& Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	test("golden October's figures are all there", () => {
+		renderPage("?month=2026-10", {
+			seed: dashboardAnswer({ month: "2026-10" }),
+		});
+		expect(
+			screen.getByRole("link", {
+				name: "₹31,168.00, open these Transactions",
+			}),
+		).toBeVisible();
+		expect(
+			screen.getByText("₹3,119.00 more than September (+11.1%)"),
+		).toBeVisible();
+		expect(screen.getByText("63.3%")).toBeVisible();
+		expect(screen.getByText("2 over, 1 at limit, 1 near limit")).toBeVisible();
+	});
+
+	test("golden November, to date, reads from the server render with no request", async () => {
+		const { reads } = renderPage("", { seed: novemberAnswer() });
+		await act(async () => {});
+		expect(screen.getByText("Spent in November 2026 · to date")).toBeVisible();
+		expect(
+			screen.getByText("₹12,748.00 less than October (−40.9%)"),
+		).toBeVisible();
+		expect(reads).toHaveLength(0);
+	});
+
+	test("an empty account sees the panel and no summary", () => {
+		renderPage("", { seed: emptyAccount("2026-11") });
+		expect(screen.queryByText(/^Spent in/)).toBeNull();
+		expect(screen.queryByText("Where net savings went")).toBeNull();
+	});
+
+	test("while a month loads and when it fails there is no summary", async () => {
+		renderPage("?month=2026-10", { answer: () => refuse(500, "internal") });
+		expect(screen.queryByText(/^Spent in/)).toBeNull();
+		await screen.findByText("This could not be loaded.");
+		expect(screen.queryByText(/^Spent in/)).toBeNull();
+	});
+
+	test("the next month shows the skeleton, never the month before's figures", async () => {
+		let release: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const { user } = renderPage("", {
+			seed: novemberAnswer(),
+			answer: async (month) => {
+				await gate;
+				return ok(dashboardAnswer({ month }));
+			},
+		});
+		await user.click(previous());
+		expect(skeleton()).toBeVisible();
+		expect(screen.queryByText(/^Spent in/)).toBeNull();
+		release();
+		expect(await screen.findByText("Spent in October 2026")).toBeVisible();
+		expect(skeleton()).toBeNull();
+	});
+
+	test("a month read before shows its summary at once, in its own figures", async () => {
+		const { user } = renderPage("", { seed: novemberAnswer() });
+		await user.click(previous());
+		expect(await screen.findByText("Spent in October 2026")).toBeVisible();
+		await user.click(next());
+		expect(screen.getByText("Spent in November 2026 · to date")).toBeVisible();
+	});
+
+	test("a finance write refreshes it: the figures follow the new answer", async () => {
+		let spent = 1842000;
+		const { queryClient } = renderPage("", {
+			seed: novemberAnswer(),
+			answer: (month) =>
+				ok(
+					novemberAnswer({
+						month,
+						spending: {
+							outMinor: spent,
+							previousOutMinor: 3116800,
+							deltaMinor: spent - 3116800,
+							deltaTenths: -300,
+						},
+					}),
+				),
+		});
+		expect(screen.getByRole("link", { name: /^₹18,420.00/ })).toBeVisible();
+		spent = 1900000;
+		await act(async () => {
+			await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+		});
+		expect(
+			await screen.findByRole("link", { name: /^₹19,000.00/ }),
+		).toBeVisible();
+	});
+});
+
+describe("a selected day and the month (D-643, AC-F08-16, AC-F08-21)", () => {
+	const serveDays = () =>
+		route(network, "get", "/api/transactions", () => ok(dayAnswer()));
+
+	test("selecting 12 October opens its popover; Escape closes it", async () => {
+		serveDays();
+		const { user } = renderPage("?month=2026-10", {
+			seed: dashboardAnswer({ month: "2026-10" }),
+		});
+		await user.click(screen.getByRole("button", { name: "12 Oct: ₹1,499.00" }));
+		expect(
+			await screen.findByRole("dialog", { name: "Mon, 12 Oct" }),
+		).toBeVisible();
+		expect(await screen.findByText("Amazon Prime")).toBeVisible();
+		await user.keyboard("{Escape}");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "12 Oct: ₹1,499.00" }),
+		).toHaveFocus();
+	});
+
+	test("a press on the month control closes the popover and opens the month menu", async () => {
+		serveDays();
+		const { user } = renderPage("?month=2026-10", {
+			seed: dashboardAnswer({ month: "2026-10" }),
+		});
+		await user.click(screen.getByRole("button", { name: "12 Oct: ₹1,499.00" }));
+		await screen.findByRole("dialog", { name: "Mon, 12 Oct" });
+		await user.click(monthButton("October 2026"));
+		expect(
+			await screen.findByRole("dialog", { name: "Choose a month" }),
+		).toBeVisible();
+		expect(
+			screen.queryByRole("dialog", { name: "Mon, 12 Oct", hidden: true }),
+		).toBeNull();
+	});
+
+	test("a press on the page's heading closes it", async () => {
+		serveDays();
+		const { user } = renderPage("?month=2026-10", {
+			seed: dashboardAnswer({ month: "2026-10" }),
+		});
+		await user.click(screen.getByRole("button", { name: "12 Oct: ₹1,499.00" }));
+		await screen.findByRole("dialog");
+		await user.click(screen.getByRole("heading", { level: 1 }));
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	test("changing the month closes the popover", async () => {
+		serveDays();
+		const { user } = renderPage("", { seed: novemberAnswer() });
+		await user.click(screen.getByRole("button", { name: "1 Nov: ₹18,420.00" }));
+		await screen.findByRole("dialog", { name: "Sun, 1 Nov" });
+		await user.click(previous());
+		await screen.findByText("Spent in October 2026");
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	test("coming back to the month finds no day selected", async () => {
+		serveDays();
+		const { user } = renderPage("", { seed: novemberAnswer() });
+		await user.click(screen.getByRole("button", { name: "1 Nov: ₹18,420.00" }));
+		await screen.findByRole("dialog");
+		await user.click(previous());
+		await user.click(next());
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "1 Nov: ₹18,420.00" }),
+		).toHaveAttribute("aria-pressed", "false");
+	});
+
+	test("a failed popover never fails the page", async () => {
+		route(network, "get", "/api/transactions", () => refuse(500, "internal"));
+		const { user } = renderPage("", { seed: novemberAnswer() });
+		await user.click(screen.getByRole("button", { name: "1 Nov: ₹18,420.00" }));
+		expect(await screen.findByText("This could not be loaded.")).toBeVisible();
+		expect(screen.getByText("Spent in November 2026 · to date")).toBeVisible();
 	});
 });

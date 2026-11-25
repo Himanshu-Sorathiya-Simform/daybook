@@ -38,7 +38,7 @@ import {
 } from "../../hooks/__tests__/helpers";
 import { useTransactionsUrl } from "../../hooks/useTransactionsUrl";
 import { idOf } from "../../lib/__tests__/fixtures";
-import type { LabelLocale } from "../../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import { type ViewDialog, ViewsBar } from "../ViewsBar";
 
 const network = setupServer();

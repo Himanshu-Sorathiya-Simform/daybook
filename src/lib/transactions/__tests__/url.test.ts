@@ -4,7 +4,9 @@ import type { CurrencyCode } from "@/lib/currency";
 import type { FilterParam } from "@/lib/transactions/model";
 import {
 	checkQuery,
+	DEFAULT_LIST as SHARED_DEFAULT_LIST,
 	readFilterParams,
+	transactionsHref,
 	writeFilterQuery,
 	type ListParams,
 	type TransactionFilter,
@@ -554,5 +556,105 @@ describe("reading a URL, edge cases", () => {
 			"food",
 			"shopping",
 		]);
+	});
+});
+
+describe("DEFAULT_LIST (BR-F03-33)", () => {
+	test("is the list's own defaults: newest first, grouped by day", () => {
+		expect(SHARED_DEFAULT_LIST).toEqual({
+			sort: "date",
+			dir: "desc",
+			group: "day",
+		});
+	});
+
+	test("writes no list parameter, so a link that ignores the list names none", () => {
+		expect(
+			writeFilterQuery({ cat: ["food"] }, SHARED_DEFAULT_LIST, {
+				currency: "INR",
+			}),
+		).toBe("cat=food");
+	});
+});
+
+describe("transactionsHref (root 6.9)", () => {
+	test("an empty filter is the page itself", () => {
+		expect(transactionsHref({}, "INR")).toBe("/transactions");
+	});
+
+	test("a month's spending names its dates and types, sorted", () => {
+		expect(
+			transactionsHref(
+				{
+					from: "2026-10-01",
+					to: "2026-10-31",
+					type: ["refund", "expense"],
+				},
+				"INR",
+			),
+		).toBe("/transactions?from=2026-10-01&to=2026-10-31&type=expense,refund");
+	});
+
+	test("one day is a range of one", () => {
+		expect(
+			transactionsHref({ from: "2026-10-09", to: "2026-10-09" }, "INR"),
+		).toBe("/transactions?from=2026-10-09&to=2026-10-09");
+	});
+
+	test("parameters come in the fixed order whatever order the filter holds them", () => {
+		expect(
+			transactionsHref(
+				{
+					cat: ["food"],
+					to: "2026-10-31",
+					type: ["income"],
+					from: "2026-10-01",
+				},
+				"INR",
+			),
+		).toBe("/transactions?from=2026-10-01&to=2026-10-31&type=income&cat=food");
+	});
+
+	test("a list is deduplicated and its items sorted", () => {
+		expect(
+			transactionsHref(
+				{
+					type: [
+						"goal_withdrawal",
+						"goal_contribution",
+						"goal_withdrawal",
+					],
+				},
+				"INR",
+			),
+		).toBe("/transactions?type=goal_contribution,goal_withdrawal");
+	});
+
+	test("amounts are written with the currency's decimals", () => {
+		expect(transactionsHref({ minMinor: 150000 }, "INR")).toBe(
+			"/transactions?min=1500.00",
+		);
+		expect(transactionsHref({ minMinor: 1500 }, "JPY")).toBe(
+			"/transactions?min=1500",
+		);
+		expect(transactionsHref({ minMinor: 1500 }, "KWD")).toBe(
+			"/transactions?min=1.500",
+		);
+	});
+
+	test("a search is encoded", () => {
+		expect(transactionsHref({ q: "a&b" }, "INR")).toBe("/transactions?q=a%26b");
+	});
+
+	test("the link reads back as the filter it was made from", () => {
+		const filter: TransactionFilter = {
+			from: "2026-10-01",
+			to: "2026-10-31",
+			type: ["expense", "refund"],
+			cat: ["food"],
+		};
+		const query = transactionsHref(filter, "INR").split("?")[1] ?? "";
+		expect(read(query).filter).toEqual(filter);
+		expect(read(query).invalid).toEqual([]);
 	});
 });

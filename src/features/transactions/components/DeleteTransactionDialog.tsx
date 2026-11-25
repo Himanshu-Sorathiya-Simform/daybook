@@ -2,7 +2,7 @@
 
 import { TransactionRow } from "@/components/data/TransactionRow";
 import { ConfirmDialog } from "@/components/surfaces/ConfirmDialog";
-import { type LabelLocale, rowDisplay } from "../lib/labels";
+import { type LabelLocale, rowDisplay } from "@/lib/transactions/labels";
 import { TRANSACTIONS_TEXT } from "../lib/messages";
 import type { TransactionAnswer } from "../lib/types";
 

@@ -29,7 +29,7 @@ import { useTransactionSummary } from "../hooks/useTransactionSummary";
 import { useTransactionShortcuts } from "../hooks/useTransactionShortcuts";
 import { useTransactionsUrl } from "../hooks/useTransactionsUrl";
 import { ENTRY_TEXT } from "../lib/entry";
-import type { LabelLocale } from "../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import type { TransactionAnswer } from "../lib/types";
 import { withCategoryToggled } from "../lib/panel";
 import { FilterBar } from "./FilterBar";

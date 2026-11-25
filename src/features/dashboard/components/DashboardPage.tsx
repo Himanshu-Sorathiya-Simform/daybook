@@ -15,6 +15,7 @@ import { useMonthAnnouncement } from "../hooks/useMonthAnnouncement";
 import { PAGE_TEXT } from "../lib/messages";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSkeleton } from "./DashboardSkeleton";
+import { MonthSummary } from "./MonthSummary";
 import { OnboardingPanel } from "./OnboardingPanel";
 
 export type DashboardPageProps = {
@@ -57,8 +58,15 @@ export function DashboardPage({ locale, className }: Readonly<DashboardPageProps
 		}
 		if (!data) return <DashboardSkeleton />;
 		if (data.accountEmpty) return <OnboardingPanel />;
-		// The month summary and the widgets of the month take this place (BR-F08-07 to BR-F08-18).
-		return null;
+		// The summary is remounted for each month, so a selected day never carries over (D-643).
+		// The widgets of the month follow it (BR-F08-09 to BR-F08-17).
+		return (
+			<MonthSummary
+				key={data.month}
+				data={data}
+				locale={locale}
+			/>
+		);
 	};
 
 	return (

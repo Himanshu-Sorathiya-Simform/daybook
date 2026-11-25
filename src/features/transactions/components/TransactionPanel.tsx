@@ -7,7 +7,7 @@ import { IconButton } from "@/components/actions/IconButton";
 import { Drawer } from "@/components/surfaces/Drawer";
 import { DockedPanel } from "@/components/surfaces/DockedPanel";
 import type { CategoryKey } from "@/lib/categories";
-import type { LabelLocale } from "../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import { PANEL_TEXT, type PanelSelection } from "../lib/panel";
 import type { SummaryAnswer, TransactionAnswer } from "../lib/types";
 import { PanelDetail } from "./PanelDetail";

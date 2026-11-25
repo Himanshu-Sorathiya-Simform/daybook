@@ -4,7 +4,7 @@ import { formatMoney } from "@/lib/money";
 import type { TransactionEditInput } from "@/lib/transactions/schemas";
 import type { EntryField } from "./entry";
 import { TYPE_LABELS } from "./filter-labels";
-import type { LabelLocale } from "./labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import type { TransactionAnswer } from "./types";
 
 /** F03 section 8's conflict view words (BR-F03-24, BR-F03-78). */

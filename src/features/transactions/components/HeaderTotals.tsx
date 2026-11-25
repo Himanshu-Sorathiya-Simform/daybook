@@ -7,7 +7,7 @@ import { Money } from "@/components/data/Money";
 import { Skeleton } from "@/components/feedback/Skeleton";
 import { Section } from "@/components/surfaces/Section";
 import { cn } from "@/lib/cn";
-import type { LabelLocale } from "../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import type { SummaryAnswer } from "../lib/types";
 
 export type HeaderTotalsProps = {

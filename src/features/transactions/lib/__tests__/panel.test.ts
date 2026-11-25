@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { LabelLocale } from "../labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import {
 	categoryBars,
 	DETAIL_HINT,

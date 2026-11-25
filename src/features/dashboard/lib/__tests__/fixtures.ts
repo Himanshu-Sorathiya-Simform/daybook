@@ -158,6 +158,41 @@ export function dashboardAnswer(
 	};
 }
 
+/** `GET /api/dashboard?month=2026-11` on golden at 2 November (F08 section 5): 18,420.00 to
+ * date against October's 31,168.00, no income yet, net savings below zero, every Budget within
+ * limit, one bar on the day strip. */
+export function novemberAnswer(
+	changes: Partial<DashboardAnswer> = {},
+): DashboardAnswer {
+	const october = dashboardAnswer();
+	return {
+		...october,
+		month: "2026-11",
+		partial: true,
+		spending: {
+			outMinor: 1842000,
+			previousOutMinor: 3116800,
+			deltaMinor: -1274800,
+			deltaTenths: -409,
+		},
+		savings: {
+			incomeMinor: 0,
+			outMinor: 1842000,
+			netMinor: -1842000,
+			toGoalsMinor: 0,
+			unallocatedMinor: -1842000,
+			rateTenths: null,
+			previous: { incomeMinor: 8500000, netMinor: 5383200, rateTenths: 633 },
+		},
+		daily: [...october.daily, { date: "2026-11-01", outMinor: 1842000 }],
+		budgets: {
+			...october.budgets,
+			summary: { over: 0, atLimit: 0, near: 0 },
+		},
+		...changes,
+	};
+}
+
 /** Golden row #20, Amazon Prime's charge on 12 October (1,499.00), as the list answers it. */
 export function amazonCharge(): Transaction {
 	const row = goldenRow(20);

@@ -1,20 +1,12 @@
 import type { CurrencyCode } from "@/lib/currency";
-import { DEFAULT_DIR, DEFAULT_SORT, defaultGroup } from "@/lib/transactions/model";
 import {
+	DEFAULT_LIST,
 	type ListParams,
 	type TransactionFilter,
 	writeFilterQuery,
 } from "@/lib/transactions/url";
 import { withoutAmounts } from "./keys";
 import type { Breakdown } from "./types";
-
-/** The list parameters a read that ignores them is written with: all defaults, so none of them
- * reaches the URL (BR-F03-33). */
-const NO_LIST: ListParams = {
-	sort: DEFAULT_SORT,
-	dir: DEFAULT_DIR,
-	group: defaultGroup(DEFAULT_SORT),
-};
 
 function withQuery(path: string, ...parts: (string | undefined)[]): string {
 	const query = parts
@@ -49,7 +41,7 @@ export function summaryPath(
 ): string {
 	return withQuery(
 		"/api/transactions/summary",
-		writeFilterQuery(filter, NO_LIST, { currency }),
+		writeFilterQuery(filter, DEFAULT_LIST, { currency }),
 		by.length === 0 ? undefined : `by=${[...new Set(by)].join(",")}`,
 	);
 }
@@ -61,7 +53,7 @@ export function facetsPath(
 ): string {
 	return withQuery(
 		"/api/transactions/facets",
-		writeFilterQuery(filter, NO_LIST, { currency }),
+		writeFilterQuery(filter, DEFAULT_LIST, { currency }),
 	);
 }
 
@@ -72,7 +64,7 @@ export function histogramPath(
 ): string {
 	return withQuery(
 		"/api/transactions/amount-histogram",
-		writeFilterQuery(withoutAmounts(filter), NO_LIST, { currency }),
+		writeFilterQuery(withoutAmounts(filter), DEFAULT_LIST, { currency }),
 	);
 }
 

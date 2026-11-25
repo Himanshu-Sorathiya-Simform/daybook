@@ -49,7 +49,7 @@ import {
 	page,
 	row,
 } from "../../lib/__tests__/fixtures";
-import type { LabelLocale } from "../../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import {
 	transactionListOptions,
 	transactionSummaryOptions,

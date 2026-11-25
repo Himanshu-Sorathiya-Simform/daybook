@@ -3,7 +3,8 @@ import { formatFullDay, formatShortDate, formatTime } from "@/lib/date-format";
 import { formatMoney } from "@/lib/money";
 import { isGoalType, type Transaction } from "@/lib/transactions/model";
 import { sortedUnique, type TransactionFilter } from "@/lib/transactions/url";
-import { type LabelLocale, transactionCount } from "./labels";
+import { type LabelLocale } from "@/lib/transactions/labels";
+import { transactionCount } from "./labels";
 import { omitFields, TYPE_LABELS } from "./filter-labels";
 import { subscriptionHref } from "./subscriptions";
 import type {

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
 import { conflictRows, keepMineLine } from "../../lib/conflict";
-import type { LabelLocale } from "../../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import { row } from "../../lib/__tests__/fixtures";
 import { ConflictDialog, type ConflictDialogProps } from "../ConflictDialog";
 

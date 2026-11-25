@@ -27,7 +27,7 @@ import { useDeleteView } from "../hooks/useDeleteView";
 import { useEditView } from "../hooks/useEditView";
 import { useViews } from "../hooks/useViews";
 import { activeChips } from "../lib/filter-labels";
-import type { LabelLocale } from "../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import { deleteViewTitle, VIEW_TEXT } from "../lib/messages";
 import {
 	isUnknownView,
