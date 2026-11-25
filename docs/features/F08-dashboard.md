@@ -15,7 +15,7 @@ Every figure comes from the same server functions as the Transactions list, the 
 | Milestone  | M3 (dashboard, saved views and their sync). Pending annotations, the persisted cache, offline reading and the views' local copy (offline Customize, tab-to-tab sync) arrive with P1 (M5, D-641). The insights widget arrives with F10 (M6) and Latest from Learn with F14 (M7); until then both are absent from the registry                                                         |
 | Plan       | Free and Premium. One widget is Premium: the calendar heat map (`analytics.heatmap.view`). Drag-and-drop is Stretch (`dashboard.dragAndDrop`)                                                                                                                                                                                                                                        |
 | Depends on | [F03](F03-transactions.md), [F04](F04-budgets.md), [F05](F05-subscriptions.md), [F06](F06-goals.md), [F07](F07-investments.md) for figures; [F02](F02-onboarding-profile-settings.md) (month, locale, week start); [P4](../platform/P4-capabilities.md) (`<Gate>`); F09 (chart rules, the heat map), F10 (insights), F14 (posts), F15 (Load demo data, `accountEmpty`), P1 (offline) |
-| Decisions  | D-25, D-40, D-54, D-55, D-63, D-108 to D-111, D-113, D-114, D-116, D-117, D-120, D-183, D-185, D-279 to D-283, D-293 to D-295, D-385, D-632 to D-644                                                                                                                                                                                                                                 |
+| Decisions  | D-25, D-40, D-54, D-55, D-63, D-108 to D-111, D-113, D-114, D-116, D-117, D-120, D-183, D-185, D-279 to D-283, D-293 to D-295, D-385, D-632 to D-646                                                                                                                                                                                                                                 |
 
 ## 1. User stories
 
@@ -86,7 +86,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
 - **BR-F08-01** `/dashboard?month=YYYY-MM` shows one calendar month (D-108, D-110). The default is the current month.
     - **The picker:** previous and next arrows around the month's name, which opens the month menu (BR-F08-32), and "This month".
     - **Range:** from `earliestMonth` in the dashboard response to the current month. `earliestMonth` is the month of the earliest confirmed Transaction, or the current month when there is none. Future months are disabled.
-    - **Invalid values:** an invalid or out-of-range `month` is dropped with the FIL-5 notice. An empty `month` counts as absent (D-458). `GET /api/dashboard` answers 400 `bad_request` naming `month` for a `month` that is not `YYYY-MM`, is after the current month or is before 2000-01; a month before `earliestMonth` answers normally, with zero figures.
+    - **Invalid values:** a `month` that is repeated, is not `YYYY-MM`, is after the current month or is before 2000-01 is dropped with the FIL-5 notice: the page shows the current month and removes the parameter. An empty `month` counts as absent (D-458). `GET /api/dashboard` answers 400 `bad_request` naming `month` for the same values. A month before `earliestMonth` is valid: the page and the API show it with zero figures, and only the picker and the month menu cannot choose it (D-645).
     - **The current month:** labelled "to date" (PER-3), for example "November 2026 · to date".
 - **BR-F08-02** The dashboard has no other filter (D-110). Category and date-range filtering live on Transactions and Analytics.
 
@@ -296,7 +296,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     - **Content:** the day's In and Out ("Nothing recorded" without rows), its Transactions in F03's compact row (the first 4), read from `GET /api/transactions?from=<day>&to=<day>`, and the link "Open 9 Oct in Transactions" to `/transactions?from=<day>&to=<day>`.
     - **Keys:** Escape and its Close button close it, and focus returns to the day's bar; the left and right arrows, and its Previous day and Next day buttons, move to the neighboring day of M. The first day of M and the last selectable day (today in the current month) disable the button that would leave them, and the arrow does nothing there (D-643).
     - **Pace:** the chart's sentence is about N, the day of the dot: today in the current month, the last day of a past one. It reads "By day N you had spent ₹X, ₹Y more than by the same day in September." (or "less"), and its label "Running total: ₹X by day 7, against ₹Y in September." When M − 1 has fewer days than the day compared, its total stays at the whole month's.
-- **BR-F08-32** **The month menu** opens from the month's name: a year with Previous year and Next year, and twelve months, each with its name and the month's spending from `months` in a compact form ("₹28,049"), the current month with "· to date". A month outside the range of BR-F08-01 is disabled. Under the grid: "Months before your first Transaction and future months can't be chosen." Escape closes it. Choosing a month sets `month` in the URL and announces it.
+- **BR-F08-32** **The month menu** opens from the month's name: a year with Previous year and Next year, and twelve months, each with its name and the month's spending from `months` in whole units ("₹28,049"). The current month is the bold one and is named "this month" for a screen reader, and its figure is its spending to date (D-646). A month outside the range of BR-F08-01 is disabled. Under the grid: "Months before your first Transaction and future months can't be chosen." Escape closes it. Choosing a month sets `month` in the URL and announces it.
 
 **Failures**
 
@@ -479,6 +479,7 @@ Both `/api/layout` methods skip the Subscription catch-up check (BR-P2-14): a la
 - **Logging out within a second of a change:** the waiting send goes on `pagehide`; if the session has already ended it fails, and the change is lost. From M5 the local copy is wiped with the other local data (root 5.3), with the same result. The cookie stays (D-629).
 - **The persisted cache from another user:** wiped by STATE-3 before render.
 - **Today is the 1st:** the strip has one selectable day, and the popover's Previous day and Next day are both disabled.
+- **A link to a month before the first Transaction:** the month shows with zero figures; Previous is disabled, and the menu shows the month chosen but cannot choose it again (D-645).
 - **A browser zoomed to 200% at 360 px:** one column; reserved heights still prevent layout shift.
 - **The previous month is shorter than the day compared (Pace):** its total stays at the whole month's (BR-F08-31).
 
@@ -537,6 +538,13 @@ Both `/api/layout` methods skip the Subscription catch-up check (BR-P2-14): a la
 - **AC-F08-21** (client integration) The day strip and popover at 2 November on golden: 1 and 2 November are buttons and 3 to 30 November are not, while all 31 days of October are; on 1 November Previous day is disabled and the left arrow does nothing, on 2 November Next day is disabled and the right arrow does nothing; Escape and Close return focus to the day's bar; changing the month or switching to Pace closes the popover (BR-F08-30, BR-F08-31, D-643).
 - **AC-F08-22** (client integration) When `GET /api/dashboard` fails, the summary and every finance widget show "This could not be loaded." with Retry, the pills, Customize and the heat map card stay, and one Retry asks again; a widget whose drawing throws fails alone (BR-F08-33, D-644).
 - **AC-F08-23** (unit) The empty lines: `goals: []` gives "No Goals yet."; `investments: null` gives "No investments yet." without the Simulated badge; the onboarding panel has Add Transaction and no Load demo data (D-640).
+
+- **AC-F08-24** (client integration) The Dashboard's month in its URL, with golden's current month 2026-11 (BR-F08-01, D-645):
+    - no `month`, an empty `month` and `month=2026-11` show November; `month=2026-10` shows October; `month=2026-08`, before the first Transaction in September, shows August with zero figures;
+    - `month=2026-12`, `month=1999-12`, `month=2026-13`, `month=oct` and a repeated `month` show November, replace the URL with `/dashboard` and show the FIL-5 notice until it is dismissed or the month changes;
+    - choosing a month pushes a history entry, the current month is the page with no `month`, and choosing the month already shown adds no entry;
+    - each month change is announced in a live region as "October 2026", and a page load announces nothing.
+- **AC-F08-25** (client integration) The month control and menu on golden: the label reads "November 2026 · to date" or "October 2026"; Previous is disabled on September 2026 and Next on November; the menu shows September 28,049, October 31,168 and November 18,420 as "₹28,049", "₹31,168" and "₹18,420", disables months before September and after November, shows the note and This month, and closes on Escape; choosing a month shows it and closes the menu; while the next month loads, the picker keeps its range and the menu its figures.
 
 ## 15. Illustrations
 

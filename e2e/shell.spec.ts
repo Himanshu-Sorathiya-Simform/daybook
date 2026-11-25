@@ -81,7 +81,7 @@ test.describe("desktop", () => {
 		await page.getByLabel("Email").fill(account.email);
 		await page.getByLabel("Password", { exact: true }).fill(account.password);
 		await page.getByRole("button", { name: "Log in" }).click();
-		await expect(page).toHaveURL("/transactions");
+		await expect(page).toHaveURL("/dashboard");
 		await expect(
 			page.getByRole("button", { name: "Expand sidebar" }),
 		).toBeVisible();

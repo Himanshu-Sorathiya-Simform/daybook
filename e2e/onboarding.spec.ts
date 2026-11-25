@@ -6,7 +6,7 @@ test.describe("onboarding from India with an American browser", () => {
 	test.use({ timezoneId: "Asia/Kolkata", locale: "en-US" });
 
 	// AC-F02-08
-	test("pre-fills IN, INR, Kolkata and Sunday, and Start opens /transactions", async ({
+	test("pre-fills IN, INR, Kolkata and Sunday, and Start opens /dashboard", async ({
 		page,
 	}) => {
 		await signUp(page, newAccount());
@@ -19,10 +19,12 @@ test.describe("onboarding from India with an American browser", () => {
 		await expect(page.getByText("Kolkata (GMT+05:30)")).toBeVisible();
 		await expect(page.getByRole("radio", { name: "Sunday" })).toBeChecked();
 		await page.getByRole("button", { name: "Start using Daybook" }).click();
-		await expect(page).toHaveURL("/transactions");
+		await expect(page).toHaveURL("/dashboard");
 		await expect(
-			page.getByRole("heading", { name: "Transactions", level: 1 }),
+			page.getByRole("heading", { name: "Dashboard", level: 1 }),
 		).toBeVisible();
+		// A new account sees the onboarding panel (AC-F08-06).
+		await expect(page.getByText("Welcome to Daybook")).toBeVisible();
 	});
 
 	// D-511
@@ -61,9 +63,9 @@ test.describe("onboarding from India with an American browser", () => {
 	test("once onboarded, /onboarding redirects away", async ({ page }) => {
 		await signUp(page, newAccount());
 		await page.getByRole("button", { name: "Start using Daybook" }).click();
-		await expect(page).toHaveURL("/transactions");
+		await expect(page).toHaveURL("/dashboard");
 		await page.goto("/onboarding");
-		await expect(page).toHaveURL("/transactions");
+		await expect(page).toHaveURL("/dashboard");
 	});
 });
 
@@ -169,6 +171,6 @@ test.describe("a browser whose country can't be guessed", () => {
 		);
 		await expect(start).toBeEnabled();
 		await start.click();
-		await expect(page).toHaveURL("/transactions");
+		await expect(page).toHaveURL("/dashboard");
 	});
 });

@@ -24,9 +24,7 @@ test("a logged-out visitor at / sees the landing page", async ({ page }) => {
 });
 
 // AC-F01-15
-test("a logged-in user at / is sent to /dashboard, which opens /transactions until M3", async ({
-	page,
-}) => {
+test("a logged-in user at / is sent to /dashboard", async ({ page }) => {
 	await onboardedUser(page);
 	const response = await page.goto("/");
 	const chain: string[] = [];
@@ -34,9 +32,9 @@ test("a logged-in user at / is sent to /dashboard, which opens /transactions unt
 		chain.unshift(new URL(request.url()).pathname);
 		request = request.redirectedFrom();
 	}
-	expect(chain).toEqual(["/", "/dashboard", "/transactions"]);
+	expect(chain).toEqual(["/", "/dashboard"]);
 	await expect(
-		page.getByRole("heading", { name: "Transactions", level: 1 }),
+		page.getByRole("heading", { name: "Dashboard", level: 1 }),
 	).toBeVisible();
 });
 
@@ -115,16 +113,18 @@ test("a login with next goes back to that page", async ({ browser, page }) => {
 	await other.getByLabel("Password", { exact: true }).fill(account.password);
 	await other.getByRole("button", { name: "Log in" }).click();
 	await expect(other).toHaveURL("/budgets");
-	await expect(other.getByText("Budgets is coming soon.")).toBeVisible();
+	await expect(
+		other.getByRole("heading", { name: "Budgets", level: 1 }),
+	).toBeVisible();
 	await fresh.close();
 });
 
 test("a logged-in user at /login or /signup goes to the app", async ({ page }) => {
 	await onboardedUser(page);
 	await page.goto("/login");
-	await expect(page).toHaveURL("/transactions");
+	await expect(page).toHaveURL("/dashboard");
 	await page.goto("/signup");
-	await expect(page).toHaveURL("/transactions");
+	await expect(page).toHaveURL("/dashboard");
 });
 
 // BR-F01-09: `next` values that resolve to `//other-site` are ignored.
@@ -147,7 +147,7 @@ test("a login with a disguised off-site next stays in the app", async ({
 		await other.getByLabel("Email").fill(account.email);
 		await other.getByLabel("Password", { exact: true }).fill(account.password);
 		await other.getByRole("button", { name: "Log in" }).click();
-		await expect(other).toHaveURL("/transactions");
+		await expect(other).toHaveURL("/dashboard");
 		await fresh.close();
 	}
 });

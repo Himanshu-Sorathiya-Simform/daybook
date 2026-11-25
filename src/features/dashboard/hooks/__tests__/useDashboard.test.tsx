@@ -33,7 +33,8 @@ describe("useDashboard (F08 section 11)", () => {
 		);
 	});
 
-	test("shows nothing for the new month until it arrives, then keeps the old month cached", async () => {
+	// F08 section 6: the next month shows skeletons, while the picker keeps its range.
+	test("while the next month loads, data is the month before, flagged as a placeholder", async () => {
 		route(network, "get", "/api/dashboard", ({ path }) =>
 			ok(
 				dashboardAnswer({
@@ -43,22 +44,57 @@ describe("useDashboard (F08 section 11)", () => {
 		);
 		const { result, rerender, queryClient } = renderHookInApp(
 			({ month }) => useDashboard(month),
-			{
-				initialProps: { month: "2026-10" as const } as {
-					month: "2026-10" | "2026-11";
-				},
-			},
+			{ initialProps: { month: "2026-10" as "2026-10" | "2026-11" } },
 		);
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		expect(result.current.isPlaceholderData).toBe(false);
 		rerender({ month: "2026-11" });
-		expect(result.current.data).toBeUndefined();
-		expect(result.current.isPending).toBe(true);
-		await waitFor(() => expect(result.current.data?.month).toBe("2026-11"));
+		expect(result.current.isPlaceholderData).toBe(true);
+		expect(result.current.data?.month).toBe("2026-10");
+		await waitFor(() => expect(result.current.isPlaceholderData).toBe(false));
+		expect(result.current.data?.month).toBe("2026-11");
 		expect(
 			queryClient.getQueryData(dashboardKeys.month("2026-10")),
 		).toMatchObject({
 			month: "2026-10",
 		});
+	});
+
+	test("a month read before is shown at once, with no placeholder", async () => {
+		route(network, "get", "/api/dashboard", ({ path }) =>
+			ok(
+				dashboardAnswer({
+					month: path.endsWith("2026-11") ? "2026-11" : "2026-10",
+				}),
+			),
+		);
+		const { result, rerender } = renderHookInApp(
+			({ month }) => useDashboard(month),
+			{ initialProps: { month: "2026-10" as "2026-10" | "2026-11" } },
+		);
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		rerender({ month: "2026-11" });
+		await waitFor(() => expect(result.current.isPlaceholderData).toBe(false));
+		rerender({ month: "2026-10" });
+		expect(result.current.isPlaceholderData).toBe(false);
+		expect(result.current.data?.month).toBe("2026-10");
+	});
+
+	test("a failed month is an error with no data, not the month before", async () => {
+		route(network, "get", "/api/dashboard", ({ path }) =>
+			path.endsWith("2026-11") ?
+				refuse(500, "internal")
+			:	ok(dashboardAnswer()),
+		);
+		const { result, rerender } = renderHookInApp(
+			({ month }) => useDashboard(month),
+			{ initialProps: { month: "2026-10" as "2026-10" | "2026-11" } },
+		);
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		rerender({ month: "2026-11" });
+		await waitFor(() => expect(result.current.isError).toBe(true));
+		expect(result.current.isPlaceholderData).toBe(false);
+		expect(result.current.data).toBeUndefined();
 	});
 
 	test("a server-prefetched month is used without a request while it is fresh", async () => {

@@ -17,7 +17,6 @@ export const DASHBOARD_MESSAGES = {
 	widgetFailed: "This could not be loaded.",
 	noRenewals: "No upcoming renewals.",
 	offlineMonth: "You're offline. This month isn't saved on this device.",
-	monthNotice: "Some filters in this link weren't valid and were removed.",
 	refundsExceeded: "Refunds exceeded spending",
 	noIncomeYet: "No income yet",
 	belowZero: "Below zero",

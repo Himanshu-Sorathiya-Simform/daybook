@@ -496,12 +496,12 @@ describe("the Preview", () => {
 });
 
 describe("submitting (flow 7.1)", () => {
-	test("sends the four choices with a UUIDv7 key, then opens /transactions (D-241)", async () => {
+	test("sends the four choices with a UUIDv7 key, then opens /dashboard (F02 flow 7.1)", async () => {
 		const seen = profileRoute(() => answer());
 		const { user, navigate } = setup();
 		await user.click(start());
 		await waitFor(() =>
-			expect(navigate).toHaveBeenCalledExactlyOnceWith("/transactions"),
+			expect(navigate).toHaveBeenCalledExactlyOnceWith("/dashboard"),
 		);
 		expect(seen).toHaveLength(1);
 		expect(seen[0]!.body).toEqual({
@@ -513,11 +513,11 @@ describe("submitting (flow 7.1)", () => {
 		expect(isUuidV7(seen[0]!.key)).toBe(true);
 	});
 
-	test("a 200 (a profile made in another tab, BR-F02-09) opens /transactions too", async () => {
+	test("a 200 (a profile made in another tab, BR-F02-09) opens /dashboard too", async () => {
 		profileRoute(() => HttpResponse.json({ data: {} }, { status: 200 }));
 		const { user, navigate } = setup();
 		await user.click(start());
-		await waitFor(() => expect(navigate).toHaveBeenCalledWith("/transactions"));
+		await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
 	});
 
 	test("sends what the user changed", async () => {

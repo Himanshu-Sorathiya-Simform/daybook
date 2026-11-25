@@ -1,11 +1,9 @@
 import { describe, expect, test } from "vitest";
 
 import {
-	asOfText,
 	BUDGETS_TEXT,
 	budgetExistsMessage,
 	emptyTitle,
-	monthLabel,
 	offlineAction,
 	offlineBody,
 	PAGE_TEXT,
@@ -61,8 +59,6 @@ describe("the page's words (BR-F04-14, section 6, section 8)", () => {
 			gridLabel: "Choose a month",
 			gridCaption: "Figures: overall use of the month's limits",
 			thisMonth: "This month",
-			invalidLink: "Some filters in this link weren't valid and were removed.",
-			dismiss: "Dismiss",
 			loadFailed: "Budgets could not be loaded.",
 			loadFailedBody:
 				"Check your connection, then try again. Your Budgets are safe.",
@@ -72,34 +68,11 @@ describe("the page's words (BR-F04-14, section 6, section 8)", () => {
 		});
 	});
 
-	test("the current month reads to date; any other month reads as itself", () => {
-		expect(monthLabel("November 2026", true)).toBe("November 2026 · to date");
-		expect(monthLabel("October 2026", false)).toBe("October 2026");
-	});
-
 	test("the empty and offline messages name their months", () => {
 		expect(emptyTitle("September 2026")).toBe("No Budgets for September 2026.");
 		expect(offlineBody("November 2026")).toBe(
 			"Only November 2026 is kept for offline use.",
 		);
 		expect(offlineAction("November")).toBe("Go to November");
-	});
-});
-
-describe("asOfText (section 10)", () => {
-	const formats = { dateLocale: "en-IN", timezone: "Asia/Kolkata" };
-	// The golden clock, 2026-11-02T12:00:00+05:30 (TST-3).
-	const loadedAt = Date.parse("2026-11-02T12:00:00+05:30");
-
-	test("offline, with a month loaded, says when, in the profile's zone", () => {
-		expect(asOfText(false, loadedAt, formats)).toBe("as of 12:00 pm");
-	});
-
-	test("online, it says nothing", () => {
-		expect(asOfText(true, loadedAt, formats)).toBeNull();
-	});
-
-	test("offline with nothing loaded, it says nothing", () => {
-		expect(asOfText(false, 0, formats)).toBeNull();
 	});
 });
