@@ -12,10 +12,10 @@ Every figure comes from the same server functions as the Transactions list, the 
 
 | Item       | Value                                                                                                                                                                                                                                                                                                                                                                                |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Milestone  | M3 (dashboard, saved views and their sync). Pending annotations, the persisted cache and offline reading arrive with P1 (M5). The insights widget arrives with F10 (M6) and Latest from Learn with F14 (M7); until then both are absent from the registry                                                                                                                            |
+| Milestone  | M3 (dashboard, saved views and their sync). Pending annotations, the persisted cache, offline reading and the views' local copy (offline Customize, tab-to-tab sync) arrive with P1 (M5, D-641). The insights widget arrives with F10 (M6) and Latest from Learn with F14 (M7); until then both are absent from the registry                                                         |
 | Plan       | Free and Premium. One widget is Premium: the calendar heat map (`analytics.heatmap.view`). Drag-and-drop is Stretch (`dashboard.dragAndDrop`)                                                                                                                                                                                                                                        |
 | Depends on | [F03](F03-transactions.md), [F04](F04-budgets.md), [F05](F05-subscriptions.md), [F06](F06-goals.md), [F07](F07-investments.md) for figures; [F02](F02-onboarding-profile-settings.md) (month, locale, week start); [P4](../platform/P4-capabilities.md) (`<Gate>`); F09 (chart rules, the heat map), F10 (insights), F14 (posts), F15 (Load demo data, `accountEmpty`), P1 (offline) |
-| Decisions  | D-25, D-40, D-54, D-55, D-63, D-108 to D-111, D-113, D-114, D-116, D-117, D-120, D-183, D-185, D-279 to D-283, D-293 to D-295, D-385, D-632 to D-640                                                                                                                                                                                                                                 |
+| Decisions  | D-25, D-40, D-54, D-55, D-63, D-108 to D-111, D-113, D-114, D-116, D-117, D-120, D-183, D-185, D-279 to D-283, D-293 to D-295, D-385, D-632 to D-644                                                                                                                                                                                                                                 |
 
 ## 1. User stories
 
@@ -122,7 +122,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
 - **BR-F08-05** The page renders on the server, prefetches the dashboard data and the views through `readAsUser`, and hydrates TanStack Query (D-113). From M6 it also prefetches insights, and from M7 the 3 newest Learn posts, in their own Suspense boundary so the rest of the page never waits on Sanity (F14, BR-F14-11). The dashboard has no `<SanityLive />`, so the widget's posts update on the next load (D-385).
     - **The persisted cache (from M5):** a persisted copy that is newer than the server's wins until it refetches.
     - **Lazy loading:** widget code and charts load lazily on the client.
-- **BR-F08-06** Only the income-vs-expenses chart and the Pace line use ECharts, from the core chart chunk (F09, BR-F09-14). The day strip, the category bars, the investments sparkline and the Budget bars are plain HTML, SVG or CSS. The heat map uses F09's heat-map chunk, loaded only when the Premium gate is open. The dashboard's first-load JavaScript therefore stays within 200 KB (root 11.1).
+- **BR-F08-06** Only the income-vs-expenses chart and the Pace line use ECharts, from the core chart chunk (F09, BR-F09-14). The dashboard builds the shared chart wrapper and that chunk, with only the parts its two charts use (`BarChart`, `LineChart`, `GridComponent`, `TooltipComponent`, `AriaComponent`, `CanvasRenderer`), and the `daybook-light` and `daybook-dark` themes (BR-F09-15); F09 adds the rest of the chunk's parts when it is built (D-642). The day strip, the category bars, the investments sparkline and the Budget bars are plain HTML, SVG or CSS. The heat map uses F09's heat-map chunk, loaded only when the Premium gate is open; until F09 builds it, the widget shows the locked card for every user (D-642). The dashboard's first-load JavaScript therefore stays within 200 KB (root 11.1).
 
 **The month summary** (M is the dashboard month; D-632)
 
@@ -132,17 +132,17 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     - **The strip:** a Daily or Pace view, chosen with a segmented control (BR-F08-29). Daily is the default.
     - **Pending (from M5):** "+300.00 pending" beside the figure (BR-F08-18).
 - **BR-F08-08** The right half shows:
-    - **Three figures:** Income, Net savings and Savings rate for M, each with a note comparing it with the previous month, computed on the server: "₹12,000.00 less than September" (income), "₹15,119.00 less than September" (net savings), "7.8 points lower" (rate). A note is left out when the previous month has nothing to compare: without income in the previous month the income and rate notes are left out. Without income in M the notes read "No income yet" for income and rate and "Below zero" for a negative net.
-    - **Where net savings went:** a split bar of To Goals and Unallocated (D-25), with negative values drawn below zero (TXN-7), and the savings rate, "—" without income.
+    - **Three figures:** Income, Net savings and Savings rate for M, each with a note comparing it with the previous month, computed on the server: "₹12,000.00 less than September" (income), "₹15,119.00 less than September" (net savings), "7.8 points lower" (rate). A note is left out when the previous month has nothing to compare: without income in the previous month the income and rate notes are left out. Without income in M the rate reads "—", and the notes read "No income yet" for income and rate and "Below zero" for a negative net.
+    - **Where net savings went:** a split bar of To Goals and Unallocated (D-25), each named with its amount. A negative net is drawn below zero (TXN-7) with its amount and the line "Net savings is below zero, so nothing is unallocated yet."
     - **The Budgets line:** "Budgets this month" with the state counts of F04's month view, for example "2 over, 1 at limit, 1 near limit", or "All 4 within limit" when none is over, at limit or near, or "No Budgets" without any.
 
     Selecting Income opens Transactions with `type=income`; selecting To Goals opens it with `type=goal_contribution,goal_withdrawal`; selecting the Spent figure opens it for M with `type=expense,refund`.
 
 **Widgets**
 
-- **BR-F08-09** **Budgets** shows the 5 budgeted categories with the highest utilization in M, in F04's states and labels (with pending annotations from M5), then:
+- **BR-F08-09** **Budgets** shows the 5 budgeted categories with the highest utilization in M, in F04's states and labels, with today's mark on each bar in the current month (with pending annotations from M5), then:
     - **Total budgeted:** "13,168.00 of 11,000.00" with "Over by 2,168.00" in the over color, or the amount left;
-    - **Not budgeted:** the categories with spending and no Budget, largest first, for example "Not budgeted: Housing ₹18,000.00", showing the 2 largest and "and N more" for the rest, with "Add a Budget".
+    - **Not budgeted:** the categories with spending and no Budget, largest first, for example "Not budgeted: Housing ₹18,000.00", showing the 2 largest and "and N more" for the rest, with "Add a Budget", which opens `/budgets?month=M`. The line is left out when every category with spending has a Budget.
 
     "View all" opens `/budgets?month=M`; selecting a bar opens Transactions for M with `cat=<c>`. Without Budgets in M it reads "No Budgets for October 2026." with Add a Budget.
 
@@ -154,15 +154,15 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
 
     Selecting a bar opens Transactions for M with `cat=<c>`. Other opens it with every category it groups. View as table lists every category (D-117).
 
-- **BR-F08-12** **Income vs expenses** is a grouped bar chart of income and spending for the 12 months ending at M, with negative spending drawn below zero. Selecting a bar opens that month's Transactions with the bar's types. View as table lists the 12 months.
+- **BR-F08-12** **Income vs expenses** is a grouped bar chart of income and spending for the 12 months ending at M, with negative spending drawn below zero, month initials under the bars and a legend of Income and Spending. Its text label is "Income and spending for the last 12 months. View as table for figures." Selecting a bar opens that month's Transactions with the bar's types (`type=income`, or `type=expense,refund`). View as table lists the 12 months with both figures.
 - **BR-F08-13** **Goals** shows up to 4 active Goals, oldest first, each with:
     - a progress bar and percent;
     - the required monthly amount (F06), for example "₹6,250.00 a month to make March";
     - a lock badge, when locked.
 
-    "View all" opens `/goals`. Goal progress is all-time, not limited to M.
+    "View all" opens `/goals`. Goal progress is all-time, not limited to M. Without an active Goal it reads "No Goals yet.", which is all it shows until F06 is built (D-640).
 
-- **BR-F08-14** **Coming up** (D-633) shows the next 4 renewals from today: the Subscriptions with the earliest next due dates (F05, BR-F05-19), one entry for each Subscription whatever its cadence, ties by name then id. Each entry shows the name, the date and the amount, for example "Netflix · 5 Nov · 649.00", and below them "₹20,273.92 a month across 4 Subscriptions", the monthly cost F05 counts (BR-F05-17). Without a renewal it reads "No upcoming renewals."
+- **BR-F08-14** **Coming up** (D-633) shows the next 4 renewals from today: the Subscriptions with the earliest next due dates (F05, BR-F05-19), one entry for each Subscription whatever its cadence, ties by name then id. Each entry shows the name, the date (with the year only when it is not the current year, "12 Oct 2027") and the amount, for example "Netflix · 5 Nov · 649.00", and below them "₹20,273.92 a month across 4 Subscriptions", the monthly cost F05 counts (BR-F05-17). Without a renewal it reads "No upcoming renewals."
 
     The action "Subscriptions" opens `/subscriptions`.
 
@@ -171,6 +171,8 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     - the change in M without flows, and the time-weighted return (F07). A `null` return shows "—" with F07's tooltip "Not enough history in this range.";
     - a sparkline of M's daily values, through today;
     - the label "Simulated".
+
+    Without a portfolio (`investments: null`) it reads "No investments yet." with no badge, which is all it shows until F07 is built (D-640).
 
     The sparkline is an image with a text label: "Portfolio value from ₹1,000.00 on 1 Oct to ₹1,980.00 on 31 Oct; lowest ₹1,000.00, highest ₹2,200.00." The full series, with View as table, is on Investments. Selecting the widget opens `/investments?from=<first day of M>&to=<last day of M, or today>`, which shows the same figures (F07, BR-F07-15).
 
@@ -190,7 +192,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
 
 - **BR-F08-19** While the account is empty, one panel replaces the month summary, the view pills and every finance widget. Empty means F15's `accountEmpty` (BR-F15-01): no confirmed Transactions, Budgets, Subscriptions or Goals (Goals count once F06 is built). From M5 the client also requires an empty write queue for those kinds. The portfolio does not count.
     - **Title and text:** "Welcome to Daybook" with "Add your first Transaction to see your month take shape."
-    - **Actions:** Add Transaction (F03's dialog) and Load demo data (F15).
+    - **Actions:** Add Transaction (F03's dialog) and Load demo data (F15). Load demo data is left out until F15 is built (D-640).
     - **The rest:** the Investments and Learn widgets still show below it.
     - **When it goes:** the first row of any of those kinds removes the panel. The widgets then show their own empty states, so a user who starts with a Budget sees it.
 
@@ -208,20 +210,17 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     The server normalizes every view on every read and write, and the client again on load, since a deploy can add or remove widgets.
 
 - **BR-F08-21** Overview is the default view (BR-F08-27). **Reset to default** in Customize mode sets the current view's widgets to Overview's, after the confirmation "Reset your dashboard to the default layout?". It keeps the view's name.
-- **BR-F08-22** Views are stored per account (D-55), each view as its own record, with a local copy, and they are not write-queue items (OFF-8). They work the same way from M3 on.
-    - **The local copy:** local storage `daybook.layout` holds `{ userId, views }`, each view as `{ id, name, widgets, changedAt, deleted, synced }`. Each change applies on screen at once and is written there with `synced: false`. A copy whose `userId` is not the signed-in user's is deleted unread.
-    - **Rendering:** the server renders its stored views.
-        - **An unsynced local view:** when its `changedAt` is newer than the server's version of that view, or the server has none, it replaces it on screen after hydration and is sent. An older one is dropped. The reorder this causes happens only in that rare case.
-        - **A synced local copy:** never overrides the server's. It is used only when a page has no server data (offline, from M5).
-    - **Tabs:** every tab re-reads `daybook.layout` on the `storage` event and before applying an edit, so one tab never overwrites another tab's newer change.
-    - **Saving:** `PUT /api/layout` one second after the last change, with the unsynced views and a new `Idempotency-Key` for each send. While a view's `synced` is false it is sent again on page load, on the `online` event, and when the tab becomes visible.
-    - **The response:** applies to a view only if the local copy's `changedAt` for it still equals the one sent.
-        - **It still does:** a result with `applied: true` sets `synced` to true. With `applied: false`, the client takes the stored view from the response's `views`.
-        - **It has changed:** the user changed the view while the request was in flight. Its result is ignored, and the newer copy is sent.
-        - **Deleted views:** a tombstone is dropped from the local copy once its result says `applied`, or says a newer view of that id is stored.
-        - **A view the server no longer has:** a result with `applied: false` for an id that is absent from `views` means it was deleted elsewhere. The client drops the local view and, if it was shown, shows Overview.
-        - **Synced views missing from a read:** a local view with `synced: true` that `GET /api/layout` does not return is dropped.
-        - **Size of a send:** at most 10 views in one request; the rest go in the next one.
+- **BR-F08-22** Views are stored per account (D-55), each view as its own record, and they are not write-queue items (OFF-8). Until M5 they are saved online only, straight from the screen (D-641); from M5 a local copy holds changes until the server accepts them (below).
+    - **Rendering:** the server renders its stored views, and the page shows them.
+    - **Saving (from M3):** each change applies on screen at once. `PUT /api/layout` sends the views changed since the last send, one second after the last change, with a new `Idempotency-Key` for each send and at most 10 views in one request (the rest go in the next one). A change made while a send is in flight goes in the next send, after its answer. When the page is hidden or closed (`pagehide`) while a send is waiting, it goes at once with `keepalive`.
+    - **The response (from M3):** a result applies to a view only if the view on screen still has the `changedAt` that was sent; otherwise the user changed it while the request was in flight, the result is ignored and the newer change is sent.
+        - **`applied: true`:** nothing changes on screen.
+        - **`applied: false` with the view in `views`:** a newer view of that id is stored, and it replaces the one on screen.
+        - **`applied: false` for an id absent from `views`:** the view was deleted elsewhere. It leaves the pills and, if it was shown, Overview shows and Customize ends.
+        - **`reason: "limit"`:** the view leaves the pills, Overview shows if it was shown, and "You can save up to 5 views of your own." shows.
+        - **The views:** the page takes the response's `views` as the stored views.
+    - **Failures (from M3):** a send that fails, whatever the reason (a network error, a timeout, 401, 403, 408, 409, 422, 429 or 5xx), reads `GET /api/layout` again, shows its views, and shows the toast "Your dashboard layout couldn't be saved." When that read fails too, the views on screen stay as they are with the same toast, and the next change or page load sends again. A 422 is a bug, reported to Sentry once P3 adds it. The `pagehide` send's answer is never read, so its failure shows nothing.
+    - **Offline (from M3):** the app's online state (`useOnline`) decides. Offline, Customize and every editing control are disabled with "You are offline. Connect to save."; Done stays available, and the changes already made stay on screen. A send that is waiting when the connection drops waits for it to return, then goes; a send already on its way that fails offline is a failure as above.
     - **Which one wins:** the server writes each view with an upsert that overwrites only an older record: `INSERT ... ON CONFLICT (user_id, id) DO UPDATE SET ... WHERE dashboard_views.changed_at <= EXCLUDED.changed_at`.
         - **No row written:** the result is `applied: false`, and the stored view comes back in `views`.
         - **A tie:** goes to the later arrival.
@@ -232,10 +231,24 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     - **The clock:** a `changedAt` later than `ctx.now` is stored as `ctx.now`, so a device with a fast clock cannot win forever.
     - **Another user's id:** a view id that is another user's gets 409 `id_conflict` (ID-1) and nothing is written for that request; the other user's view is never read.
     - **The limit:** a write that would make a 6th live view, a marker brought back by a later edit included, is not stored. Within one request the deletions are applied first, then the other views in the order sent. Its result is `applied: false` with `reason: "limit"`, and the client drops that view and shows "You can save up to 5 views of your own."
-    - **Failures:**
-        - **Network errors, 408, 429 and 5xx:** keep `synced` false and retry on the triggers above, with no message.
-        - **401 and 403:** keep `synced` false and stop sending until the next page load.
-        - **A 422:** is a bug. It is reported to Sentry. The client reads `GET /api/layout`, replaces the local copy with it, and shows the toast "Your dashboard layout couldn't be saved."
+    - **From M5 (P1, D-641), the local copy replaces the online-only saving above:**
+        - **The local copy:** local storage `daybook.layout` holds `{ userId, views }`, each view as `{ id, name, widgets, changedAt, deleted, synced }`. Each change applies on screen at once and is written there with `synced: false`. A copy whose `userId` is not the signed-in user's is deleted unread.
+        - **Rendering:** the server renders its stored views.
+            - **An unsynced local view:** when its `changedAt` is newer than the server's version of that view, or the server has none, it replaces it on screen after hydration and is sent. An older one is dropped. The reorder this causes happens only in that rare case.
+            - **A synced local copy:** never overrides the server's. It is used only when a page has no server data (offline, from M5).
+        - **Tabs:** every tab re-reads `daybook.layout` on the `storage` event and before applying an edit, so one tab never overwrites another tab's newer change.
+        - **Saving:** `PUT /api/layout` one second after the last change, with the unsynced views and a new `Idempotency-Key` for each send. While a view's `synced` is false it is sent again on page load, on the `online` event, and when the tab becomes visible.
+        - **The response:** applies to a view only if the local copy's `changedAt` for it still equals the one sent.
+            - **It still does:** a result with `applied: true` sets `synced` to true. With `applied: false`, the client takes the stored view from the response's `views`.
+            - **It has changed:** the user changed the view while the request was in flight. Its result is ignored, and the newer copy is sent.
+            - **Deleted views:** a tombstone is dropped from the local copy once its result says `applied`, or says a newer view of that id is stored.
+            - **A view the server no longer has:** a result with `applied: false` for an id that is absent from `views` means it was deleted elsewhere. The client drops the local view and, if it was shown, shows Overview.
+            - **Synced views missing from a read:** a local view with `synced: true` that `GET /api/layout` does not return is dropped.
+            - **Size of a send:** at most 10 views in one request; the rest go in the next one.
+        - **Failures:**
+            - **Network errors, 408, 429 and 5xx:** keep `synced` false and retry on the triggers above, with no message.
+            - **401 and 403:** keep `synced` false and stop sending until the next page load.
+            - **A 422:** is a bug. It is reported to Sentry. The client reads `GET /api/layout`, replaces the local copy with it, and shows the toast "Your dashboard layout couldn't be saved."
 - **BR-F08-23** A `PUT` body, `{ formatVersion, views: [{ id, name, widgets, changedAt, deleted }] }`, is checked against its Zod shape first, and a body that fails gets 422 `validation_failed`:
     - `formatVersion`: an integer;
     - `views`: 1 to 10 entries;
@@ -248,12 +261,12 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     Everything else is normalized (BR-F08-20), never refused: unknown ids, duplicates, missing widgets, sizes, an unknown `formatVersion`, and every widget hidden.
 
 - **BR-F08-24** At least one widget must stay visible in a view. Hiding the last visible one is refused, with "Keep at least one widget on your dashboard."
-- **BR-F08-25** **Customize mode** is the only place the arrangement is edited (D-638). The pills row ends with a Customize button; it is not shown while the onboarding panel is. Offline it works, and changes sync when the connection returns (BR-F08-22).
+- **BR-F08-25** **Customize mode** is the only place the arrangement is edited (D-638). The pills row ends with a Customize button; it is not shown while the onboarding panel is. Until M5 it is disabled offline (BR-F08-22); from M5 it works offline and changes sync when the connection returns.
     - **On Overview:** Customize makes a copy named "My view", selects it and starts editing it, with the notice "Overview is ours, so you are editing your own copy of it." With 5 live views of the user's own, it shows "You can save up to 5 views of your own." and changes nothing.
     - **On an own view:** Customize starts editing it.
     - **The bar:** "Editing “<name>”", the hint "Move with the arrows, size with ⅓ ½ ⅔ Full, hide with ×.", a chip "+ <widget>" for each hidden widget, which shows it again at the end, Rename, Delete (BR-F08-28), Reset to default (BR-F08-21) and Done.
     - **On each visible widget:** a toolbar with the four sizes (the pressed one marked), "Move <title> earlier", "Move <title> later" (disabled at the ends) and "Hide <title>". Alt+Up and Alt+Down on a focused widget move it too.
-    - **Announcements:** every change is announced in a live region: "Budgets moved to position 2 of 8." (the count is the visible widgets of the view), "Budgets is now ½ width." ("Full width" for 6), "Budgets hidden.", "Budgets added." and "Reset to the default layout."
+    - **Announcements:** every change is announced in a live region: "Budgets moved to position 2 of 8." (the count is the visible widgets of the view), "Budgets is now ½ width." ("Full width" for 6), "Budgets hidden.", "Budgets added." and "Reset to the default layout." While Customize is open, the latest one also shows as a line under the widgets, as do the refusals of BR-F08-24 and BR-F08-25.
     - **Motion:** a move or a resize animates the widget's position and size together for 260 ms on `cubic-bezier(.2,.7,.2,1)`. With `prefers-reduced-motion` it is instant.
 - **BR-F08-26** With `dashboard.dragAndDrop` on, Customize mode gains drag handles.
     - **Controls:** a handle on each widget beside the toolbar's buttons.
@@ -262,7 +275,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
 - **BR-F08-27** The view pills sit above the grid: Overview first, then the user's own views in order of creation (`id`, which is time-ordered). Selecting a pill shows the view and, while Customize is open, ends it.
     - **The remembered view:** the cookie `daybook_view_dashboard` holds the id of the last view shown on this device. It is a D-629 device cookie: `Path=/`, `SameSite=Lax`, one year, `Secure` over https, kept at logout, written whenever the choice is known. The server reads it, so the first paint is the right view.
     - **Written by:** the browser, whenever the choice is known; the server only reads it.
-    - **Fallback:** the server shows Overview for an id that is not `overview` or one of the user's live views. After hydration the client looks the id up in the local copy: a view found there that is not deleted (made on this device and not yet synced) is shown and the cookie stays; an id found in neither place is replaced by `overview` in the cookie (deleted elsewhere, or left by another user of this browser).
+    - **Fallback:** the server shows Overview for an id that is not `overview` or one of the user's live views (deleted elsewhere, or left by another user of this browser), and the client then writes `overview` to the cookie. From M5, the client first looks the id up in the local copy: a view found there that is not deleted (made on this device and not yet synced) is shown and the cookie stays.
 - **BR-F08-28** **Rename and Delete** apply to an own view, in Customize mode.
     - **Rename:** the name becomes a text field. Saving trims it; an empty name shows "Enter a name for this view." and over 40 characters "Use 40 characters or fewer."
     - **Delete:** asks "Delete “<name>”?" with "This view is removed on every device." and the buttons "Delete view" and "Cancel". It then shows Overview and ends Customize.
@@ -272,22 +285,22 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
 
 - **BR-F08-29** **Daily and Pace** (D-632). The segmented control "Strip view" switches the left half between them; the choice is not remembered.
     - **Daily:** the day strip (BR-F08-30) and the day popover.
-    - **Pace:** a line chart of the running total of Out by day, M as a solid line to today (to the last day for a past month) and M − 1 as a dashed one, with a dot on M's last day (BR-F08-31).
+    - **Pace:** a line chart of the running total of Out by day, M as a solid line to today (to the last day for a past month) and M − 1 as a dashed one, with a dot on M's last day and a legend naming both months, for example "October" and "September" (BR-F08-31).
 - **BR-F08-30** **The day strip** has one bar for each day of M, from `daily`.
     - **Bars:** Out above a line, refunds (negative Out) below it in the negative color. A day with no Out has no bar. `daily` holds only the days whose Out is not 0, for M − 1 and M, oldest first.
     - **Scale:** days above the cap are cut with a gap and labelled with their value. The cap is 1.25 times the second-largest day's Out, a tie counting as two days, so one large day, such as the rent, does not flatten the rest. With fewer than 2 days of Out above 0 there is no cap and the scale is the largest day.
     - **The current month:** days after today have a faint baseline, and pending spending is drawn as in BR-F08-18.
-    - **Selecting a day** opens the day popover below the strip; selecting it again closes it. Each bar is a button named "<day>: <amount>" or "<day>: nothing".
+    - **Selecting a day** opens the day popover below the strip; selecting it again closes it. Each day up to today is a button named "<day>: <amount>" or "<day>: nothing", so every day of a past month is one; days after today are not buttons, since nothing can be recorded on them yet (D-643). A month change or switching to Pace closes the popover.
     - **The hint:** with no day selected, "Select a day to see its Transactions." then, for each cut day, "<d> <Mon> is cut to fit.", then for each refund day, "<d> <Mon> is a refund, below zero.", oldest first, as one line: "Select a day to see its Transactions. 1 Oct is cut to fit. 9 Oct is a refund, below zero." for golden October.
 - **BR-F08-31** **The day popover** is a dialog named by its date, for example "Fri, 9 Oct".
     - **Content:** the day's In and Out ("Nothing recorded" without rows), its Transactions in F03's compact row (the first 4), read from `GET /api/transactions?from=<day>&to=<day>`, and the link "Open 9 Oct in Transactions" to `/transactions?from=<day>&to=<day>`.
-    - **Keys:** Escape closes it; the left and right arrows, and its Previous day and Next day buttons, move to the neighboring day of M.
+    - **Keys:** Escape and its Close button close it, and focus returns to the day's bar; the left and right arrows, and its Previous day and Next day buttons, move to the neighboring day of M. The first day of M and the last selectable day (today in the current month) disable the button that would leave them, and the arrow does nothing there (D-643).
     - **Pace:** the chart's sentence is about N, the day of the dot: today in the current month, the last day of a past one. It reads "By day N you had spent ₹X, ₹Y more than by the same day in September." (or "less"), and its label "Running total: ₹X by day 7, against ₹Y in September." When M − 1 has fewer days than the day compared, its total stays at the whole month's.
-- **BR-F08-32** **The month menu** opens from the month's name: a year with Previous year and Next year, and twelve months, each with its name and the month's spending from `months` in a compact form ("₹28,049"). A month outside the range of BR-F08-01 is disabled. Under the grid: "Months before your first Transaction and future months can't be chosen." Escape closes it. Choosing a month sets `month` in the URL and announces it.
+- **BR-F08-32** **The month menu** opens from the month's name: a year with Previous year and Next year, and twelve months, each with its name and the month's spending from `months` in a compact form ("₹28,049"), the current month with "· to date". A month outside the range of BR-F08-01 is disabled. Under the grid: "Months before your first Transaction and future months can't be chosen." Escape closes it. Choosing a month sets `month` in the URL and announces it.
 
 **Failures**
 
-- **BR-F08-33** A widget that fails shows "This could not be loaded." with Retry in its own section, and the others render. The summary fails as a whole with the same text.
+- **BR-F08-33** A widget that fails shows "This could not be loaded." with Retry in its own section, and the others render. The summary fails as a whole with the same text. Every finance widget and the summary read the one dashboard query, so when that read fails each of them shows the failure, and each Retry asks for that one read again, which refreshes them all; without the read the account's emptiness is unknown, so the failure shows instead of the onboarding panel; the month picker, the view pills, Customize and the heat map card stay. A widget whose drawing fails, alone, shows the failure in its own section and Retry draws it again (D-644).
 - **BR-F08-34** **Calendar heat map** (D-634) shows F09's calendar heat map for the calendar year of M, with the "Premium" lock rules of F09 (BR-F09-09). Without `analytics.heatmap.view` it shows P4's locked card and sends no request (section 9). It has no action link; F09's page opens from the card's own button.
 
 ## 5. Calculations
@@ -326,11 +339,11 @@ Every figure uses the owning feature's formula. Golden October, at the frozen cl
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Loading       | The server-rendered page arrives with its figures. The summary's and each widget's reserved skeleton (section 3) shows while a client-side month change loads  |
 | Empty         | The onboarding panel (BR-F08-19). Single empty widgets show one line each, for example "No Budgets for October 2026."                                          |
-| Error         | Failing widgets show "This could not be loaded." with Retry; the others render                                                                                 |
+| Error         | Failing widgets show "This could not be loaded." with Retry; the others render. A failed dashboard read fails the summary and every finance widget (BR-F08-33) |
 | Offline (M5)  | The current and last viewed months from cache with "as of" beside the title (root 7.3); other months: "You're offline. This month isn't saved on this device." |
 | Pending (M5)  | Annotations (BR-F08-18); pending creates at the top of Recent Transactions                                                                                     |
 | Locked (Free) | The heat map widget shows P4's locked card with the sample picture and "See every day of spending on a calendar heat map."; offline, the card's offline form   |
-| Customize     | BR-F08-25: the bar, a toolbar on each widget, a dashed outline on stretched ones                                                                               |
+| Customize     | BR-F08-25: the bar, a toolbar on each widget, a dashed outline on stretched ones. Offline before M5: disabled with "You are offline. Connect to save."         |
 | Read-only     | n/a                                                                                                                                                            |
 
 ## 7. Flows
@@ -352,23 +365,25 @@ Every figure uses the owning feature's formula. Golden October, at the frozen cl
 
 1. On Overview, the user selects Customize. "My view" is created and opened, with the notice about the copy.
 2. They move Budgets first, make it ⅔ and hide Investments. Each change shows at once, with a 260 ms move.
-3. They rename it "Budget watch" and select Done. `PUT /api/layout` saves it one second after the last change.
+3. They rename it "Budget watch" and select Done. `PUT /api/layout` saves the view one second after each pause in their changes.
 4. Another device reads it on its next `/api/layout` read; its pill is there, and its own cookie decides which view opens.
 
-**7.6 Two devices change a view offline**
+**7.6 Two devices change a view (from M5, offline)**
 
 1. Both are offline. The phone changes "Budget watch" at 09:00 and the laptop at 10:00.
 2. Whichever syncs first is stored.
 3. If the 09:00 edit arrives second, its result is `applied: false`, and the phone takes the 10:00 version.
 
-**7.7 Close the tab during the debounce.** The user hides a widget and closes the tab within one second. The local copy holds it with `synced: false`. The next load shows it and sends it, and the server keeps it unless a newer one exists.
+Before M5 Customize is disabled offline, so only online edits race, and the later `changedAt` wins the same way.
 
-**7.8 Delete a view on one device.** The laptop deletes "Budget watch". The phone, which has not synced, still shows it; its next read drops it, and a late edit from the phone with an earlier `changedAt` does not bring it back. If its cookie names the view, the phone shows Overview.
+**7.7 Close the tab during the wait.** The user hides a widget and closes the tab within one second. The waiting send goes at once on `pagehide` with `keepalive`, and the server keeps it unless a newer one exists. From M5 the local copy also holds it with `synced: false` until it is sent.
+
+**7.8 Delete a view on one device.** The laptop deletes "Budget watch". The phone, open on it, still shows it until it reads the views again. A change the phone makes to it before that is newer than the delete, so it brings the view back, as any later write wins (BR-F08-22). If the phone's cookie names the view, its next load shows Overview. From M5, a late edit from the offline phone with an earlier `changedAt` does not bring it back.
 
 **7.9 First visit**
 
 1. A new user sees the onboarding panel, with Investments below it (and Learn, from M7).
-2. They load demo data (F15) or add a Transaction.
+2. They add a Transaction (or, once F15 is built, load demo data).
 3. The panel gives way to the summary and the widgets.
 
 ## 8. Validation and messages
@@ -386,6 +401,11 @@ Every figure uses the owning feature's formula. Golden October, at the frozen cl
 | View name too long         | Use 40 characters or fewer.                                                                                                            |
 | Layout save refused (422)  | Your dashboard layout couldn't be saved.                                                                                               |
 | Widget failure             | This could not be loaded.                                                                                                              |
+| Customize offline (to M5)  | You are offline. Connect to save.                                                                                                      |
+| No Goals                   | No Goals yet.                                                                                                                          |
+| No portfolio               | No investments yet.                                                                                                                    |
+| Net savings below zero     | Net savings is below zero, so nothing is unallocated yet.                                                                              |
+| Income vs expenses label   | Income and spending for the last 12 months. View as table for figures.                                                                 |
 | Offline month not cached   | You're offline. This month isn't saved on this device.                                                                                 |
 | Onboarding panel           | Welcome to Daybook. Add your first Transaction to see your month take shape.                                                           |
 | No renewals                | No upcoming renewals.                                                                                                                  |
@@ -416,9 +436,10 @@ The core is Free. The heat map widget renders through `<Gate>` (P4): with `analy
 ## 10. Offline behavior
 
 - **Readable (from M5):** the dashboard data and insights for the current and last viewed months (root 7.3), with "as of".
-- **The views (from M3):** readable from the local copy, and writable. Changes stay on the device until they sync, and the server keeps the later `changedAt` of each view (BR-F08-22). The remembered view is a cookie, so it works offline.
+- **The views (to M5):** the page shows the views it was rendered with; Customize is disabled offline, and a send that fails offline shows its toast (BR-F08-22, D-641). The remembered view is a cookie, so it works offline.
+- **The views (from M5):** readable from the local copy, and writable. Changes stay on the device until they sync, and the server keeps the later `changedAt` of each view (BR-F08-22).
 - **Transactions added offline (from M5):** they show as annotations and in Recent Transactions, never in figures.
-- **The day popover offline:** shows the day's Transactions from the saved query cache, or "You're offline. This month isn't saved on this device."
+- **The day popover offline (from M5):** shows the day's Transactions from the saved query cache, or "You're offline. This month isn't saved on this device."
 
 ## 11. Server surface
 
@@ -434,7 +455,8 @@ Both `/api/layout` methods skip the Subscription catch-up check (BR-P2-14): a la
 
 ## 12. Cross-feature effects
 
-- **Invalidated by:** every confirmed finance write in F03 to F06 invalidates the whole `dashboard` query prefix, every month (D-295). Comparisons, the 12-month chart and all-time Goal figures read months other than the one written. Also F15 load and removal. The insights widget reads the `insights` query, which F10's Dismiss and Restore invalidate (F10, section 11). A view write invalidates only the `layout` query.
+- **Query keys (STATE-5):** the page's reads live under two roots: `dashboard` (each month's data, and each day popover's Transactions) and `layout` (the views).
+- **Invalidated by:** every confirmed finance write in F03 to F06 invalidates the whole `dashboard` query prefix, every month (D-295), and so does Subscription catch-up when it creates charges (F05, section 7.2). Comparisons, the 12-month chart and all-time Goal figures read months other than the one written. Also F15 load and removal. The insights widget reads the `insights` query, which F10's Dismiss and Restore invalidate (F10, section 11). A view write touches only the `layout` query, which takes the response's `views`.
 - **F05:** `subscriptionSummary` returns the next renewals for Coming up (F05, section 11).
 - **F07:** prices change the investment figures daily. The dashboard query goes stale once the UTC date passes its `asOfPriceDate` (F07, BR-F07-18).
 - **F09:** reuses the income-vs-expenses component and its View as table, the chart rules, and the heat map for the Premium widget.
@@ -453,9 +475,10 @@ Both `/api/layout` methods skip the Subscription catch-up check (BR-P2-14): a la
 - **A registry widget removed in a deploy:** dropped from stored views on their next read. If it was the only visible one, the first widget becomes visible.
 - **A view's cookie names a deleted view:** Overview shows, and the cookie is written again.
 - **A Free user's view holds the heat map:** it shows the locked card; nothing is stored differently.
-- **The same view edited in two tabs:** the later `changedAt` wins, tab to tab (BR-F08-22).
-- **Logging out with an unsynced view:** the local copy is wiped with the other local data (root 5.3), so the change is lost. The cookie stays (D-629).
+- **The same view edited in two tabs:** the later `changedAt` wins on the server. Before M5 the other tab shows the change only after it reads the views again; from M5 the `storage` event brings it at once (BR-F08-22).
+- **Logging out within a second of a change:** the waiting send goes on `pagehide`; if the session has already ended it fails, and the change is lost. From M5 the local copy is wiped with the other local data (root 5.3), with the same result. The cookie stays (D-629).
 - **The persisted cache from another user:** wiped by STATE-3 before render.
+- **Today is the 1st:** the strip has one selectable day, and the popover's Previous day and Next day are both disabled.
 - **A browser zoomed to 200% at 360 px:** one column; reserved heights still prevent layout shift.
 - **The previous month is shorter than the day compared (Pace):** its total stays at the whole month's (BR-F08-31).
 
@@ -486,7 +509,7 @@ Both `/api/layout` methods skip the Subscription catch-up check (BR-P2-14): a la
 - **AC-F08-09** (performance, M7) On the stress account after a warm-up: LCP at most 2.5 s, CLS at most 0.1, first-load JavaScript at most 200 KB compressed, and `/api/dashboard` server time p95 under 300 ms measured as root NFR-2 sets out (root 11.1).
 - **AC-F08-10** (accessibility) The dashboard, in Customize mode too, passes axe with no serious or critical violations. Each chart has View as table or a text label, and the day strip's bars are named. Reordering and resizing work with the keyboard and are announced.
 - **AC-F08-11** (integration) `GET /api/dashboard?month=2026-10` on golden runs at most 8 SQL statements after the wrapper's setup, counted by a query logger (BR-F08-04).
-- **AC-F08-12** (client integration) Local copy sync:
+- **AC-F08-12** (client integration, M5) Local copy sync:
     - a local view with `synced: false` and a newer `changedAt` than the server's is sent after hydration and is not replaced by the server's;
     - a change made while a `PUT` is in flight survives its response and is sent next;
     - a copy with another user's `userId` is discarded;
@@ -502,6 +525,18 @@ Both `/api/layout` methods skip the Subscription catch-up check (BR-P2-14): a la
 - **AC-F08-17** (unit) The day strip's cap is 1.25 times the second-largest day's Out (none with fewer than 2 days of Out), and the Pace line and sentence use the previous month's whole total past its last day.
 - **AC-F08-18** (E2E) A Free user sees the heat map's locked card and no request to `/api/analytics/heatmap`; a Premium user sees the chart.
 - **AC-F08-19** (unit) The summary's notes and lines: the golden October notes ("₹12,000.00 less than September", "₹15,119.00 less than September", "7.8 points lower"), November's "No income yet" and "Below zero", no income and rate notes when the previous month had no income, the Budgets line "2 over, 1 at limit, 1 near limit" and "All 4 within limit", and the day strip's cut and refund hints.
+
+- **AC-F08-20** (client integration) Saving views before M5 (BR-F08-22, D-641):
+    - three changes within one second send one `PUT /api/layout` with the changed view, one second after the last, with a new `Idempotency-Key` for each send;
+    - a change made while a send is in flight is sent next, and the first answer does not undo it on screen;
+    - `applied: false` with the view in `views` shows the stored view; an id absent from `views` removes the pill and shows Overview; `reason: "limit"` removes it with "You can save up to 5 views of your own.";
+    - a failed send (network error, 401, 409, 422 and 500) reads the views again and shows "Your dashboard layout couldn't be saved.";
+    - `pagehide` with a send waiting sends it at once with `keepalive`;
+    - offline, Customize and the editing controls are disabled with "You are offline. Connect to save.", Done stays enabled, and a send waiting when the connection dropped goes when it returns;
+    - when the read after a failed send fails too, the views on screen stay and the toast shows.
+- **AC-F08-21** (client integration) The day strip and popover at 2 November on golden: 1 and 2 November are buttons and 3 to 30 November are not, while all 31 days of October are; on 1 November Previous day is disabled and the left arrow does nothing, on 2 November Next day is disabled and the right arrow does nothing; Escape and Close return focus to the day's bar; changing the month or switching to Pace closes the popover (BR-F08-30, BR-F08-31, D-643).
+- **AC-F08-22** (client integration) When `GET /api/dashboard` fails, the summary and every finance widget show "This could not be loaded." with Retry, the pills, Customize and the heat map card stay, and one Retry asks again; a widget whose drawing throws fails alone (BR-F08-33, D-644).
+- **AC-F08-23** (unit) The empty lines: `goals: []` gives "No Goals yet."; `investments: null` gives "No investments yet." without the Simulated badge; the onboarding panel has Add Transaction and no Load demo data (D-640).
 
 ## 15. Illustrations
 
