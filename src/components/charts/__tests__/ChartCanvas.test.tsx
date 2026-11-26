@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => {
 		setTheme: ReturnType<typeof vi.fn>;
 		resize: ReturnType<typeof vi.fn>;
 		dispose: ReturnType<typeof vi.fn>;
+		on: ReturnType<typeof vi.fn>;
 	};
 	return {
 		charts: [] as Chart[],
@@ -30,6 +31,7 @@ vi.mock("../echarts", () => ({
 			setTheme: vi.fn(),
 			resize: vi.fn(),
 			dispose: vi.fn(),
+			on: vi.fn(),
 		};
 		fake.charts.push(chart);
 		return chart;
@@ -453,5 +455,111 @@ describe("resizing (BR-F09-14)", () => {
 			/>,
 		);
 		expect(observers).toHaveLength(1);
+	});
+});
+
+describe("pressing a mark (D-654)", () => {
+	/** What the chart's one click listener does with a mark ECharts reports. */
+	const press = (mark: unknown) => {
+		const [name, listener] = chart().on.mock.calls.at(-1) as [
+			string,
+			(mark: unknown) => void,
+		];
+		expect(name).toBe("click");
+		act(() => listener(mark));
+	};
+
+	test("listens for clicks once, whatever the option does", () => {
+		const { rerender } = render(
+			<ChartCanvas
+				option={OPTION}
+				label="x"
+				onSelect={() => {}}
+			/>,
+		);
+		rerender(
+			<ChartCanvas
+				option={OTHER}
+				label="x"
+				onSelect={() => {}}
+			/>,
+		);
+		expect(chart().on).toHaveBeenCalledTimes(1);
+	});
+
+	test("tells the handler which series and datum was pressed", () => {
+		const onSelect = vi.fn();
+		render(
+			<ChartCanvas
+				option={OPTION}
+				label="x"
+				onSelect={onSelect}
+			/>,
+		);
+		press({ seriesIndex: 1, dataIndex: 7, componentType: "series" });
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith({
+			seriesIndex: 1,
+			dataIndex: 7,
+		});
+	});
+
+	test("the first series and the first datum are marks too", () => {
+		const onSelect = vi.fn();
+		render(
+			<ChartCanvas
+				option={OPTION}
+				label="x"
+				onSelect={onSelect}
+			/>,
+		);
+		press({ seriesIndex: 0, dataIndex: 0 });
+		expect(onSelect).toHaveBeenCalledWith({ seriesIndex: 0, dataIndex: 0 });
+	});
+
+	test("ignores a click that is no datum, such as one on the axis", () => {
+		const onSelect = vi.fn();
+		render(
+			<ChartCanvas
+				option={OPTION}
+				label="x"
+				onSelect={onSelect}
+			/>,
+		);
+		press({ componentType: "xAxis" });
+		press({ seriesIndex: 1 });
+		press({ dataIndex: 1 });
+		expect(onSelect).not.toHaveBeenCalled();
+	});
+
+	test("calls the latest handler, not the one the chart was made with", () => {
+		const first = vi.fn();
+		const second = vi.fn();
+		const { rerender } = render(
+			<ChartCanvas
+				option={OPTION}
+				label="x"
+				onSelect={first}
+			/>,
+		);
+		rerender(
+			<ChartCanvas
+				option={OPTION}
+				label="x"
+				onSelect={second}
+			/>,
+		);
+		press({ seriesIndex: 0, dataIndex: 3 });
+		expect(first).not.toHaveBeenCalled();
+		expect(second).toHaveBeenCalledOnce();
+	});
+
+	test("a chart with no handler does nothing on a click", () => {
+		render(
+			<ChartCanvas
+				option={OPTION}
+				label="x"
+			/>,
+		);
+		expect(() => press({ seriesIndex: 0, dataIndex: 0 })).not.toThrow();
 	});
 });

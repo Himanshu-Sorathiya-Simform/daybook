@@ -20,10 +20,18 @@ import { dashboardKeys } from "../../lib/keys";
 import {
 	dashboardAnswer,
 	dayAnswer,
+	goldenRecent,
 	novemberAnswer,
 } from "../../lib/__tests__/fixtures";
 import { DashboardPage } from "../DashboardPage";
-import { entryApi, IN, monthGridRects, WithEntryDialog } from "./helpers";
+import {
+	entryApi,
+	IN,
+	InRouter,
+	monthGridRects,
+	routerFake,
+	WithEntryDialog,
+} from "./helpers";
 
 const network = testNetwork();
 monthGridRects();
@@ -46,9 +54,11 @@ function renderPage(
 	{
 		answer = (month: string) => ok(dashboardAnswer({ month })),
 		seed,
+		initialWide = true,
 	}: {
 		answer?: (month: string) => Response | Promise<Response>;
 		seed?: DashboardAnswer;
+		initialWide?: boolean;
 	} = {},
 ) {
 	const reads = route(network, "get", "/api/dashboard", ({ path }) =>
@@ -58,19 +68,36 @@ function renderPage(
 	const queryClient = testClient();
 	if (seed) queryClient.setQueryData(dashboardKeys.month(seed.month), seed);
 	const api = entryApi();
+	const router = routerFake();
 	const view = render(
 		<AppProviders
 			navigate={vi.fn()}
 			queryClient={queryClient}
 		>
-			<Url>
-				<WithEntryDialog api={api}>
-					<DashboardPage locale={IN} />
-				</WithEntryDialog>
-			</Url>
+			<InRouter
+				pathname="/dashboard"
+				router={router}
+			>
+				<Url>
+					<WithEntryDialog api={api}>
+						<DashboardPage
+							locale={IN}
+							initialWide={initialWide}
+						/>
+					</WithEntryDialog>
+				</Url>
+			</InRouter>
 		</AppProviders>,
 	);
-	return { ...view, queryClient, reads, calls, api, user: userEvent.setup() };
+	return {
+		...view,
+		queryClient,
+		reads,
+		calls,
+		api,
+		router,
+		user: userEvent.setup(),
+	};
 }
 
 const monthButton = (name: string) => screen.getByRole("button", { name });
@@ -78,9 +105,13 @@ const previous = () => screen.getByRole("button", { name: "Previous month" });
 const next = () => screen.getByRole("button", { name: "Next month" });
 const isDisabled = (element: HTMLElement) =>
 	element.getAttribute("aria-disabled") === "true";
+// The summary's skeleton and failure: the first of each, since the widgets below have their own.
 const skeleton = () =>
-	screen.queryByRole("status", { name: "Loading the Dashboard" });
-const failure = () => screen.queryByText("This could not be loaded.");
+	document
+		.querySelector("[data-part='strip']")
+		?.closest<HTMLElement>("[role='status']") ?? null;
+const failures = () => screen.queryAllByText("This could not be loaded.");
+const failure = () => failures()[0] ?? null;
 const welcome = () => screen.queryByText("Welcome to Daybook");
 
 function goOffline() {
@@ -206,8 +237,10 @@ describe("a failed read (BR-F08-33, AC-F08-22)", () => {
 		renderPage("?month=2026-10", {
 			answer: () => refuse(500, "internal"),
 		});
-		expect(await screen.findByText("This could not be loaded.")).toBeVisible();
-		expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+		expect(
+			(await screen.findAllByText("This could not be loaded."))[0],
+		).toBeVisible();
+		expect(screen.getAllByRole("button", { name: "Retry" })[0]!).toBeVisible();
 		expect(
 			screen.getByRole("heading", { level: 1, name: "Dashboard" }),
 		).toBeVisible();
@@ -222,16 +255,16 @@ describe("a failed read (BR-F08-33, AC-F08-22)", () => {
 			answer: (month) =>
 				fail ? refuse(500, "internal") : ok(dashboardAnswer({ month })),
 		});
-		await screen.findByText("This could not be loaded.");
+		await screen.findAllByText("This could not be loaded.");
 		fail = false;
-		await user.click(screen.getByRole("button", { name: "Retry" }));
+		await user.click(screen.getAllByRole("button", { name: "Retry" })[0]!);
 		await waitFor(() => expect(failure()).toBeNull());
 		expect(reads).toHaveLength(2);
 	});
 
 	test("a failure never shows the onboarding panel, since emptiness is unknown", async () => {
 		renderPage("", { answer: () => refuse(500, "internal") });
-		await screen.findByText("This could not be loaded.");
+		await screen.findAllByText("This could not be loaded.");
 		expect(welcome()).toBeNull();
 		expect(screen.queryByRole("button", { name: "Add Transaction" })).toBeNull();
 	});
@@ -242,12 +275,16 @@ describe("a failed read (BR-F08-33, AC-F08-22)", () => {
 		[400, "bad_request"],
 	])("a %s is a failure too", async (status, code) => {
 		renderPage("", { answer: () => refuse(status, code) });
-		expect(await screen.findByText("This could not be loaded.")).toBeVisible();
+		expect(
+			(await screen.findAllByText("This could not be loaded."))[0],
+		).toBeVisible();
 	});
 
 	test("a network failure is one", async () => {
 		renderPage("", { answer: () => HttpResponse.error() });
-		expect(await screen.findByText("This could not be loaded.")).toBeVisible();
+		expect(
+			(await screen.findAllByText("This could not be loaded."))[0],
+		).toBeVisible();
 	});
 
 	test("a failed month shows the failure, not the month before", async () => {
@@ -256,20 +293,101 @@ describe("a failed read (BR-F08-33, AC-F08-22)", () => {
 			answer: () => refuse(500, "internal"),
 		});
 		await user.click(previous());
-		expect(await screen.findByText("This could not be loaded.")).toBeVisible();
+		expect(
+			(await screen.findAllByText("This could not be loaded."))[0],
+		).toBeVisible();
 		expect(monthButton("October 2026")).toBeVisible();
 	});
 
-	test("with no connection and nothing to show, it is the failure with Retry", async () => {
+	test("with no connection and nothing to show, it says it is offline and why, with no Retry (D-656)", async () => {
 		goOffline();
 		renderPage("?month=2026-10");
-		expect(await screen.findByText("This could not be loaded.")).toBeVisible();
-		expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+		expect((await screen.findAllByText("You're offline."))[0]).toBeVisible();
+		expect(failure()).toBeNull();
+		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		expect(welcome()).toBeNull();
+	});
+
+	test("offline, every widget but the heat map says so under its own title, and the heat map card stays", async () => {
+		goOffline();
+		renderPage("?month=2026-10");
+		await screen.findAllByText("You're offline.");
+		// The summary and the 7 widgets that read the month, and the heat map card's own offline
+		// note, which is not one of them.
+		expect(screen.getAllByText("You're offline.")).toHaveLength(9);
+		expect(
+			within(screen.getByRole("region", { name: "Budgets" })).getByText(
+				"You're offline.",
+			),
+		).toBeVisible();
+		expect(screen.getByText("Part of Daybook Premium")).toBeVisible();
+		expect(
+			screen.getByRole("button", { name: "Connect to upgrade" }),
+		).toBeVisible();
+	});
+
+	test("coming back online loads the month and the widgets show their figures", async () => {
+		goOffline();
+		renderPage("?month=2026-10");
+		await screen.findAllByText("You're offline.");
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+		onlineManager.setOnline(true);
+		act(() => {
+			window.dispatchEvent(new Event("online"));
+		});
+		expect(await screen.findByText("Spent in October 2026")).toBeVisible();
+		expect(screen.queryByText("You're offline.")).toBeNull();
+		expect(screen.getByText("No Goals yet.")).toBeVisible();
+	});
+
+	test("a failed read fails the summary and the 7 widgets that read it, each with Retry, and keeps the heat map card (AC-F08-22)", async () => {
+		renderPage("?month=2026-10", { answer: () => refuse(500, "internal") });
+		await screen.findAllByText("This could not be loaded.");
+		expect(failures()).toHaveLength(8);
+		expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(8);
+		expect(screen.getByText("Part of Daybook Premium")).toBeVisible();
+		for (const title of [
+			"Recent Transactions",
+			"Budgets",
+			"Spending by category",
+			"Income vs expenses",
+			"Goals",
+			"Coming up",
+			"Investments",
+		])
+			expect(
+				within(screen.getByRole("region", { name: title })).getByText(
+					"This could not be loaded.",
+				),
+			).toBeVisible();
+	});
+
+	test("one Retry asks for the read again, once, and every widget shows its figures when it comes", async () => {
+		let fail = true;
+		const { reads, user } = renderPage("?month=2026-10", {
+			answer: (month) =>
+				fail ? refuse(500, "internal") : ok(dashboardAnswer({ month })),
+		});
+		await screen.findAllByText("This could not be loaded.");
+		const before = reads.length;
+		fail = false;
+		await user.click(
+			within(screen.getByRole("region", { name: "Budgets" })).getByRole(
+				"button",
+				{
+					name: "Retry",
+				},
+			),
+		);
+		await waitFor(() => expect(reads.length).toBe(before + 1));
+		expect(await screen.findByText("Spent in October 2026")).toBeVisible();
+		await waitFor(() => expect(failures()).toHaveLength(0));
+		expect(screen.getByText("Total budgeted")).toBeVisible();
 	});
 
 	test("a failure is not the skeleton: it never shows both", async () => {
 		renderPage("", { answer: () => refuse(500, "internal") });
-		await screen.findByText("This could not be loaded.");
+		await screen.findAllByText("This could not be loaded.");
 		expect(skeleton()).toBeNull();
 	});
 });
@@ -326,10 +444,10 @@ describe("changing the month (flow 7.2, AC-F08-24)", () => {
 		).toBeVisible();
 		// An open popover hides the page from the queries, so ask for hidden ones.
 		expect(
-			screen.getByRole("status", {
+			screen.getAllByRole("status", {
 				name: "Loading the Dashboard",
 				hidden: true,
-			}),
+			})[0],
 		).toBeInTheDocument();
 		release();
 	});
@@ -618,14 +736,20 @@ describe("the page's structure", () => {
 				navigate={vi.fn()}
 				queryClient={queryClient}
 			>
-				<Url>
-					<WithEntryDialog api={entryApi()}>
-						<DashboardPage
-							locale={IN}
-							className="probe"
-						/>
-					</WithEntryDialog>
-				</Url>
+				<InRouter
+					pathname="/dashboard"
+					router={routerFake()}
+				>
+					<Url>
+						<WithEntryDialog api={entryApi()}>
+							<DashboardPage
+								locale={IN}
+								initialWide
+								className="probe"
+							/>
+						</WithEntryDialog>
+					</Url>
+				</InRouter>
 			</AppProviders>,
 		);
 		expect(container.firstElementChild).toHaveClass("probe");
@@ -683,7 +807,7 @@ describe("the month summary (BR-F08-07, BR-F08-08, AC-F08-19)", () => {
 	test("while a month loads and when it fails there is no summary", async () => {
 		renderPage("?month=2026-10", { answer: () => refuse(500, "internal") });
 		expect(screen.queryByText(/^Spent in/)).toBeNull();
-		await screen.findByText("This could not be loaded.");
+		await screen.findAllByText("This could not be loaded.");
 		expect(screen.queryByText(/^Spent in/)).toBeNull();
 	});
 
@@ -746,6 +870,7 @@ describe("the month summary (BR-F08-07, BR-F08-08, AC-F08-19)", () => {
 describe("Pace and the month (BR-F08-29, D-651)", () => {
 	const pace = () => screen.getByRole("radio", { name: "Pace" });
 	const daily = () => screen.getByRole("radio", { name: "Daily" });
+	const chart = () => screen.getByRole("img", { name: /^Running total/ });
 
 	test("Pace stays when the month changes, back and forward", async () => {
 		const { user } = renderPage("", { seed: novemberAnswer() });
@@ -753,11 +878,11 @@ describe("Pace and the month (BR-F08-29, D-651)", () => {
 		await user.click(previous());
 		await screen.findByText("Spent in October 2026");
 		expect(pace()).toBeChecked();
-		expect(screen.getByTestId("chart")).toBeInTheDocument();
+		expect(chart()).toBeInTheDocument();
 		expect(screen.queryByRole("group", { name: "Daily spending" })).toBeNull();
 		await user.click(next());
 		expect(pace()).toBeChecked();
-		expect(screen.getByTestId("chart")).toBeInTheDocument();
+		expect(chart()).toBeInTheDocument();
 	});
 
 	test("each month's Pace is its own: October's sentence, then November's", async () => {
@@ -834,7 +959,7 @@ describe("the skeleton while a month loads (section 6)", () => {
 		const gate = new Promise<void>((resolve) => {
 			release = resolve;
 		});
-		const { user, container } = renderPage("", {
+		const { user } = renderPage("", {
 			seed: novemberAnswer(),
 			answer: async (month) => {
 				await gate;
@@ -849,7 +974,7 @@ describe("the skeleton while a month loads (section 6)", () => {
 		expect(status.querySelector('[data-part="strip"]')?.children).toHaveLength(
 			31,
 		);
-		expect(container.querySelectorAll("section")).toHaveLength(1);
+		expect(status.querySelectorAll("section")).toHaveLength(1);
 		release();
 		await screen.findByText("Spent in October 2026");
 	});
@@ -868,7 +993,11 @@ describe("a selected day and the month (D-643, AC-F08-16, AC-F08-21)", () => {
 		expect(
 			await screen.findByRole("dialog", { name: "Mon, 12 Oct" }),
 		).toBeVisible();
-		expect(await screen.findByText("Amazon Prime")).toBeVisible();
+		expect(
+			within(
+				await screen.findByRole("dialog", { name: "Mon, 12 Oct" }),
+			).getByText("Amazon Prime"),
+		).toBeVisible();
 		await user.keyboard("{Escape}");
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(
@@ -932,5 +1061,215 @@ describe("a selected day and the month (D-643, AC-F08-16, AC-F08-21)", () => {
 		await user.click(screen.getByRole("button", { name: "1 Nov: ₹18,420.00" }));
 		expect(await screen.findByText("This could not be loaded.")).toBeVisible();
 		expect(screen.getByText("Spent in November 2026 · to date")).toBeVisible();
+	});
+});
+
+describe("the widgets under the summary (BR-F08-09 to BR-F08-17, AC-F08-31, AC-F08-32)", () => {
+	const october = () =>
+		dashboardAnswer({ month: "2026-10", recent: goldenRecent() });
+	const region = (name: string) => screen.getByRole("region", { name });
+	const TITLES = [
+		"Recent Transactions",
+		"Budgets",
+		"Spending by category",
+		"Income vs expenses",
+		"Goals",
+		"Coming up",
+		"Investments",
+	];
+
+	test("an account with Transactions sees Overview: the 7 widgets and the heat map card, in order, under the summary", () => {
+		renderPage("?month=2026-10", { seed: october() });
+		const order = [...document.querySelectorAll("[data-widget]")].map((box) =>
+			box.getAttribute("data-widget"),
+		);
+		expect(order).toEqual([
+			"recent",
+			"budgets",
+			"categories",
+			"incomeExpenses",
+			"goals",
+			"upcoming",
+			"investments",
+			"heatmap",
+		]);
+		for (const title of TITLES) expect(region(title)).toBeVisible();
+		expect(screen.getByText("Part of Daybook Premium")).toBeVisible();
+		const summary = screen.getByText("Spent in October 2026");
+		const grid = document.querySelector("[data-columns]")!;
+		expect(
+			summary.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	test("each widget shows golden October's figures", () => {
+		renderPage("?month=2026-10", { seed: october() });
+		expect(
+			within(region("Recent Transactions")).getAllByRole("link", {
+				name: /Swiggy/,
+			}),
+		).toHaveLength(2);
+		expect(within(region("Budgets")).getByText("Total budgeted")).toBeVisible();
+		expect(
+			within(region("Budgets")).getByText("Not budgeted: Housing ₹18,000.00"),
+		).toBeVisible();
+		expect(
+			within(region("Spending by category")).getByText("₹18,000.00"),
+		).toBeVisible();
+		expect(
+			screen.getByRole("img", { name: /^Income and spending/ }),
+		).toBeVisible();
+		expect(within(region("Goals")).getByText("No Goals yet.")).toBeVisible();
+		expect(
+			within(region("Coming up")).getByText(
+				"₹20,273.92 a month across 4 Subscriptions",
+			),
+		).toBeVisible();
+		expect(
+			within(region("Investments")).getByText("No investments yet."),
+		).toBeVisible();
+	});
+
+	test("the widgets are the grid's own width: one column when it measures narrow", () => {
+		renderPage("?month=2026-10", { seed: october() });
+		expect(document.querySelector("[data-columns]")).toHaveAttribute(
+			"data-columns",
+			"1",
+		);
+	});
+
+	test("an empty account keeps the onboarding panel and the Investments widget, and no other widget", () => {
+		renderPage("", { seed: emptyAccount("2026-11") });
+		expect(welcome()).toBeVisible();
+		expect(
+			[...document.querySelectorAll("[data-widget]")].map((box) =>
+				box.getAttribute("data-widget"),
+			),
+		).toEqual(["investments"]);
+		expect(region("Investments")).toBeVisible();
+		expect(screen.queryByRole("region", { name: "Budgets" })).toBeNull();
+		expect(screen.queryByText("Part of Daybook Premium")).toBeNull();
+	});
+
+	test("while the next month loads each widget shows a skeleton of its own, and the heat map card stays", async () => {
+		let release: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const { user } = renderPage("", {
+			seed: novemberAnswer(),
+			answer: async (month) => {
+				await gate;
+				return ok(dashboardAnswer({ month, recent: goldenRecent() }));
+			},
+		});
+		await user.click(previous());
+		for (const title of TITLES) {
+			expect(
+				within(region(title)).getByRole("status", {
+					name: "Loading the Dashboard",
+				}),
+			).toHaveAttribute("aria-busy", "true");
+		}
+		expect(screen.getByText("Part of Daybook Premium")).toBeVisible();
+		release();
+		expect(await screen.findByText("Total budgeted")).toBeVisible();
+		expect(
+			screen.queryAllByRole("status", { name: "Loading the Dashboard" }),
+		).toHaveLength(0);
+	});
+
+	test("the next month brings its own figures into the widgets", async () => {
+		const { user } = renderPage("", { seed: novemberAnswer() });
+		expect(
+			within(region("Budgets")).getByRole("link", { name: "View all" }),
+		).toHaveAttribute("href", "/budgets?month=2026-11");
+		route(network, "get", "/api/dashboard", () => ok(october()));
+		await user.click(previous());
+		await waitFor(() =>
+			expect(
+				within(region("Budgets")).getByRole("link", { name: "View all" }),
+			).toHaveAttribute("href", "/budgets?month=2026-10"),
+		);
+		expect(
+			within(region("Recent Transactions")).getByRole("link", {
+				name: "View all",
+			}),
+		).toHaveAttribute("href", "/transactions?from=2026-10-01&to=2026-10-31");
+	});
+
+	test("a finance write refreshes the widgets with the new answer", async () => {
+		const { queryClient } = renderPage("?month=2026-10", { seed: october() });
+		expect(
+			within(region("Budgets")).queryByText("No Budgets for October 2026."),
+		).toBeNull();
+		const base = october();
+		route(network, "get", "/api/dashboard", () =>
+			ok({
+				...base,
+				budgets: { ...base.budgets, count: 0, top: [], unbudgeted: [] },
+			}),
+		);
+		await act(async () => {
+			await queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+		});
+		expect(
+			await within(region("Budgets")).findByText(
+				"No Budgets for October 2026.",
+			),
+		).toBeVisible();
+	});
+
+	test("Add a Budget on an empty Budgets widget opens the month's Budgets", async () => {
+		const answer = october();
+		const { user, router } = renderPage("?month=2026-10", {
+			seed: {
+				...answer,
+				budgets: { ...answer.budgets, count: 0, top: [], unbudgeted: [] },
+			},
+		});
+		await user.click(
+			within(region("Budgets")).getByRole("button", { name: "Add a Budget" }),
+		);
+		expect(router.push).toHaveBeenCalledWith("/budgets?month=2026-10");
+	});
+
+	test("pressing the income chart's October bar opens October's income Transactions", async () => {
+		const { user, router } = renderPage("?month=2026-10", { seed: october() });
+		await user.click(screen.getByRole("button", { name: "mark 0 11" }));
+		expect(router.push).toHaveBeenCalledWith(
+			"/transactions?from=2026-10-01&to=2026-10-31&type=income",
+		);
+	});
+
+	test("Upgrade on the heat map card opens Billing", async () => {
+		const { user, router } = renderPage("?month=2026-10", { seed: october() });
+		await user.click(screen.getByRole("button", { name: "Upgrade" }));
+		expect(router.push).toHaveBeenCalledWith(
+			"/settings/billing?from=analytics.heatmap.view",
+		);
+	});
+
+	test("a widget that fails while drawing fails alone, and the page stays", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const answer = october();
+		// Rows the widget cannot draw: an item whose day has no date.
+		const broken = {
+			...answer,
+			recent: {
+				items: [{ ...answer.recent.items[0]!, occurredAt: "not a time" }],
+				groups: [],
+			},
+		};
+		renderPage("?month=2026-10", { seed: broken });
+		await waitFor(() =>
+			expect(
+				within(region("Recent Transactions")).getByText(
+					"This could not be loaded.",
+				),
+			).toBeVisible(),
+		);
+		expect(within(region("Budgets")).getByText("Total budgeted")).toBeVisible();
+		expect(screen.getByText("Spent in October 2026")).toBeVisible();
 	});
 });

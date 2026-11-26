@@ -4,6 +4,7 @@ import type { EChartsCoreOption } from "echarts/core";
 import dynamic from "next/dynamic";
 
 import { Skeleton } from "@/components/feedback/Skeleton";
+import type { ChartMark } from "./ChartCanvas";
 
 export type ChartProps = {
 	/** What to draw: an ECharts option that names no colour (the theme paints it). */
@@ -13,6 +14,8 @@ export type ChartProps = {
 	/** The height it reserves before the chart's code arrives, in pixels, so nothing shifts
 	 * (BR-F09-21, CLS). */
 	height: number;
+	/** Called when a mark is pressed; see `ChartCanvas`. */
+	onSelect?: (mark: ChartMark) => void;
 	className?: string;
 };
 
@@ -26,7 +29,13 @@ const ChartCanvas = dynamic(() => import("./ChartCanvas"), {
  * A chart that holds its place while ECharts loads: a box of the reserved `height`, with a
  * skeleton in it until the chart's chunk arrives (BR-F09-21). The server draws only the box.
  */
-export function Chart({ option, label, height, className }: Readonly<ChartProps>) {
+export function Chart({
+	option,
+	label,
+	height,
+	onSelect,
+	className,
+}: Readonly<ChartProps>) {
 	return (
 		<div
 			style={{ height }}
@@ -35,6 +44,7 @@ export function Chart({ option, label, height, className }: Readonly<ChartProps>
 			<ChartCanvas
 				option={option}
 				label={label}
+				{...(onSelect ? { onSelect } : {})}
 			/>
 		</div>
 	);

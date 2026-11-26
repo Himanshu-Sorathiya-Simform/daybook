@@ -128,7 +128,10 @@ export function DashboardSkeleton() {
 							size="label"
 							width="w-40"
 						/>
-						<Skeleton className="h-2.5 w-full rounded-[5px]" />
+						<div className="flex h-2.5 gap-0.75">
+							<Skeleton className="h-full w-[18%] rounded-[5px]" />
+							<Skeleton className="h-full w-auto flex-1 rounded-[5px]" />
+						</div>
 						<div className="flex gap-2">
 							<LineSkeleton
 								size="label"

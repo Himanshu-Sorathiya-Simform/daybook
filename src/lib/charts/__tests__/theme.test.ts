@@ -70,4 +70,19 @@ describe("chartTheme (BR-F09-15, BR-F09-16)", () => {
 		for (const colour of chartTheme("light").color)
 			expect(tokens).toContain(colour);
 	});
+
+	test("a tooltip sits on the page's surface with a hairline and the ink, in each theme", () => {
+		for (const name of ["light", "dark"] as const) {
+			const { tooltip } = chartTheme(name);
+			expect(tooltip.backgroundColor).toBe(CHART_TOKENS[name].page);
+			expect(tooltip.borderColor).toBe(CHART_TOKENS[name].line);
+			expect(tooltip.textStyle.color).toBe(CHART_TOKENS[name].ink);
+		}
+	});
+
+	test("a tooltip has no shadow and takes the page's font", () => {
+		const { tooltip } = chartTheme("light", "Inter");
+		expect(tooltip.extraCssText).toBe("box-shadow: none;");
+		expect(tooltip.textStyle.fontFamily).toBe("Inter");
+	});
 });

@@ -193,9 +193,9 @@ export function novemberAnswer(
 	};
 }
 
-/** Golden row #20, Amazon Prime's charge on 12 October (1,499.00), as the list answers it. */
-export function amazonCharge(): Transaction {
-	const row = goldenRow(20);
+/** Golden row `number` as the list answers it. */
+function listRow(number: number): Transaction {
+	const row = goldenRow(number);
 	return {
 		id: row.id,
 		type: row.type,
@@ -215,10 +215,40 @@ export function amazonCharge(): Transaction {
 		version: row.version,
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt,
-		subscription: {
-			id: GOLDEN_SUBSCRIPTIONS.amazonPrime.id,
-			name: GOLDEN_SUBSCRIPTIONS.amazonPrime.name,
-		},
+		subscription:
+			row.subscriptionId === null ?
+				null
+			:	{ id: row.subscriptionId, name: row.payee ?? "" },
+	};
+}
+
+/** Golden row #20, Amazon Prime's charge on 12 October (1,499.00), as the list answers it. */
+export function amazonCharge(): Transaction {
+	return listRow(20);
+}
+
+/** What Recent Transactions holds for golden October (F08 section 5): rows #25 to #18, newest
+ * first, each on its own day, with the days' totals (BR-F03-56). */
+export function goldenRecent(): DashboardAnswer["recent"] {
+	const items = [25, 24, 23, 22, 21, 20, 19, 18].map(listRow);
+	const total = (
+		key: string,
+		count: number,
+		outMinor: number,
+		toGoalsMinor = 0,
+	) => ({ key, label: null, count, inMinor: 0, outMinor, toGoalsMinor });
+	return {
+		items,
+		groups: [
+			total("2026-10-31", 1, 38000),
+			total("2026-10-19", 1, 64000),
+			total("2026-10-18", 1, 0, -100000),
+			total("2026-10-15", 1, 0, 300000),
+			total("2026-10-14", 1, 290000),
+			total("2026-10-12", 1, 149900),
+			total("2026-10-11", 1, 180000),
+			total("2026-10-09", 1, -150000),
+		],
 	};
 }
 

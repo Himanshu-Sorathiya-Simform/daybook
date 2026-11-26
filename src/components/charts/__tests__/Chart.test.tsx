@@ -2,11 +2,22 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 vi.mock("../ChartCanvas", () => ({
-	default: ({ option, label }: { option: unknown; label: string }) => (
-		<div
+	default: ({
+		option,
+		label,
+		onSelect,
+	}: {
+		option: unknown;
+		label: string;
+		onSelect?: (mark: { seriesIndex: number; dataIndex: number }) => void;
+	}) => (
+		<button
+			type="button"
 			data-testid="canvas"
 			data-label={label}
 			data-option={JSON.stringify(option)}
+			data-selectable={onSelect ? "yes" : "no"}
+			onClick={() => onSelect?.({ seriesIndex: 1, dataIndex: 4 })}
 		/>
 	),
 }));
@@ -114,5 +125,37 @@ describe("Chart (BR-F09-14, BR-F09-21)", () => {
 			/>,
 		);
 		expect(screen.getByTestId("canvas")).toHaveAttribute("data-label", "y");
+	});
+
+	test("hands the canvas the handler for a pressed mark (D-654)", async () => {
+		const Chart = await freshChart();
+		const onSelect = vi.fn();
+		render(
+			<Chart
+				option={OPTION}
+				label="x"
+				height={128}
+				onSelect={onSelect}
+			/>,
+		);
+		const canvas = await screen.findByTestId("canvas");
+		expect(canvas).toHaveAttribute("data-selectable", "yes");
+		canvas.click();
+		expect(onSelect).toHaveBeenCalledWith({ seriesIndex: 1, dataIndex: 4 });
+	});
+
+	test("hands it none when there is none", async () => {
+		const Chart = await freshChart();
+		render(
+			<Chart
+				option={OPTION}
+				label="x"
+				height={128}
+			/>,
+		);
+		expect(await screen.findByTestId("canvas")).toHaveAttribute(
+			"data-selectable",
+			"no",
+		);
 	});
 });

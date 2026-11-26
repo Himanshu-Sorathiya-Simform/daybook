@@ -2,28 +2,33 @@
 
 import { useState } from "react";
 
-import { EmptyState } from "@/components/feedback/EmptyState";
 import { InvalidLinkNotice } from "@/components/feedback/InvalidLinkNotice";
 import { Section } from "@/components/surfaces/Section";
 import { useOnline } from "@/hooks/useOnline";
 import { monthOf } from "@/lib/budgets/months";
 import { cn } from "@/lib/cn";
 import { asOfText } from "@/lib/date-format";
-import { DASHBOARD_MESSAGES } from "@/lib/dashboard/messages";
+import { defaultWidgets } from "@/lib/dashboard/views";
+import { shownWidgets } from "@/lib/dashboard/layout";
 import type { PageLocale } from "@/lib/profile";
 import { useDashboard } from "../hooks/useDashboard";
 import { useDashboardUrl } from "../hooks/useDashboardUrl";
 import { useMonthAnnouncement } from "../hooks/useMonthAnnouncement";
-import { PAGE_TEXT } from "../lib/messages";
 import type { StripView } from "../lib/summary";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSkeleton } from "./DashboardSkeleton";
+import { DashboardWidget } from "./DashboardWidget";
+import { LoadFailure } from "./LoadFailure";
 import { MonthSummary } from "./MonthSummary";
 import { OnboardingPanel } from "./OnboardingPanel";
+import { WidgetGrid } from "./WidgetGrid";
 
 export type DashboardPageProps = {
 	/** The profile's formats and its today, from the server render (TIME-5). */
 	locale: PageLocale;
+	/** Whether the device's last window was wide (the `daybook_wide` cookie), so the server draws
+	 * the widget grid with six columns or one (D-629). */
+	initialWide: boolean;
 	className?: string;
 };
 
@@ -37,27 +42,36 @@ export type DashboardPageProps = {
  * While the next month loads, the picker keeps the range and the menu its figures from the
  * month read before (`useDashboard`); the body shows only a month's own figures.
  */
-export function DashboardPage({ locale, className }: Readonly<DashboardPageProps>) {
+export function DashboardPage({
+	locale,
+	initialWide,
+	className,
+}: Readonly<DashboardPageProps>) {
 	const current = monthOf(locale.today);
 	const url = useDashboardUrl(current);
 	const online = useOnline();
 	const query = useDashboard(url.month);
 	const data = query.isPlaceholderData ? undefined : query.data;
 	const known = query.data;
-	const failed = query.isError || (!data && query.fetchStatus === "paused");
+	// A read waiting for a connection, with nothing saved to show, is told apart from one that
+	// failed: offline there is nothing to retry (D-656).
+	const waiting = !data && query.fetchStatus === "paused";
+	const failure =
+		query.isError ? ("error" as const)
+		: waiting ? ("offline" as const)
+		: null;
 	const announcement = useMonthAnnouncement(url.month, locale.dateLocale);
 	// Daily or Pace stays while the page is open, across months, and starts on Daily after a
 	// reload (BR-F08-29, D-651). The summary below is remounted for each month, so it is kept here.
 	const [stripView, setStripView] = useState<StripView>("daily");
 
 	const body = () => {
-		if (failed) {
+		if (failure) {
 			return (
 				<Section>
-					<EmptyState
-						title={DASHBOARD_MESSAGES.widgetFailed}
-						action={PAGE_TEXT.retry}
-						onAction={() => void query.refetch()}
+					<LoadFailure
+						offline={failure === "offline"}
+						onRetry={() => void query.refetch()}
 					/>
 				</Section>
 			);
@@ -65,7 +79,6 @@ export function DashboardPage({ locale, className }: Readonly<DashboardPageProps
 		if (!data) return <DashboardSkeleton />;
 		if (data.accountEmpty) return <OnboardingPanel />;
 		// The summary is remounted for each month, so a selected day never carries over (D-643).
-		// The widgets of the month follow it (BR-F08-09 to BR-F08-17).
 		return (
 			<MonthSummary
 				key={data.month}
@@ -76,6 +89,12 @@ export function DashboardPage({ locale, className }: Readonly<DashboardPageProps
 			/>
 		);
 	};
+
+	// The widgets of the month follow the summary (BR-F08-09 to BR-F08-17). Until views arrive,
+	// every user's page is Overview. An empty account keeps only the widgets that are not
+	// finance ones (BR-F08-19); while the month loads or fails its emptiness is unknown, so all
+	// of them show, each in its own state.
+	const widgets = shownWidgets(defaultWidgets(), data?.accountEmpty ?? false);
 
 	return (
 		<div
@@ -98,6 +117,19 @@ export function DashboardPage({ locale, className }: Readonly<DashboardPageProps
 			/>
 			{url.notice && <InvalidLinkNotice onDismiss={url.dismissNotice} />}
 			{body()}
+			<WidgetGrid
+				widgets={widgets}
+				initialWide={initialWide}
+				renderWidget={(id) => (
+					<DashboardWidget
+						id={id}
+						data={data}
+						failure={failure}
+						onRetry={() => void query.refetch()}
+						locale={locale}
+					/>
+				)}
+			/>
 			<div
 				role="status"
 				aria-live="polite"

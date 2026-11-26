@@ -82,3 +82,8 @@ export function widgetById(id: string): (typeof WIDGETS)[number] | undefined {
 export function isWidgetId(value: unknown): value is WidgetId {
 	return typeof value === "string" && widgetById(value) !== undefined;
 }
+
+/** A widget's title, from the registry, for its section's heading and its announcements. */
+export function widgetTitle(id: WidgetId): string {
+	return WIDGETS.find((widget) => widget.id === id)!.title;
+}

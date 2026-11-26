@@ -128,6 +128,16 @@ describe("the right half mirrors the figures, the split and the Budgets line", (
 		expect(split.querySelector(".h-2\\.5")).not.toBeNull();
 	});
 
+	test("the split's bar is two segments with a gap, as the real one is: To Goals and the rest", () => {
+		const { container } = render(<DashboardSkeleton />);
+		const bar = part(container, "split").querySelector(".h-2\\.5")!;
+		expect(bar).toHaveClass("flex", "gap-0.75");
+		expect(bar.children).toHaveLength(2);
+		for (const segment of bar.children)
+			expect(segment).toHaveClass("rounded-[5px]");
+		expect(bar.children[1]).toHaveClass("flex-1");
+	});
+
 	test("has the Budgets line: its label and the counts", () => {
 		const { container } = render(<DashboardSkeleton />);
 		expect(sizes(part(container, "budgets"))).toEqual([

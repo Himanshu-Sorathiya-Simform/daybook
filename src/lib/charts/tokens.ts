@@ -3,6 +3,7 @@
  * two in step. */
 export const CHART_TOKENS = {
 	light: {
+		page: "#ffffff",
 		ink: "#1a1d23",
 		ink2: "#4f5664",
 		ink3: "#5f6673",
@@ -13,6 +14,7 @@ export const CHART_TOKENS = {
 		neg: "#b42318",
 	},
 	dark: {
+		page: "#15171c",
 		ink: "#eceef2",
 		ink2: "#a9afbb",
 		ink3: "#8d94a1",

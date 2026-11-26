@@ -12,7 +12,14 @@ export type ChartCanvasProps = {
 	option: EChartsCoreOption;
 	/** The chart's text for a screen reader, read as the canvas's label. */
 	label: string;
+	/** Called when a mark is pressed, with the series and the datum it is. A chart that sets it
+	 * is interactive by pointer only: what a mark opens must also be reachable another way,
+	 * such as a table (BR-F09-20). */
+	onSelect?: (mark: ChartMark) => void;
 };
+
+/** The mark a press landed on. */
+export type ChartMark = { seriesIndex: number; dataIndex: number };
 
 /**
  * One ECharts instance in a box that fills its parent (BR-F09-14, BR-F09-15). It is created
@@ -22,7 +29,11 @@ export type ChartCanvasProps = {
  * own `aria` and the box's `role="img"`, and animation is off for a user who prefers reduced
  * motion (BR-F09-18, BR-F09-20). Default export, for `next/dynamic`.
  */
-export default function ChartCanvas({ option, label }: Readonly<ChartCanvasProps>) {
+export default function ChartCanvas({
+	option,
+	label,
+	onSelect,
+}: Readonly<ChartCanvasProps>) {
 	const { resolvedTheme } = useTheme();
 	const theme =
 		resolvedTheme === "dark" ? CHART_THEME_NAMES.dark : CHART_THEME_NAMES.light;
@@ -31,12 +42,22 @@ export default function ChartCanvas({ option, label }: Readonly<ChartCanvasProps
 	const chart = useRef<EChartsType | null>(null);
 	// The theme the instance has, so a change is told from the first render.
 	const shown = useRef(theme);
+	// The latest handler, so the one listener on the instance never calls an old one.
+	const selected = useRef(onSelect);
+	useEffect(() => {
+		selected.current = onSelect;
+	}, [onSelect]);
 
 	useEffect(() => {
 		const box = element.current;
 		if (!box) return;
 		const instance = init(box, shown.current, { renderer: "canvas" });
 		chart.current = instance;
+		instance.on("click", (mark) => {
+			const { seriesIndex, dataIndex } = mark as Partial<ChartMark>;
+			if (seriesIndex === undefined || dataIndex === undefined) return;
+			selected.current?.({ seriesIndex, dataIndex });
+		});
 		const observer =
 			typeof ResizeObserver === "undefined" ? null : (
 				new ResizeObserver(() => instance.resize())

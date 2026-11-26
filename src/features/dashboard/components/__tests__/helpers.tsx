@@ -59,3 +59,6 @@ export function WithEntryDialog({
 }: Readonly<{ api: EntryDialogApi; children: ReactNode }>) {
 	return <EntryDialogContext value={api}>{children}</EntryDialogContext>;
 }
+
+/** What the widgets need of Next's router, with spies. */
+export { InRouter, routerFake } from "@/components/app/__tests__/router";

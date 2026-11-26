@@ -1,5 +1,5 @@
-import { LineChart } from "echarts/charts";
-import { AriaComponent, GridComponent } from "echarts/components";
+import { BarChart, LineChart } from "echarts/charts";
+import { AriaComponent, GridComponent, TooltipComponent } from "echarts/components";
 import {
 	type EChartsCoreOption,
 	type EChartsType,
@@ -18,7 +18,14 @@ import { CHART_THEME_NAMES } from "@/lib/charts/tokens";
  * is imported only by `ChartCanvas`, which `Chart` loads lazily, so none of it is in a page's
  * first load. F09 adds the other parts of the chunk when it is built.
  */
-registerParts([LineChart, GridComponent, AriaComponent, CanvasRenderer]);
+registerParts([
+	BarChart,
+	LineChart,
+	GridComponent,
+	TooltipComponent,
+	AriaComponent,
+	CanvasRenderer,
+]);
 
 // A canvas has no CSS to inherit a font from: read the page's own.
 const font =

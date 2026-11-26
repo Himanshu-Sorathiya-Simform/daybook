@@ -14,6 +14,13 @@ export function chartTheme(name: ChartThemeName, fontFamily = "sans-serif") {
 		backgroundColor: "transparent",
 		textStyle: { color: colors.ink3, fontFamily, fontSize: 11 },
 		animationDuration: 400,
+		tooltip: {
+			backgroundColor: colors.page,
+			borderColor: colors.line,
+			borderWidth: 1,
+			textStyle: { color: colors.ink, fontFamily, fontSize: 12 },
+			extraCssText: "box-shadow: none;",
+		},
 		categoryAxis: {
 			axisLine: { show: true, lineStyle: { color: colors.ink, width: 1.5 } },
 			axisTick: { show: false },
