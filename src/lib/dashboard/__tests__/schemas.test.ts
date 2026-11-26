@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { DASHBOARD_MESSAGES as M } from "../messages";
-import { layoutPutSchema, parseDashboardMonth } from "../schemas";
+import { checkViewName, layoutPutSchema, parseDashboardMonth } from "../schemas";
 import { defaultWidgets } from "../views";
 import { NINE, TEN, VIEW_ID, VIEW_ID_2 } from "./golden";
 
@@ -388,5 +388,52 @@ describe("layoutPutSchema (BR-F08-23)", () => {
 				"views.0.widgets",
 			]);
 		});
+	});
+});
+
+describe("checkViewName (BR-F08-23, BR-F08-28)", () => {
+	test("gives the name trimmed", () => {
+		expect(checkViewName("  Budget watch  ")).toEqual({
+			ok: true,
+			name: "Budget watch",
+		});
+	});
+
+	test("accepts 1 character and 40", () => {
+		expect(checkViewName("a")).toEqual({ ok: true, name: "a" });
+		expect(checkViewName("a".repeat(40))).toEqual({
+			ok: true,
+			name: "a".repeat(40),
+		});
+	});
+
+	test.each([[""], ["   "], ["\t\n"]])(
+		"%j is empty: Enter a name for this view.",
+		(text) => {
+			expect(checkViewName(text)).toEqual({
+				ok: false,
+				message: M.nameRequired,
+			});
+		},
+	);
+
+	test("41 characters are too long: Use 40 characters or fewer.", () => {
+		expect(checkViewName("a".repeat(41))).toEqual({
+			ok: false,
+			message: M.nameTooLong,
+		});
+	});
+
+	test("the length counts what is left after trimming", () => {
+		expect(checkViewName(`  ${"a".repeat(40)}  `).ok).toBe(true);
+	});
+
+	test("names need not be unique, so the same name twice is fine", () => {
+		expect(checkViewName("Overview")).toEqual({ ok: true, name: "Overview" });
+	});
+
+	test("counts emoji as one character each", () => {
+		expect(checkViewName("😀".repeat(40)).ok).toBe(true);
+		expect(checkViewName("😀".repeat(41)).ok).toBe(false);
 	});
 });

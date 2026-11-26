@@ -8,19 +8,24 @@ import { useOnline } from "@/hooks/useOnline";
 import { monthOf } from "@/lib/budgets/months";
 import { cn } from "@/lib/cn";
 import { asOfText } from "@/lib/date-format";
-import { defaultWidgets } from "@/lib/dashboard/views";
 import { shownWidgets } from "@/lib/dashboard/layout";
+import { widgetTitle } from "@/lib/dashboard/widgets";
 import type { PageLocale } from "@/lib/profile";
 import { useDashboard } from "../hooks/useDashboard";
+import { useDashboardViews } from "../hooks/useDashboardViews";
+import { useLayout } from "../hooks/useLayout";
 import { useDashboardUrl } from "../hooks/useDashboardUrl";
 import { useMonthAnnouncement } from "../hooks/useMonthAnnouncement";
 import type { StripView } from "../lib/summary";
+import { CustomizeBar } from "./CustomizeBar";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { DashboardWidget } from "./DashboardWidget";
 import { LoadFailure } from "./LoadFailure";
 import { MonthSummary } from "./MonthSummary";
 import { OnboardingPanel } from "./OnboardingPanel";
+import { ViewPills } from "./ViewPills";
+import { WidgetToolbar } from "./WidgetToolbar";
 import { WidgetGrid } from "./WidgetGrid";
 
 export type DashboardPageProps = {
@@ -29,6 +34,8 @@ export type DashboardPageProps = {
 	/** Whether the device's last window was wide (the `daybook_wide` cookie), so the server draws
 	 * the widget grid with six columns or one (D-629). */
 	initialWide: boolean;
+	/** The view this device's cookie named, `overview` or a view id (BR-F08-27, D-637). */
+	initialViewId: string | null;
 	className?: string;
 };
 
@@ -45,6 +52,7 @@ export type DashboardPageProps = {
 export function DashboardPage({
 	locale,
 	initialWide,
+	initialViewId,
 	className,
 }: Readonly<DashboardPageProps>) {
 	const current = monthOf(locale.today);
@@ -90,11 +98,19 @@ export function DashboardPage({
 		);
 	};
 
-	// The widgets of the month follow the summary (BR-F08-09 to BR-F08-17). Until views arrive,
-	// every user's page is Overview. An empty account keeps only the widgets that are not
-	// finance ones (BR-F08-19); while the month loads or fails its emptiness is unknown, so all
-	// of them show, each in its own state.
-	const widgets = shownWidgets(defaultWidgets(), data?.accountEmpty ?? false);
+	// The views, held by the page so every edit shows at once (BR-F08-22, BR-F08-25). The user's
+	// own come from the server's read, which hydrates here.
+	const layout = useLayout();
+	const views = useDashboardViews({
+		views: layout.data?.views ?? [],
+		viewId: initialViewId,
+	});
+	// The onboarding panel replaces the pills and the finance widgets while the account is empty
+	// (BR-F08-19); while the month loads or fails its emptiness is unknown, so they show, each
+	// widget in its own state. The widgets are those of the view shown (BR-F08-09 to BR-F08-17).
+	const accountEmpty = data?.accountEmpty ?? false;
+	const widgets = shownWidgets(views.current.widgets, accountEmpty);
+	const visible = views.current.widgets.filter((entry) => !entry.hidden);
 
 	return (
 		<div
@@ -116,10 +132,57 @@ export function DashboardPage({
 				onMonthChange={url.setMonth}
 			/>
 			{url.notice && <InvalidLinkNotice onDismiss={url.dismissNotice} />}
+			{!accountEmpty && (
+				<ViewPills
+					pills={views.pills}
+					selectedId={views.selectedId}
+					editing={views.editing}
+					canCustomize={views.current.own}
+					onSelect={views.select}
+					onCustomize={views.customize}
+					onNewView={views.newView}
+					atLimit={views.atLimit}
+					returnFocus={views.returnFocus}
+				/>
+			)}
+			{!accountEmpty && views.editing && (
+				<CustomizeBar
+					name={views.current.name}
+					hidden={views.hidden.map((entry) => ({
+						id: entry.id,
+						title: widgetTitle(entry.id),
+					}))}
+					onShow={views.show}
+					onRename={views.rename}
+					onDelete={views.remove}
+					onReset={views.reset}
+					onCancel={views.cancel}
+					onDone={views.done}
+				/>
+			)}
 			{body()}
 			<WidgetGrid
 				widgets={widgets}
 				initialWide={initialWide}
+				editing={views.editing && !accountEmpty}
+				renderToolbar={(placement) => {
+					const place = visible.findIndex(
+						(entry) => entry.id === placement.id,
+					);
+					return (
+						<WidgetToolbar
+							id={placement.id}
+							size={placement.size}
+							canMoveEarlier={place > 0}
+							canMoveLater={place < visible.length - 1}
+							onResize={(size) => views.resize(placement.id, size)}
+							onMove={(direction) =>
+								views.move(placement.id, direction)
+							}
+							onHide={() => views.hide(placement.id)}
+						/>
+					);
+				}}
 				renderWidget={(id) => (
 					<DashboardWidget
 						id={id}
@@ -133,6 +196,17 @@ export function DashboardPage({
 			<div
 				role="status"
 				aria-live="polite"
+				aria-label="Dashboard changes"
+				className="sr-only"
+			>
+				{views.status?.kind === "change" && (
+					<span key={views.status.count}>{views.status.text}</span>
+				)}
+			</div>
+			<div
+				role="status"
+				aria-live="polite"
+				aria-label="Month"
 				className="sr-only"
 			>
 				{announcement}

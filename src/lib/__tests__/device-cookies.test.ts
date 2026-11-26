@@ -4,6 +4,7 @@ import {
 	choiceOf,
 	DEVICE_COOKIE_MAX_AGE,
 	isWideValue,
+	DASHBOARD_VIEW_COOKIE,
 	WIDE_COOKIE,
 	wideValue,
 	writeDeviceCookie,
@@ -22,6 +23,7 @@ describe("the device cookies (D-629)", () => {
 
 	test("the window class cookie is daybook_wide", () => {
 		expect(WIDE_COOKIE).toBe("daybook_wide");
+		expect(DASHBOARD_VIEW_COOKIE).toBe("daybook_view_dashboard");
 	});
 
 	test.each([

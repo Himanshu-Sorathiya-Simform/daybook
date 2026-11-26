@@ -1,0 +1,269 @@
+import {
+	hideWidget,
+	moveWidget,
+	resetWidgets,
+	setWidgetSize,
+	showWidget,
+	type Change,
+} from "@/lib/dashboard/customize";
+import { DASHBOARD_MESSAGES } from "@/lib/dashboard/messages";
+import type { DashboardView, WidgetEntry } from "@/lib/dashboard/views";
+import { OVERVIEW_ID } from "@/lib/dashboard/views";
+import type { WidgetSize } from "@/lib/dashboard/widgets";
+import {
+	applyChange,
+	deleteView,
+	makeCopy,
+	renameView,
+	restoreView,
+	sameWidgets,
+	resolveViewId,
+	screenViews,
+	type ScreenView,
+	viewOf,
+} from "./viewState";
+
+/** What the user was last told (BR-F08-25, D-663). A `change` (a move, a resize, a hide, an add,
+ * a reset) is read by the page's live region and needs nothing more, since the screen shows
+ * it. A `notice` (the view is a copy, changes were discarded) and a `refusal` (the last widget
+ * cannot be hidden) are shown as a toast too, which is in sight wherever the user is on a long
+ * page. `count` changes with every message, so the same words twice are read twice. */
+export type Status = {
+	text: string;
+	kind: "change" | "notice" | "refusal";
+	count: number;
+};
+
+/** The view as it was when Customize opened on it, which Cancel puts back (BR-F08-25). A view
+ * made by New view has none to go back to, so Cancel discards it. */
+export type Snapshot =
+	{ kind: "existing"; name: string; widgets: WidgetEntry[] } | { kind: "new" };
+
+/** The page's views and where the user is in them (BR-F08-25, BR-F08-27). */
+export type ViewsState = {
+	/** Every view on screen, deleted ones included as markers. */
+	views: ScreenView[];
+	/** `overview` or the id of one of the user's own live views. */
+	selectedId: string;
+	/** Customize is open on the selected view, which is then the user's own. */
+	editing: boolean;
+	/** What Cancel goes back to while Customize is open, else `null`. */
+	snapshot: Snapshot | null;
+	status: Status | null;
+	/** Changes when focus should return to Customize, after Done and after Delete. */
+	returnFocus: number;
+};
+
+/** What the user does. Ids and times come with the action, so the reducer stays pure. */
+export type ViewsAction =
+	| { type: "select"; id: string }
+	| { type: "customize" }
+	| { type: "newView"; id: string; now: string }
+	| { type: "done" }
+	| { type: "cancel"; now: string }
+	| { type: "move"; id: string; direction: -1 | 1; now: string }
+	| { type: "resize"; id: string; size: WidgetSize; now: string }
+	| { type: "hide"; id: string; now: string }
+	| { type: "show"; id: string; now: string }
+	| { type: "reset"; now: string }
+	| { type: "rename"; name: string; now: string }
+	| { type: "remove"; now: string };
+
+/** The state when the page opens: the views of the read, normalized again as the client does on
+ * load (BR-F08-20), and the view the cookie names, or Overview when it names none the user has
+ * (BR-F08-27). */
+export function initViews(
+	views: readonly DashboardView[],
+	wantedId: string | null,
+): ViewsState {
+	const held = screenViews(views);
+	return {
+		views: held,
+		selectedId: resolveViewId(held, wantedId),
+		editing: false,
+		snapshot: null,
+		status: null,
+		returnFocus: 0,
+	};
+}
+
+const say = (
+	state: ViewsState,
+	text: string,
+	kind: Status["kind"] = "change",
+): Status => ({
+	text,
+	kind,
+	count: (state.status?.count ?? 0) + 1,
+});
+
+/** An edit applies to the selected view while Customize is open on it; elsewhere it does
+ * nothing. */
+function edit(state: ViewsState, now: string, change: Change | null): ViewsState {
+	if (change === null) return state;
+	return {
+		...state,
+		views: applyChange(state.views, state.selectedId, change, now),
+		status: say(state, change.announcement),
+	};
+}
+
+/** The widgets of the view being edited, `null` when nothing is. */
+const editedWidgets = (state: ViewsState) =>
+	state.editing ? viewOf(state.views, state.selectedId).widgets : null;
+
+export function viewsReducer(state: ViewsState, action: ViewsAction): ViewsState {
+	switch (action.type) {
+		case "select": {
+			// While Customize is open the pills are locked: it ends with Done or Cancel, so a
+			// view is never left behind half edited (BR-F08-27, D-661).
+			if (state.editing) return state;
+			const id = resolveViewId(state.views, action.id);
+			return {
+				...state,
+				selectedId: id,
+				editing: false,
+				snapshot: null,
+				status: null,
+			};
+		}
+		case "customize": {
+			// Customize edits the user's own view that is shown: Overview has none to edit, and
+			// New view is how the user makes one (BR-F08-25).
+			if (state.editing || state.selectedId === OVERVIEW_ID) return state;
+			const view = viewOf(state.views, state.selectedId);
+			return {
+				...state,
+				editing: true,
+				snapshot: {
+					kind: "existing",
+					name: view.name,
+					widgets: view.widgets,
+				},
+			};
+		}
+		case "newView": {
+			// Locked while Customize is open, like the pills (D-661).
+			if (state.editing) return state;
+			const copy = makeCopy(state.views, action.id, action.now);
+			if (!copy.ok) {
+				return { ...state, status: say(state, copy.message, "refusal") };
+			}
+			return {
+				...state,
+				views: copy.views,
+				selectedId: copy.id,
+				editing: true,
+				snapshot: { kind: "new" },
+				status: say(state, copy.announcement, "notice"),
+			};
+		}
+		case "done":
+			return {
+				...state,
+				editing: false,
+				snapshot: null,
+				status: null,
+				returnFocus: state.returnFocus + 1,
+			};
+		case "cancel": {
+			if (state.snapshot === null) return state;
+			const closed = {
+				editing: false,
+				snapshot: null,
+				returnFocus: state.returnFocus + 1,
+			};
+			if (state.snapshot.kind === "new") {
+				// A view made by New view that is cancelled never was: it is deleted, and Overview shows.
+				return {
+					...state,
+					...closed,
+					views: deleteView(state.views, state.selectedId, action.now),
+					selectedId: OVERVIEW_ID,
+					status: say(state, DASHBOARD_MESSAGES.copyDiscarded, "notice"),
+				};
+			}
+			const { name, widgets } = state.snapshot;
+			const now = viewOf(state.views, state.selectedId);
+			const unchanged = now.name === name && sameWidgets(now.widgets, widgets);
+			return {
+				...state,
+				...closed,
+				// The view goes back as a change of its own, so the save sends it, whatever it sent
+				// while the user was editing (BR-F08-22).
+				views:
+					unchanged ?
+						state.views
+					:	restoreView(
+							state.views,
+							state.selectedId,
+							name,
+							widgets,
+							action.now,
+						),
+				status: say(state, DASHBOARD_MESSAGES.discarded, "notice"),
+			};
+		}
+		case "move": {
+			const widgets = editedWidgets(state);
+			return edit(
+				state,
+				action.now,
+				widgets && moveWidget(widgets, action.id, action.direction),
+			);
+		}
+		case "resize": {
+			const widgets = editedWidgets(state);
+			return edit(
+				state,
+				action.now,
+				widgets && setWidgetSize(widgets, action.id, action.size),
+			);
+		}
+		case "hide": {
+			const widgets = editedWidgets(state);
+			if (!widgets) return state;
+			const result = hideWidget(widgets, action.id);
+			if (result.ok) return edit(state, action.now, result.change);
+			// A widget that is not visible gives no message, so nothing is announced for it.
+			return result.message === "" ?
+					state
+				:	{ ...state, status: say(state, result.message, "refusal") };
+		}
+		case "show": {
+			const widgets = editedWidgets(state);
+			return edit(
+				state,
+				action.now,
+				widgets && showWidget(widgets, action.id),
+			);
+		}
+		case "reset":
+			return state.editing ? edit(state, action.now, resetWidgets()) : state;
+		case "rename":
+			return state.editing ?
+					{
+						...state,
+						views: renameView(
+							state.views,
+							state.selectedId,
+							action.name,
+							action.now,
+						),
+					}
+				:	state;
+		case "remove":
+			// Delete shows Overview and ends Customize (BR-F08-28).
+			return state.editing ?
+					{
+						...state,
+						views: deleteView(state.views, state.selectedId, action.now),
+						selectedId: OVERVIEW_ID,
+						editing: false,
+						snapshot: null,
+						status: null,
+						returnFocus: state.returnFocus + 1,
+					}
+				:	state;
+	}
+}

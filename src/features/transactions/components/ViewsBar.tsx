@@ -2,14 +2,11 @@
 
 import { Ellipsis, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useId } from "react";
-import {
-	Button as AriaButton,
-	ToggleButton as AriaToggleButton,
-	ToggleButtonGroup as AriaToggleButtonGroup,
-} from "react-aria-components";
+import { Button as AriaButton } from "react-aria-components";
 
 import { Button } from "@/components/actions/Button";
 import { MenuButton } from "@/components/actions/MenuButton";
+import { PillGroup } from "@/components/actions/PillGroup";
 import { showToast } from "@/components/feedback/showToast";
 import { ConfirmDialog } from "@/components/surfaces/ConfirmDialog";
 import { cn } from "@/lib/cn";
@@ -66,13 +63,6 @@ export type ViewsBarProps = {
 
 /** How many names Save as view tries when the server says each is taken (BR-F03-67). */
 const NAME_TRIES = 5;
-
-const PILL = cn(
-	"text-label h-8 cursor-pointer rounded-full border px-3.25 whitespace-nowrap max-md:min-h-11",
-	"transition-colors duration-(--dur-fast) ease-out",
-	"border-line-strong bg-page text-ink hover:bg-soft",
-	"selected:border-ink selected:bg-ink selected:text-page selected:hover:bg-ink",
-);
 
 /**
  * The saved views bar above the search box (F03 section 6, D-526): All Transactions and the
@@ -219,31 +209,25 @@ export function ViewsBar({
 	return (
 		<div className={cn("flex flex-col gap-1.5", className)}>
 			<div className="flex flex-wrap items-center gap-1.5">
-				<AriaToggleButtonGroup
-					aria-label="Saved views"
-					selectionMode="single"
-					disallowEmptySelection
-					selectedKeys={selectedKey === null ? [] : [selectedKey]}
-					onSelectionChange={(keys) => {
-						const key = [...keys][0];
+				<PillGroup
+					label="Saved views"
+					selectedKey={selectedKey}
+					items={pills.map((view) => ({
+						id: view.id,
+						label: (
+							<>
+								{view.name}
+								{view.id === selectedKey && edited && " · edited"}
+							</>
+						),
+					}))}
+					onSelect={(key) => {
 						const view = pills.find((pill) => pill.id === key);
 						// React Aria reports a press on the selected pill as choosing it again: that
 						// applies the view again only when the URL has moved away from it.
 						if (view && (key !== selectedKey || edited)) apply(view);
 					}}
-					className="flex flex-wrap items-center gap-1.5"
-				>
-					{pills.map((view) => (
-						<AriaToggleButton
-							key={view.id}
-							id={view.id}
-							className={PILL}
-						>
-							{view.name}
-							{view.id === selectedKey && edited && " · edited"}
-						</AriaToggleButton>
-					))}
-				</AriaToggleButtonGroup>
+				/>
 				{saved && (
 					<MenuButton
 						label="View options"

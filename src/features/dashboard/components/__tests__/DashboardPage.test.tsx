@@ -6,7 +6,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("@/components/charts/Chart", () => import("./chartStub"));
 
+import { toast } from "sonner";
+
 import { AppProviders } from "@/components/app/AppProviders";
+import { Toaster } from "@/components/feedback/Toaster";
+import { DASHBOARD_VIEW_COOKIE } from "@/lib/device-cookies";
+import { defaultWidgets } from "@/lib/dashboard/views";
 import {
 	ok,
 	refuse,
@@ -15,12 +20,13 @@ import {
 	testNetwork,
 	urlHarness,
 } from "@/hooks/__tests__/helpers";
-import type { DashboardAnswer } from "@/lib/dashboard/answers";
-import { dashboardKeys } from "../../lib/keys";
+import type { DashboardAnswer, LayoutAnswer } from "@/lib/dashboard/answers";
+import { dashboardKeys, layoutKeys } from "../../lib/keys";
 import {
 	dashboardAnswer,
 	dayAnswer,
 	goldenRecent,
+	layoutAnswer,
 	novemberAnswer,
 } from "../../lib/__tests__/fixtures";
 import { DashboardPage } from "../DashboardPage";
@@ -38,6 +44,7 @@ monthGridRects();
 afterEach(() => {
 	onlineManager.setOnline(true);
 	vi.restoreAllMocks();
+	toast.dismiss();
 });
 beforeEach(() => {
 	window.localStorage.clear();
@@ -55,10 +62,16 @@ function renderPage(
 		answer = (month: string) => ok(dashboardAnswer({ month })),
 		seed,
 		initialWide = true,
+		views = [],
+		viewId = null,
 	}: {
 		answer?: (month: string) => Response | Promise<Response>;
 		seed?: DashboardAnswer;
 		initialWide?: boolean;
+		/** The user's own views, as the server render leaves them in the cache. */
+		views?: LayoutAnswer["views"];
+		/** The view the device's cookie named. */
+		viewId?: string | null;
 	} = {},
 ) {
 	const reads = route(network, "get", "/api/dashboard", ({ path }) =>
@@ -67,6 +80,7 @@ function renderPage(
 	const { calls, Url } = urlHarness(search, "/dashboard");
 	const queryClient = testClient();
 	if (seed) queryClient.setQueryData(dashboardKeys.month(seed.month), seed);
+	queryClient.setQueryData(layoutKeys.views(), { views });
 	const api = entryApi();
 	const router = routerFake();
 	const view = render(
@@ -78,11 +92,13 @@ function renderPage(
 				pathname="/dashboard"
 				router={router}
 			>
+				<Toaster />
 				<Url>
 					<WithEntryDialog api={api}>
 						<DashboardPage
 							locale={IN}
 							initialWide={initialWide}
+							initialViewId={viewId}
 						/>
 					</WithEntryDialog>
 				</Url>
@@ -494,10 +510,7 @@ describe("changing the month (flow 7.2, AC-F08-24)", () => {
 		const { user } = renderPage("", {
 			seed: dashboardAnswer({ month: "2026-11" }),
 		});
-		const live = () =>
-			screen
-				.getAllByRole("status")
-				.find((node) => node.getAttribute("aria-live") === "polite");
+		const live = () => screen.getByRole("status", { name: "Month" });
 		expect(live()).toHaveTextContent("");
 		await user.click(previous());
 		expect(live()).toHaveTextContent("October 2026");
@@ -705,13 +718,12 @@ describe("offline (section 10)", () => {
 });
 
 describe("the page's structure", () => {
-	test("has one h1 and one live region for the month", () => {
+	test("has one h1, one live region for the month and one for the views' changes", () => {
 		renderPage("", { seed: dashboardAnswer({ month: "2026-11" }) });
 		expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+		expect(screen.getAllByRole("status", { name: "Month" })).toHaveLength(1);
 		expect(
-			screen
-				.getAllByRole("status")
-				.filter((node) => node.getAttribute("aria-live") === "polite"),
+			screen.getAllByRole("status", { name: "Dashboard changes" }),
 		).toHaveLength(1);
 	});
 
@@ -745,6 +757,7 @@ describe("the page's structure", () => {
 							<DashboardPage
 								locale={IN}
 								initialWide
+								initialViewId={null}
 								className="probe"
 							/>
 						</WithEntryDialog>
@@ -1271,5 +1284,810 @@ describe("the widgets under the summary (BR-F08-09 to BR-F08-17, AC-F08-31, AC-F
 		);
 		expect(within(region("Budgets")).getByText("Total budgeted")).toBeVisible();
 		expect(screen.getByText("Spent in October 2026")).toBeVisible();
+	});
+});
+
+describe("views and Customize (BR-F08-25 to BR-F08-28, AC-F08-35, AC-F08-36)", () => {
+	const VIEW = layoutAnswer().views[0]!;
+	const october = () =>
+		dashboardAnswer({ month: "2026-10", recent: goldenRecent() });
+	const page = (
+		options: {
+			views?: LayoutAnswer["views"];
+			viewId?: string | null;
+			seed?: DashboardAnswer;
+		} = {},
+	) =>
+		renderPage("?month=2026-10", {
+			seed: options.seed ?? october(),
+			views: options.views ?? [VIEW],
+			viewId: options.viewId ?? null,
+		});
+	const order = () =>
+		[...document.querySelectorAll("[data-widget]")].map((box) =>
+			box.getAttribute("data-widget"),
+		);
+	const cookie = () =>
+		document.cookie
+			.split("; ")
+			.find((entry) => entry.startsWith(`${DASHBOARD_VIEW_COOKIE}=`))
+			?.split("=")[1];
+	const customize = () => screen.getByRole("button", { name: "Customize" });
+	const newView = () => screen.getByRole("button", { name: "New view" });
+	const pillsList = () =>
+		within(
+			screen.getByRole("radiogroup", { name: "Dashboard views" }),
+		).getAllByRole("radio");
+	const bar = () => screen.getByRole("region", { name: /^Editing/ });
+	const live = () => screen.getByRole("status", { name: "Dashboard changes" });
+	const box = (id: string) =>
+		document.querySelector<HTMLElement>(`[data-widget="${id}"]`)!;
+	const toolbar = (title: string) =>
+		screen.getByRole("toolbar", { name: `${title} layout` });
+	const OVERVIEW = defaultWidgets().map((entry) => entry.id);
+	const withoutInvestments = OVERVIEW.filter((id) => id !== "investments");
+	const FIVE = [1, 2, 3, 4, 5].map((n) => ({
+		...VIEW,
+		id: `0192f0c4-7a1e-7c3b-9d2a-00000000000${n}`,
+		name: `View ${n}`,
+	}));
+
+	afterEach(() => {
+		document.cookie = `${DASHBOARD_VIEW_COOKIE}=; Max-Age=0; Path=/`;
+	});
+
+	describe("the pills", () => {
+		test("are Overview and the user's views, above the summary, with New view after them and Customize at the end", () => {
+			page({ viewId: VIEW.id });
+			const group = screen.getByRole("radiogroup", {
+				name: "Dashboard views",
+			});
+			expect(
+				within(group)
+					.getAllByRole("radio")
+					.map((radio) => radio.textContent),
+			).toEqual(["Overview", "Budget watch"]);
+			const summary = screen.getByText("Spent in October 2026");
+			expect(
+				group.compareDocumentPosition(summary)
+					& Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(
+				group.compareDocumentPosition(newView())
+					& Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(
+				newView().compareDocumentPosition(customize())
+					& Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+		});
+
+		test("on Overview there is New view and no Customize, since Overview has nothing to edit", () => {
+			page();
+			expect(newView()).toBeVisible();
+			expect(screen.queryByRole("button", { name: "Customize" })).toBeNull();
+		});
+
+		test("without a cookie Overview shows, and the cookie says so", () => {
+			page();
+			expect(screen.getByRole("radio", { name: "Overview" })).toBeChecked();
+			expect(order()).toEqual(OVERVIEW);
+			expect(cookie()).toBe("overview");
+		});
+
+		test("the view the cookie names shows from the start, with its own order, sizes and hidden widgets", () => {
+			page({ viewId: VIEW.id });
+			expect(
+				screen.getByRole("radio", { name: "Budget watch" }),
+			).toBeChecked();
+			expect(order()).toEqual(withoutInvestments);
+			expect(box("budgets")).toHaveAttribute("data-size", "4");
+			expect(cookie()).toBe(VIEW.id);
+		});
+
+		test("a cookie that names a view the user does not have shows Overview, and is rewritten", () => {
+			document.cookie = `${DASHBOARD_VIEW_COOKIE}=0192f0c4-7a1e-7c3b-9d2a-0000000000ff; Path=/`;
+			page({ viewId: "0192f0c4-7a1e-7c3b-9d2a-0000000000ff" });
+			expect(screen.getByRole("radio", { name: "Overview" })).toBeChecked();
+			expect(cookie()).toBe("overview");
+		});
+
+		test("choosing a pill shows its view and writes the cookie; choosing Overview again shows Overview", async () => {
+			const { user } = page();
+			await user.click(screen.getByRole("radio", { name: "Budget watch" }));
+			expect(order()).toEqual(withoutInvestments);
+			expect(cookie()).toBe(VIEW.id);
+			await user.click(screen.getByRole("radio", { name: "Overview" }));
+			expect(order()).toEqual(OVERVIEW);
+			expect(cookie()).toBe("overview");
+		});
+
+		test("the view's widgets keep following the month", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			route(network, "get", "/api/dashboard", () =>
+				ok(dashboardAnswer({ month: "2026-09" })),
+			);
+			await user.click(previous());
+			await waitFor(() =>
+				expect(
+					within(
+						screen.getByRole("region", { name: "Budgets" }),
+					).getByRole("link", { name: "View all" }),
+				).toHaveAttribute("href", "/budgets?month=2026-09"),
+			);
+			expect(order()).toEqual(withoutInvestments);
+		});
+
+		test("are not there for an empty account, which shows the onboarding panel", () => {
+			renderPage("", { seed: emptyAccount("2026-11"), views: [VIEW] });
+			expect(screen.queryByRole("radiogroup")).toBeNull();
+			expect(screen.queryByRole("button", { name: "Customize" })).toBeNull();
+			expect(welcome()).toBeVisible();
+		});
+
+		test("stay, with New view and Customize, when the dashboard read fails (AC-F08-22)", async () => {
+			renderPage("?month=2026-10", {
+				answer: () => refuse(500, "internal"),
+				views: [VIEW],
+				viewId: VIEW.id,
+			});
+			await screen.findAllByText("This could not be loaded.");
+			expect(
+				screen.getByRole("radiogroup", { name: "Dashboard views" }),
+			).toBeVisible();
+			expect(newView()).toBeVisible();
+			expect(customize()).toBeVisible();
+		});
+
+		test("stay while the month loads", () => {
+			renderPage("?month=2026-10", {
+				answer: async (month) => {
+					await delay(30);
+					return ok(dashboardAnswer({ month }));
+				},
+				views: [VIEW],
+			});
+			expect(skeleton()).not.toBeNull();
+			expect(
+				screen.getByRole("radiogroup", { name: "Dashboard views" }),
+			).toBeVisible();
+		});
+	});
+
+	describe("New view", () => {
+		test("makes My view, shows it, opens the bar, and says it is a copy in a toast", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			expect(screen.getByRole("radio", { name: "My view" })).toBeChecked();
+			expect(bar()).toHaveAccessibleName("Editing “My view”");
+			expect(
+				await screen.findByText(
+					"Overview is ours, so you are editing your own copy of it.",
+				),
+			).toBeInTheDocument();
+			// It is a toast, which a screen reader reads itself, so the live region stays out of it.
+			expect(live()).not.toHaveTextContent("Overview is ours");
+			expect(order()).toEqual(OVERVIEW);
+		});
+
+		test("the copy's id is a UUIDv7 and the cookie names it", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			expect(cookie()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab]/);
+		});
+
+		test("its button gives way to the bar, which sits under the pills and over the summary", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			expect(screen.queryByRole("button", { name: "Customize" })).toBeNull();
+			const pills = screen.getByRole("radiogroup", {
+				name: "Dashboard views",
+			});
+			const summary = screen.getByText("Spent in October 2026");
+			expect(
+				pills.compareDocumentPosition(bar())
+					& Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(
+				bar().compareDocumentPosition(summary)
+					& Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+		});
+
+		test("every widget gets its toolbar", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			expect(screen.getAllByRole("toolbar")).toHaveLength(8);
+		});
+
+		test("focus starts on the bar's title", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			expect(screen.getByText("Editing “My view”")).toHaveFocus();
+		});
+
+		test("at 5 views of the user's own New view rests and says why, in sight, before it is pressed", async () => {
+			const { user } = page({ views: FIVE });
+			expect(newView()).toHaveAttribute("aria-disabled", "true");
+			expect(
+				screen.getByText("You can save up to 5 views of your own."),
+			).toBeVisible();
+			expect(newView()).toHaveAccessibleDescription(
+				"You can save up to 5 views of your own.",
+			);
+			await user.click(newView());
+			expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+			expect(screen.getByRole("radio", { name: "Overview" })).toBeChecked();
+			expect(pillsList()).toHaveLength(6);
+		});
+
+		test("the reason sits under the pills, near the button, not at the end of the page", () => {
+			page({ views: FIVE });
+			const group = screen.getByRole("radiogroup", {
+				name: "Dashboard views",
+			});
+			const reason = screen.getByText(
+				"You can save up to 5 views of your own.",
+			);
+			const summary = screen.getByText("Spent in October 2026");
+			expect(
+				group.compareDocumentPosition(reason)
+					& Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(
+				reason.compareDocumentPosition(summary)
+					& Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+		});
+
+		test("the reason stays whichever view is shown, and goes when a view is deleted", async () => {
+			const { user } = page({ views: FIVE, viewId: FIVE[0]!.id });
+			expect(
+				screen.getByText("You can save up to 5 views of your own."),
+			).toBeVisible();
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Delete" }));
+			await user.click(
+				within(screen.getByRole("alertdialog")).getByRole("button", {
+					name: "Delete view",
+				}),
+			);
+			await waitFor(() =>
+				expect(
+					screen.queryByText("You can save up to 5 views of your own."),
+				).toBeNull(),
+			);
+			expect(newView()).not.toHaveAttribute("aria-disabled");
+		});
+
+		test("on one of the 5 own views Customize still opens", async () => {
+			const { user } = page({ views: FIVE, viewId: FIVE[0]!.id });
+			await user.click(customize());
+			expect(bar()).toHaveAccessibleName("Editing “View 1”");
+		});
+	});
+
+	describe("Customize on an own view", () => {
+		test("opens it with no notice, and hidden widgets as chips", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			expect(bar()).toHaveAccessibleName("Editing “Budget watch”");
+			expect(screen.queryByText(/Overview is ours/)).toBeNull();
+			expect(
+				screen.getByRole("button", { name: "+ Investments" }),
+			).toBeVisible();
+			expect(screen.getAllByRole("toolbar")).toHaveLength(7);
+		});
+
+		test("a change is read by the live region and shown by the screen, with no line or toast of its own, and Done clears it", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			expect(live()).toHaveTextContent("Goals hidden.");
+			expect(screen.getAllByText("Goals hidden.")).toHaveLength(1);
+			await user.click(screen.getByRole("button", { name: "Done" }));
+			expect(screen.queryByText("Goals hidden.")).toBeNull();
+			expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+			expect(screen.queryAllByRole("toolbar")).toHaveLength(0);
+		});
+
+		test("Done returns focus to Customize", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Done" }));
+			expect(customize()).toHaveFocus();
+		});
+
+		test("the pills and New view rest while Customize is open: the view leaves with Done or Cancel (D-661)", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			for (const radio of pillsList()) expect(radio).toBeDisabled();
+			expect(newView()).toHaveAttribute("aria-disabled", "true");
+			await user.click(screen.getByRole("radio", { name: "Overview" }));
+			await user.click(newView());
+			expect(bar()).toHaveAccessibleName("Editing “Budget watch”");
+			expect(
+				screen.getByRole("radio", { name: "Budget watch" }),
+			).toBeChecked();
+			expect(pillsList()).toHaveLength(2);
+			expect(order()).toEqual(withoutInvestments);
+		});
+
+		test("after Done the pills work again", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Done" }));
+			await user.click(screen.getByRole("radio", { name: "Overview" }));
+			expect(order()).toEqual(OVERVIEW);
+			expect(newView()).not.toHaveAttribute("aria-disabled");
+		});
+
+		test("changing the month keeps Customize open on the same view", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			route(network, "get", "/api/dashboard", () =>
+				ok(dashboardAnswer({ month: "2026-09" })),
+			);
+			await user.click(customize());
+			await user.click(previous());
+			await screen.findAllByRole("toolbar");
+			expect(bar()).toHaveAccessibleName("Editing “Budget watch”");
+		});
+	});
+
+	describe("moving, sizing, hiding and adding widgets", () => {
+		test("Move earlier puts Budgets first, and the order follows; the live region says where", async () => {
+			const { user } = page();
+			await user.click(newView());
+			await user.click(
+				screen.getByRole("button", { name: "Move Budgets earlier" }),
+			);
+			expect(order().slice(0, 2)).toEqual(["budgets", "recent"]);
+			expect(live()).toHaveTextContent("Budgets moved to position 1 of 8.");
+		});
+
+		test("Move later, and the first and last widgets cannot go further", async () => {
+			const { user } = page();
+			await user.click(newView());
+			expect(
+				screen.getByRole("button", {
+					name: "Move Recent Transactions earlier",
+				}),
+			).toHaveAttribute("aria-disabled", "true");
+			expect(
+				screen.getByRole("button", { name: "Move Calendar heat map later" }),
+			).toHaveAttribute("aria-disabled", "true");
+			await user.click(
+				screen.getByRole("button", {
+					name: "Move Recent Transactions later",
+				}),
+			);
+			expect(order().slice(0, 2)).toEqual(["budgets", "recent"]);
+			expect(
+				screen.getByRole("button", { name: "Move Budgets earlier" }),
+			).toHaveAttribute("aria-disabled", "true");
+		});
+
+		test("Alt+Down on a focused widget moves it, and focus stays on it", async () => {
+			const { user } = page();
+			await user.click(newView());
+			const link = within(box("recent")).getByRole("link", {
+				name: "View all",
+			});
+			link.focus();
+			await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+			expect(order().slice(0, 2)).toEqual(["budgets", "recent"]);
+			expect(live()).toHaveTextContent(
+				"Recent Transactions moved to position 2 of 8.",
+			);
+			expect(link).toHaveFocus();
+		});
+
+		test("Alt+Up moves it back", async () => {
+			const { user } = page();
+			await user.click(newView());
+			const link = within(box("budgets")).getByRole("link", {
+				name: "View all",
+			});
+			link.focus();
+			await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+			expect(order().slice(0, 2)).toEqual(["budgets", "recent"]);
+		});
+
+		test("Alt+Up on the first widget does nothing", async () => {
+			const { user } = page();
+			await user.click(newView());
+			within(box("recent")).getByRole("link", { name: "View all" }).focus();
+			await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+			expect(order()).toEqual(OVERVIEW);
+		});
+
+		test("Budgets size Full makes it full width, announces it, and marks the button", async () => {
+			const { user } = page();
+			await user.click(newView());
+			await user.click(
+				screen.getByRole("button", { name: "Budgets size Full" }),
+			);
+			expect(box("budgets")).toHaveAttribute("data-size", "6");
+			expect(live()).toHaveTextContent("Budgets is now Full width.");
+			expect(
+				within(toolbar("Budgets")).getByRole("button", {
+					name: "Budgets size Full",
+					pressed: true,
+				}),
+			).toBeVisible();
+		});
+
+		test("a half becomes two thirds, and the widget keeps that size", async () => {
+			const { user } = page();
+			await user.click(newView());
+			expect(box("budgets")).toHaveAttribute("data-size", "3");
+			await user.click(screen.getByRole("button", { name: "Budgets size ⅔" }));
+			expect(live()).toHaveTextContent("Budgets is now ⅔ width.");
+			expect(box("budgets")).toHaveAttribute("data-size", "4");
+		});
+
+		test("the size it has changes nothing and announces nothing", async () => {
+			const { user } = page();
+			await user.click(newView());
+			await user.click(screen.getByRole("button", { name: "Budgets size ½" }));
+			expect(live()).not.toHaveTextContent(/width/);
+		});
+
+		test("Hide removes the widget, announces it, and adds its chip", async () => {
+			const { user } = page();
+			await user.click(newView());
+			await user.click(
+				screen.getByRole("button", { name: "Hide Recent Transactions" }),
+			);
+			expect(order()).not.toContain("recent");
+			expect(live()).toHaveTextContent("Recent Transactions hidden.");
+			expect(
+				screen.getByRole("button", { name: "+ Recent Transactions" }),
+			).toBeVisible();
+		});
+
+		test("the chip adds it back at the end, announces it, and focus returns to the bar", async () => {
+			const { user } = page();
+			await user.click(newView());
+			await user.click(
+				screen.getByRole("button", { name: "Hide Recent Transactions" }),
+			);
+			await user.click(
+				screen.getByRole("button", { name: "+ Recent Transactions" }),
+			);
+			expect(order().at(-1)).toBe("recent");
+			expect(live()).toHaveTextContent("Recent Transactions added.");
+			expect(
+				screen.queryByRole("button", { name: "+ Recent Transactions" }),
+			).toBeNull();
+			expect(screen.getByText(/^Editing/)).toHaveFocus();
+		});
+
+		test("hiding the last visible widget is refused with a toast, which is in sight", async () => {
+			const only = {
+				...VIEW,
+				widgets: defaultWidgets().map((entry) => ({
+					...entry,
+					hidden: entry.id !== "goals",
+				})),
+			};
+			const { user } = page({ views: [only], viewId: only.id });
+			await user.click(customize());
+			expect(order()).toEqual(["goals"]);
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			expect(order()).toEqual(["goals"]);
+			expect(
+				await screen.findByText(
+					"Keep at least one widget on your dashboard.",
+				),
+			).toBeInTheDocument();
+		});
+
+		test("the heat map card gets a toolbar too, and can be hidden and added", async () => {
+			const { user } = page();
+			await user.click(newView());
+			await user.click(
+				screen.getByRole("button", { name: "Hide Calendar heat map" }),
+			);
+			expect(screen.queryByText("Part of Daybook Premium")).toBeNull();
+			await user.click(
+				screen.getByRole("button", { name: "+ Calendar heat map" }),
+			);
+			expect(screen.getByText("Part of Daybook Premium")).toBeVisible();
+		});
+
+		test("each box is outlined while editing, and the outline goes with Done", async () => {
+			const { user } = page();
+			await user.click(newView());
+			expect(box("recent").className).toContain("outline");
+			await user.click(screen.getByRole("button", { name: "Done" }));
+			expect(box("recent").className).not.toContain("outline");
+		});
+	});
+
+	describe("Reset, Rename and Delete", () => {
+		test("Reset asks, then sets Overview's widgets and sizes, keeps the name, and announces it", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(
+				screen.getByRole("button", { name: "Reset to default" }),
+			);
+			await user.click(
+				within(
+					screen.getByRole("alertdialog", {
+						name: "Reset your dashboard to the default layout?",
+					}),
+				).getByRole("button", { name: "Reset" }),
+			);
+			expect(order()).toEqual(OVERVIEW);
+			expect(box("budgets")).toHaveAttribute("data-size", "3");
+			expect(bar()).toHaveAccessibleName("Editing “Budget watch”");
+			expect(live()).toHaveTextContent("Reset to the default layout.");
+		});
+
+		test("Cancel on the reset question changes nothing", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(
+				screen.getByRole("button", { name: "Reset to default" }),
+			);
+			await user.click(
+				within(screen.getByRole("alertdialog")).getByRole("button", {
+					name: "Cancel",
+				}),
+			);
+			expect(order()).toEqual(withoutInvestments);
+		});
+
+		test("Rename changes the title and the pill", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Rename" }));
+			const dialog = screen.getByRole("dialog", { name: "Rename view" });
+			const field = within(dialog).getByRole("textbox", { name: "Name" });
+			await user.clear(field);
+			await user.type(field, "Weekly");
+			await user.click(within(dialog).getByRole("button", { name: "Save" }));
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			expect(bar()).toHaveAccessibleName("Editing “Weekly”");
+			expect(screen.getByRole("radio", { name: "Weekly" })).toBeChecked();
+			expect(screen.queryByRole("radio", { name: "Budget watch" })).toBeNull();
+		});
+
+		test("Rename refuses an empty name", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Rename" }));
+			const dialog = screen.getByRole("dialog", { name: "Rename view" });
+			await user.clear(within(dialog).getByRole("textbox", { name: "Name" }));
+			await user.click(within(dialog).getByRole("button", { name: "Save" }));
+			await waitFor(() =>
+				expect(
+					within(dialog).getByRole("textbox", { name: "Name" }),
+				).toHaveAccessibleDescription("Enter a name for this view."),
+			);
+		});
+
+		test("Delete asks, then shows Overview, removes the pill, ends Customize and returns focus", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Delete" }));
+			const dialog = screen.getByRole("alertdialog", {
+				name: "Delete “Budget watch”?",
+			});
+			expect(
+				within(dialog).getByText("This view is removed on every device."),
+			).toBeVisible();
+			await user.click(
+				within(dialog).getByRole("button", { name: "Delete view" }),
+			);
+			await waitFor(() =>
+				expect(screen.queryByRole("alertdialog")).toBeNull(),
+			);
+			expect(screen.getByRole("radio", { name: "Overview" })).toBeChecked();
+			expect(screen.queryByRole("radio", { name: "Budget watch" })).toBeNull();
+			expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+			expect(order()).toEqual(OVERVIEW);
+			expect(cookie()).toBe("overview");
+			await waitFor(() => expect(newView()).toHaveFocus());
+		});
+
+		test("Cancel on the delete question keeps the view", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Delete" }));
+			await user.click(
+				within(screen.getByRole("alertdialog")).getByRole("button", {
+					name: "Cancel",
+				}),
+			);
+			expect(
+				screen.getByRole("radio", { name: "Budget watch" }),
+			).toBeChecked();
+			expect(bar()).toBeVisible();
+		});
+
+		test("a copy of Overview can be deleted at once, leaving the pills as they were", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			await user.click(screen.getByRole("button", { name: "Delete" }));
+			await user.click(
+				within(screen.getByRole("alertdialog")).getByRole("button", {
+					name: "Delete view",
+				}),
+			);
+			await waitFor(() => expect(pillsList()).toHaveLength(1));
+			expect(screen.getByRole("radio", { name: "Overview" })).toBeChecked();
+		});
+	});
+
+	describe("Cancel and New view (D-660)", () => {
+		const cancel = () => screen.getByRole("button", { name: "Cancel" });
+
+		test("Cancel puts the view back as it was when Customize opened: order, sizes, visibility and name", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(
+				screen.getByRole("button", { name: "Move Budgets later" }),
+			);
+			await user.click(
+				screen.getByRole("button", { name: "Budgets size Full" }),
+			);
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			await user.click(screen.getByRole("button", { name: "+ Investments" }));
+			await user.click(screen.getByRole("button", { name: "Rename" }));
+			const dialog = screen.getByRole("dialog", { name: "Rename view" });
+			const field = within(dialog).getByRole("textbox", { name: "Name" });
+			await user.clear(field);
+			await user.type(field, "Weekly");
+			await user.click(within(dialog).getByRole("button", { name: "Save" }));
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			await user.click(cancel());
+			expect(order()).toEqual(withoutInvestments);
+			expect(box("budgets")).toHaveAttribute("data-size", "4");
+			expect(
+				screen.getByRole("radio", { name: "Budget watch" }),
+			).toBeChecked();
+			expect(screen.queryByRole("radio", { name: "Weekly" })).toBeNull();
+			expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+		});
+
+		test("says the changes are discarded in a toast, returns focus to Customize, and the next Customize starts from the restored view", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			await user.click(cancel());
+			expect(
+				await screen.findByText("Changes discarded."),
+			).toBeInTheDocument();
+			expect(customize()).toHaveFocus();
+			await user.click(customize());
+			expect(order()).toEqual(withoutInvestments);
+			expect(
+				screen.getByRole("button", { name: "+ Investments" }),
+			).toBeVisible();
+			expect(screen.queryByRole("button", { name: "+ Goals" })).toBeNull();
+		});
+
+		test("with nothing changed it only closes", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(cancel());
+			expect(order()).toEqual(withoutInvestments);
+			expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+		});
+
+		test("Cancel on a view New view just made discards it and shows Overview", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			await user.click(cancel());
+			expect(pillsList()).toHaveLength(1);
+			expect(screen.getByRole("radio", { name: "Overview" })).toBeChecked();
+			expect(screen.queryByRole("radio", { name: "My view" })).toBeNull();
+			expect(cookie()).toBe("overview");
+			expect(
+				await screen.findByText("New view discarded."),
+			).toBeInTheDocument();
+			expect(newView()).toHaveFocus();
+		});
+
+		test("Done keeps a new view, which Cancel can then no longer take back", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			await user.click(screen.getByRole("button", { name: "Done" }));
+			expect(screen.getByRole("radio", { name: "My view" })).toBeChecked();
+			expect(customize()).toBeVisible();
+			expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+		});
+
+		test("New view from an own view, once Done, starts from Overview's widgets, and the view left keeps what was kept", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			await user.click(screen.getByRole("button", { name: "Done" }));
+			await user.click(newView());
+			expect(bar()).toHaveAccessibleName("Editing “My view”");
+			expect(order()).toEqual(OVERVIEW);
+			await user.click(screen.getByRole("button", { name: "Done" }));
+			await user.click(screen.getByRole("radio", { name: "Budget watch" }));
+			expect(order()).toEqual(
+				withoutInvestments.filter((id) => id !== "goals"),
+			);
+		});
+
+		test("at 5 views New view rests from an own view too, and the reason shows", async () => {
+			const { user } = page({ views: FIVE, viewId: FIVE[0]!.id });
+			await user.click(newView());
+			expect(
+				screen.getByText("You can save up to 5 views of your own."),
+			).toBeVisible();
+			expect(pillsList()).toHaveLength(6);
+			expect(screen.getByRole("radio", { name: "View 1" })).toBeChecked();
+			expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+		});
+
+		test("every new view is named apart: My view, My view 2, My view 3", async () => {
+			const { user } = page({ views: [] });
+			for (let n = 0; n < 3; n++) {
+				await user.click(newView());
+				await user.click(screen.getByRole("button", { name: "Done" }));
+			}
+			expect(pillsList().map((pill) => pill.textContent)).toEqual([
+				"Overview",
+				"My view",
+				"My view 2",
+				"My view 3",
+			]);
+		});
+
+		test("the Customize bar stays in sight while the page scrolls", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			expect(bar()).toHaveClass("md:sticky");
+		});
+
+		test("the bar has Cancel before Done", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			const buttons = within(bar()).getAllByRole("button");
+			expect(buttons.at(-2)).toHaveAccessibleName("Cancel");
+			expect(buttons.at(-1)).toHaveAccessibleName("Done");
+		});
+	});
+
+	describe("the messages do not pile up (D-663)", () => {
+		test("a new notice replaces the one on the screen", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			expect(
+				await screen.findByText(
+					"Overview is ours, so you are editing your own copy of it.",
+				),
+			).toBeInTheDocument();
+			await user.click(screen.getByRole("button", { name: "Cancel" }));
+			expect(
+				await screen.findByText("New view discarded."),
+			).toBeInTheDocument();
+			await waitFor(() =>
+				expect(
+					screen.queryByText(
+						"Overview is ours, so you are editing your own copy of it.",
+					),
+				).toBeNull(),
+			);
+		});
+	});
+
+	describe("the edits stay on screen only until they are saved", () => {
+		test("sends nothing yet: saving is the next step, so no layout request is made by an edit", async () => {
+			const writes = vi.spyOn(globalThis, "fetch");
+			const { user } = page();
+			await user.click(newView());
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			expect(
+				writes.mock.calls.filter(([, init]) => init?.method === "PUT"),
+			).toHaveLength(0);
+		});
 	});
 });

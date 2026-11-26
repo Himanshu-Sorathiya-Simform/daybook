@@ -89,3 +89,36 @@ export const noTransactionsIn = (month: string) => `No Transactions in ${month}.
 export const categoryTableCaption = (month: string) =>
 	`Spending by category, ${month}`;
 export const incomeTableCaption = "Income and spending, the last 12 months";
+
+/** The view pills and Customize mode's words (BR-F08-25, BR-F08-27, BR-F08-28). The ones that
+ * name a widget or a view are functions, so the page and its tests write the same words. */
+export const VIEW_TEXT = {
+	viewsLabel: "Dashboard views",
+	customize: "Customize",
+	newView: "New view",
+	cancel: "Cancel",
+	hint: "Move with the arrows, size with ⅓ ½ ⅔ Full, hide with ×.",
+	leave: "Done keeps your changes. Cancel discards them.",
+	rename: "Rename",
+	renameTitle: "Rename view",
+	delete: "Delete",
+	deleteConfirm: "Delete view",
+	reset: "Reset to default",
+	resetConfirm: "Reset",
+	done: "Done",
+	toolbar: "Layout",
+} as const;
+
+/** "Editing “Budget watch”" (BR-F08-25). */
+export const editingName = (name: string) => `Editing “${name}”`;
+
+/** A hidden widget's chip, "+ Budgets", which shows it again (BR-F08-25). */
+export const addChip = (title: string) => `+ ${title}`;
+
+/** The toolbar's buttons (BR-F08-25): "Budgets size ½", "Move Budgets earlier", "Move Budgets
+ * later", "Hide Budgets". */
+export const sizeButton = (title: string, size: string) => `${title} size ${size}`;
+export const moveEarlier = (title: string) => `Move ${title} earlier`;
+export const moveLater = (title: string) => `Move ${title} later`;
+export const hideButton = (title: string) => `Hide ${title}`;
+export const toolbarLabel = (title: string) => `${title} layout`;

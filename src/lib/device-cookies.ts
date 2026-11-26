@@ -6,6 +6,11 @@ export const DEVICE_COOKIE_MAX_AGE = 31_536_000;
  * narrow is drawn the way the device last showed it. */
 export const WIDE_COOKIE = "daybook_wide";
 
+/** The cookie that keeps the Dashboard view this device last showed: a view id, or `overview`
+ * (BR-F08-27, D-637). The browser writes it whenever the choice is known and the server reads it,
+ * so the first paint is the right view. */
+export const DASHBOARD_VIEW_COOKIE = "daybook_view_dashboard";
+
 /** The cookie's value for a window class. */
 export const wideValue = (wide: boolean): "wide" | "narrow" =>
 	wide ? "wide" : "narrow";

@@ -44,6 +44,18 @@ const name = textSchema({
 	max: VIEW_NAME_MAX,
 	messages: { required: M.nameRequired, tooLong: M.nameTooLong },
 });
+/** A view's name as the Rename dialog checks it (BR-F08-28, BR-F08-23): trimmed, 1 to
+ * `VIEW_NAME_MAX` characters. The same rule the server applies to a live view's name; names
+ * need not be unique. */
+export function checkViewName(
+	text: string,
+): { ok: true; name: string } | { ok: false; message: string } {
+	const parsed = name.safeParse(text);
+	return parsed.success ?
+			{ ok: true, name: parsed.data }
+		:	{ ok: false, message: parsed.error.issues[0]?.message ?? M.nameRequired };
+}
+
 const widgets = z
 	.array(
 		z.object(

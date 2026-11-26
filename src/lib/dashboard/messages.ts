@@ -14,6 +14,8 @@ export const DASHBOARD_MESSAGES = {
 	nameRequired: "Enter a name for this view.",
 	nameTooLong: "Use 40 characters or fewer.",
 	saveFailed: "Your dashboard layout couldn't be saved.",
+	discarded: "Changes discarded.",
+	copyDiscarded: "New view discarded.",
 	widgetFailed: "This could not be loaded.",
 	noRenewals: "No upcoming renewals.",
 	offlineMonth: "You're offline. This month isn't saved on this device.",

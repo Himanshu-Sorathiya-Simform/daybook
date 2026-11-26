@@ -11,12 +11,15 @@ export type ShowToastOptions = {
 	tone?: "neutral" | "error";
 	/** How long it stays, in milliseconds. */
 	duration?: number;
+	/** A name for it: a toast shown with the id of one already on the screen replaces it, so
+	 * messages of one kind do not pile up. */
+	id?: string;
 };
 
 /** Shows a toast and returns its id, which `dismissToast` takes. */
 export function showToast(
 	message: string,
-	{ action, onAction, tone, duration }: ShowToastOptions = {},
+	{ action, onAction, tone, duration, id }: ShowToastOptions = {},
 ): string | number {
 	return toast.custom(
 		(id) => (
@@ -31,7 +34,10 @@ export function showToast(
 				{message}
 			</Toast>
 		),
-		duration === undefined ? {} : { duration },
+		{
+			...(duration === undefined ? {} : { duration }),
+			...(id === undefined ? {} : { id }),
+		},
 	);
 }
 

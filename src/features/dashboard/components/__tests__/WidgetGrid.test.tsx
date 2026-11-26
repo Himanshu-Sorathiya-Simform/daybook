@@ -228,3 +228,135 @@ describe("the widgets' boxes (AC-F08-31)", () => {
 		expect(grid()).toHaveClass("probe", "relative");
 	});
 });
+
+describe("the grid in Customize mode (BR-F08-25, AC-F08-36)", () => {
+	const renderEditing = (editing: boolean) => {
+		gridOf(900);
+		windowOf(1100);
+		return render(
+			<WidgetGrid
+				widgets={defaultWidgets()}
+				initialWide
+				editing={editing}
+				renderWidget={(id) => <p>{id}</p>}
+				renderToolbar={(placement) => (
+					<span data-testid="toolbar">{`${placement.id}:${placement.size}`}</span>
+				)}
+			/>,
+		);
+	};
+
+	test("outlines every box, dashed on a stretched widget and solid on the others", () => {
+		renderEditing(true);
+		expect(box("heatmap")).toHaveClass("outline-dashed", "outline-edge");
+		expect(box("heatmap")).not.toHaveClass("outline-solid");
+		for (const id of [
+			"recent",
+			"budgets",
+			"categories",
+			"goals",
+			"investments",
+		]) {
+			expect(box(id)).toHaveClass("outline-solid", "outline-edge");
+			expect(box(id)).not.toHaveClass("outline-dashed");
+		}
+	});
+
+	test("gives each box its toolbar, with the widget's id and its own size", () => {
+		renderEditing(true);
+		const toolbars = screen
+			.getAllByTestId("toolbar")
+			.map((each) => each.textContent);
+		expect(toolbars).toHaveLength(8);
+		expect(toolbars).toContain("goals:2");
+		expect(toolbars).toContain("heatmap:3");
+		expect(box("goals")).toContainElement(screen.getByText("goals:2"));
+	});
+
+	test("a move or a resize animates for 260 ms, the grid's height too, and not with reduced motion", () => {
+		renderEditing(true);
+		for (const element of [grid(), box("recent")]) {
+			expect(element).toHaveClass(
+				"transition-[left,top,width,height]",
+				"duration-260",
+				"motion-reduce:transition-none",
+			);
+			expect(element.className).toContain(
+				"ease-[cubic-bezier(0.2,0.7,0.2,1)]",
+			);
+		}
+	});
+
+	test("outside Customize there is no outline, no toolbar and no animation", () => {
+		renderEditing(false);
+		expect(screen.queryAllByTestId("toolbar")).toHaveLength(0);
+		for (const element of [grid(), box("recent"), box("heatmap")]) {
+			expect(element.className).not.toContain("outline");
+			expect(element.className).not.toContain("duration-260");
+		}
+	});
+
+	test("without a toolbar slot, editing only outlines", () => {
+		gridOf(900);
+		windowOf(1100);
+		render(
+			<WidgetGrid
+				widgets={defaultWidgets()}
+				initialWide
+				editing
+				renderWidget={(id) => <p>{id}</p>}
+			/>,
+		);
+		expect(box("recent")).toHaveClass("outline-solid");
+		expect(screen.queryAllByTestId("toolbar")).toHaveLength(0);
+	});
+
+	test("the boxes keep their places in Customize mode", () => {
+		renderEditing(true);
+		expect(box("recent").style.top).toBe("0px");
+		expect(box("categories").style.top).toBe("600px");
+		expect(grid()).toHaveStyle({ height: "1710px" });
+	});
+
+	describe("room for the toolbars in one column (D-664, AC-F08-36)", () => {
+		const renderIn = (width: number, editing: boolean) => {
+			gridOf(width);
+			windowOf(width);
+			return render(
+				<WidgetGrid
+					widgets={defaultWidgets()}
+					initialWide={width >= 640}
+					editing={editing}
+					renderWidget={(id) => <p>{id}</p>}
+				/>,
+			);
+		};
+
+		test("editing in one column gives the grid and the boxes their room, and marks each box", () => {
+			renderIn(400, true);
+			expect(box("recent").style.top).toBe("60px");
+			expect(box("budgets").style.top).toBe("712px");
+			expect(box("recent")).toHaveAttribute("data-room");
+			expect(grid()).toHaveStyle({ height: "3804px" });
+		});
+
+		test("not editing, the same width has no room", () => {
+			renderIn(400, false);
+			expect(box("recent").style.top).toBe("0px");
+			expect(box("recent")).not.toHaveAttribute("data-room");
+			expect(grid()).toHaveStyle({ height: "3380px" });
+		});
+
+		test("editing in six columns has none: the toolbar straddles the top edge", () => {
+			renderIn(900, true);
+			expect(box("recent").style.top).toBe("0px");
+			expect(box("recent")).not.toHaveAttribute("data-room");
+			expect(grid()).toHaveStyle({ height: "1710px" });
+		});
+
+		test("every box is a group, so its toolbar can read the room", () => {
+			renderIn(400, true);
+			expect(box("recent")).toHaveClass("group");
+		});
+	});
+});

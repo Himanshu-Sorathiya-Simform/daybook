@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { defaultWidgets, type WidgetEntry } from "@/lib/dashboard/views";
-import { GRID_GAP, placeWidgets } from "../grid";
+import { EDIT_ROOM, GRID_GAP, placeWidgets } from "../grid";
 
 const entry = (
 	id: WidgetEntry["id"],
@@ -156,5 +156,51 @@ describe("other arrangements", () => {
 	test("the widget's size is kept beside its stretched width, which is never stored", () => {
 		const { placements } = placeWidgets([entry("investments", 2)], 6);
 		expect(placements[0]).toMatchObject({ size: 2, stretched: true });
+	});
+
+	describe("room for the toolbars in Customize mode, one column (D-664, AC-F08-36)", () => {
+		const heights = [580, 580, 380, 380, 330, 330, 300, 360];
+		const { placements, height } = placeWidgets(defaultWidgets(), 1, {
+			room: true,
+		});
+
+		test("the first widget starts below the room for its toolbar", () => {
+			expect(EDIT_ROOM).toEqual({ gap: 72, inset: 60 });
+			expect(placements[0]?.top).toBe(60);
+		});
+
+		test("the widgets are 72 px apart instead of 20, so each toolbar has its room", () => {
+			let top = 60;
+			for (const [index, placement] of placements.entries()) {
+				expect(placement.top).toBe(top);
+				top += heights[index]! + 72;
+			}
+		});
+
+		test("the grid is as tall as the room and the rows, with no gap after the last", () => {
+			expect(height).toBe(
+				60 + heights.reduce((sum, each) => sum + each, 0) + 7 * 72,
+			);
+		});
+
+		test("the widgets are still the full width on a row of their own", () => {
+			for (const placement of placements) {
+				expect(placement.left).toBe("0px");
+				expect(placement.width).toBe("100%");
+			}
+		});
+
+		test("without room nothing changes: 20 px gaps from the top", () => {
+			const plain = placeWidgets(defaultWidgets(), 1);
+			expect(plain.placements[0]?.top).toBe(0);
+			expect(plain.placements[1]?.top).toBe(600);
+			expect(placeWidgets(defaultWidgets(), 1, { room: false })).toEqual(
+				plain,
+			);
+		});
+
+		test("no widgets have no height even with room", () => {
+			expect(placeWidgets([], 1, { room: true }).height).toBe(0);
+		});
 	});
 });
