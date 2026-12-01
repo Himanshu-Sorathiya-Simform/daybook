@@ -9,6 +9,7 @@ import {
 	type RawWidgetEntry,
 	VIEW_FORMAT_VERSION,
 } from "@/lib/dashboard/views";
+import type { ViewResult } from "@/lib/dashboard/answers";
 import type { ViewWrite } from "@/lib/dashboard/schemas";
 import { ApiError, databaseErrorOf } from "../../api/errors";
 import type { RequestContext } from "../context";
@@ -45,10 +46,6 @@ export async function readViews(tx: Tx): Promise<DashboardView[]> {
 		changedAt: row.changed_at,
 	}));
 }
-
-/** What one write of a `PUT` did (F08 section 11): applied, or not, and why when the limit
- * was the reason. */
-export type ViewResult = { id: string; applied: boolean; reason?: "limit" };
 
 type Stored = { changedAt: string; deleted: boolean };
 

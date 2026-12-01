@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import type { LayoutWriteAnswer } from "@/lib/dashboard/answers";
 import { defaultWidgets, type DashboardView } from "@/lib/dashboard/views";
 import {
 	applyChange,
@@ -12,8 +13,12 @@ import {
 	resolveViewId,
 	restoreView,
 	sameWidgets,
+	pendingViews,
 	screenViews,
+	settleViews,
+	syncedOf,
 	viewOf,
+	writeOf,
 } from "../viewState";
 
 const A = "0192f0c4-7a1e-7c3b-9d2a-000000000001";
@@ -356,5 +361,245 @@ describe("putting a view back (Cancel, BR-F08-25)", () => {
 		expect(restoreView(both, A, "X", defaultWidgets(), LATER)[1]).toEqual(
 			both[1],
 		);
+	});
+});
+
+// AC-F08-20, AC-F08-37
+describe("what is sent (BR-F08-22, AC-F08-20)", () => {
+	const held = (...views: DashboardView[]) => screenViews(views);
+
+	test("the server's versions are the changedAt of each view read", () => {
+		expect(syncedOf([view(A, "A"), view(B, "B", { changedAt: LATER })])).toEqual(
+			{
+				[A]: NOW,
+				[B]: LATER,
+			},
+		);
+		expect(syncedOf([])).toEqual({});
+	});
+
+	test("a view as read is not pending", () => {
+		const views = held(view(A), view(B));
+		expect(pendingViews(views, syncedOf(views))).toEqual([]);
+	});
+
+	test("a view whose changedAt differs from the server's is pending, one with it is not", () => {
+		const views = held(view(A), view(B, "B", { changedAt: LATER }));
+		const synced = { [A]: NOW, [B]: NOW };
+		expect(pendingViews(views, synced).map((each) => each.id)).toEqual([B]);
+	});
+
+	test("a view the server does not know is pending, a deletion marker included", () => {
+		const views = deleteView(held(view(A)), A, LATER);
+		expect(pendingViews(views, {})).toHaveLength(1);
+		expect(pendingViews(views, {})[0]).toMatchObject({ deleted: true });
+	});
+
+	test("a deletion marker that was applied is no longer pending", () => {
+		const views = deleteView(held(view(A)), A, LATER);
+		expect(pendingViews(views, { [A]: LATER })).toEqual([]);
+	});
+
+	test("the oldest change goes first, ties by id", () => {
+		const views = held(
+			view(B, "B", { changedAt: LATER }),
+			view(A, "A", { changedAt: LATER }),
+			view("0192f0c4-7a1e-7c3b-9d2a-000000000003", "C", { changedAt: NOW }),
+		);
+		expect(pendingViews(views, {}).map((each) => each.name)).toEqual([
+			"C",
+			"A",
+			"B",
+		]);
+	});
+
+	test("does not change the views it is given", () => {
+		const views = held(view(B, "B", { changedAt: LATER }), view(A));
+		pendingViews(views, {});
+		expect(views.map((each) => each.id)).toEqual([B, A]);
+	});
+
+	test("a view is written as the five fields of the request, and no more", () => {
+		const [one] = held(view(A, "Weekly"));
+		expect(Object.keys(writeOf(one!)).sort()).toEqual([
+			"changedAt",
+			"deleted",
+			"id",
+			"name",
+			"widgets",
+		]);
+		expect(writeOf(one!)).toEqual({
+			id: A,
+			name: "Weekly",
+			widgets: one!.widgets,
+			changedAt: NOW,
+			deleted: false,
+		});
+	});
+});
+
+// AC-F08-20, AC-F08-37
+describe("what an answer does on screen (BR-F08-22, AC-F08-20)", () => {
+	const SENT = [{ id: A, changedAt: NOW }];
+	const answer = (
+		results: LayoutWriteAnswer["results"],
+		views: DashboardView[] = [],
+	): LayoutWriteAnswer => ({ results, views });
+	const screen = (...views: DashboardView[]) => screenViews(views);
+
+	test("applied: the server holds the sent version, and the screen is untouched", () => {
+		const views = screen(view(A, "Mine"));
+		const out = settleViews(views, {}, SENT, answer([{ id: A, applied: true }]));
+		expect(out.views).toEqual(views);
+		expect(out.synced).toEqual({ [A]: NOW });
+		expect(out.dropped).toEqual([]);
+	});
+
+	test("applied for a view changed since: the sent version is held and the newer one stays pending", () => {
+		const views = screen(view(A, "Newer", { changedAt: LATER }));
+		const out = settleViews(views, {}, SENT, answer([{ id: A, applied: true }]));
+		expect(out.views[0]).toMatchObject({ name: "Newer", changedAt: LATER });
+		expect(out.synced).toEqual({ [A]: NOW });
+		expect(pendingViews(out.views, out.synced)).toHaveLength(1);
+	});
+
+	test("not applied with the view in the answer: the stored view replaces it, normalized", () => {
+		const stored = view(A, "Stored", {
+			changedAt: LATER,
+			widgets: [{ id: "budgets", size: 3, hidden: false }],
+		});
+		const out = settleViews(
+			screen(view(A, "Mine")),
+			{},
+			SENT,
+			answer([{ id: A, applied: false }], [stored]),
+		);
+		expect(out.views).toHaveLength(1);
+		expect(out.views[0]).toMatchObject({
+			name: "Stored",
+			changedAt: LATER,
+			deleted: false,
+		});
+		expect(out.views[0]!.widgets.length).toBe(defaultWidgets().length);
+		expect(out.synced).toEqual({ [A]: LATER });
+		expect(pendingViews(out.views, out.synced)).toEqual([]);
+	});
+
+	test("not applied for a view changed since: ignored, and its newer change is sent next", () => {
+		const views = screen(view(A, "Newer", { changedAt: LATER }));
+		const out = settleViews(
+			views,
+			{ [A]: "2026-11-01T00:00:00.000Z" },
+			SENT,
+			answer(
+				[{ id: A, applied: false }],
+				[view(A, "Stored", { changedAt: LATER })],
+			),
+		);
+		expect(out.views).toEqual(views);
+		expect(out.synced).toEqual({ [A]: "2026-11-01T00:00:00.000Z" });
+		expect(out.dropped).toEqual([]);
+	});
+
+	test("not applied with the view missing from the answer: deleted elsewhere, it leaves", () => {
+		const out = settleViews(
+			screen(view(A), view(B)),
+			{ [A]: NOW, [B]: NOW },
+			SENT,
+			answer([{ id: A, applied: false }], [view(B)]),
+		);
+		expect(out.views.map((each) => each.id)).toEqual([B]);
+		expect(out.synced).toEqual({ [B]: NOW });
+		expect(out.dropped).toEqual([{ id: A, why: "deleted" }]);
+	});
+
+	test("a deletion marker the server answers is left too", () => {
+		const views = deleteView(screen(view(A)), A, NOW);
+		const out = settleViews(
+			views,
+			{},
+			SENT,
+			answer([{ id: A, applied: false }]),
+		);
+		expect(out.views).toEqual([]);
+		expect(out.dropped).toEqual([{ id: A, why: "deleted" }]);
+	});
+
+	test("limit: the view leaves, and nothing else", () => {
+		const out = settleViews(
+			screen(view(A), view(B)),
+			{ [B]: NOW },
+			SENT,
+			answer([{ id: A, applied: false, reason: "limit" }], [view(B)]),
+		);
+		expect(out.views.map((each) => each.id)).toEqual([B]);
+		expect(out.dropped).toEqual([{ id: A, why: "limit" }]);
+	});
+
+	test("limit leaves the view even when the answer holds it", () => {
+		const out = settleViews(
+			screen(view(A)),
+			{},
+			SENT,
+			answer([{ id: A, applied: false, reason: "limit" }], [view(A, "Old")]),
+		);
+		expect(out.views).toEqual([]);
+		expect(out.dropped[0]).toMatchObject({ why: "limit" });
+	});
+
+	test("limit for a view changed since is ignored", () => {
+		const views = screen(view(A, "Newer", { changedAt: LATER }));
+		const out = settleViews(
+			views,
+			{},
+			SENT,
+			answer([{ id: A, applied: false, reason: "limit" }]),
+		);
+		expect(out.views).toEqual(views);
+		expect(out.dropped).toEqual([]);
+	});
+
+	test("each view of a send gets its own result", () => {
+		const sent = [
+			{ id: A, changedAt: NOW },
+			{ id: B, changedAt: NOW },
+		];
+		const out = settleViews(
+			screen(view(A), view(B, "Mine")),
+			{},
+			sent,
+			answer(
+				[
+					{ id: A, applied: true },
+					{ id: B, applied: false },
+				],
+				[view(B, "Stored", { changedAt: LATER })],
+			),
+		);
+		expect(out.synced).toEqual({ [A]: NOW, [B]: LATER });
+		expect(out.views.map((each) => each.name)).toEqual(["View", "Stored"]);
+	});
+
+	test("a view no longer on screen, or with no result, is skipped", () => {
+		const views = screen(view(B));
+		const out = settleViews(
+			views,
+			{},
+			[
+				{ id: A, changedAt: NOW },
+				{ id: B, changedAt: NOW },
+			],
+			answer([{ id: A, applied: true }]),
+		);
+		expect(out.views).toEqual(views);
+		expect(out.synced).toEqual({});
+	});
+
+	test("does not change what it is given", () => {
+		const views = screen(view(A));
+		const synced = { [A]: NOW };
+		settleViews(views, synced, SENT, answer([{ id: A, applied: false }]));
+		expect(views).toHaveLength(1);
+		expect(synced).toEqual({ [A]: NOW });
 	});
 });

@@ -27,6 +27,9 @@ export type CustomizeBarProps = {
 	/** Puts the view back as it was when Customize opened, or discards a view just made. */
 	onCancel: () => void;
 	onDone: () => void;
+	/** There is no connection: every control but Done rests, and the line says why (BR-F08-22,
+	 * D-667). */
+	offline: boolean;
 	className?: string;
 };
 
@@ -49,6 +52,7 @@ export function CustomizeBar({
 	onReset,
 	onCancel,
 	onDone,
+	offline,
 	className,
 }: Readonly<CustomizeBarProps>) {
 	const [dialog, setDialog] = useState<Dialog>(null);
@@ -74,12 +78,19 @@ export function CustomizeBar({
 					{editingName(name)}
 				</b>
 				<p className="text-caption text-ink-2">
-					<span>{VIEW_TEXT.hint}</span> <span>{VIEW_TEXT.leave}</span>
+					{offline ?
+						DASHBOARD_MESSAGES.offlineSave
+					:	<>
+							<span>{VIEW_TEXT.hint}</span>{" "}
+							<span>{VIEW_TEXT.leave}</span>
+						</>
+					}
 				</p>
 			</div>
 			{hidden.map((widget) => (
 				<AriaButton
 					key={widget.id}
+					isDisabled={offline}
 					onPress={() => {
 						onShow(widget.id);
 						title.current?.focus();
@@ -87,6 +98,7 @@ export function CustomizeBar({
 					className={cn(
 						"text-caption border-edge bg-page text-ink inline-flex h-7 cursor-pointer items-center rounded-full border-[1.5px] border-dashed px-2.5 font-medium whitespace-nowrap max-md:min-h-11",
 						"hover:bg-soft transition-colors duration-(--dur-fast) ease-out",
+						"disabled:hover:bg-page disabled:cursor-not-allowed disabled:opacity-55",
 					)}
 				>
 					{addChip(widget.title)}
@@ -95,6 +107,7 @@ export function CustomizeBar({
 			<Button
 				variant="ghost"
 				size="sm"
+				isDisabled={offline}
 				onPress={() => setDialog("rename")}
 			>
 				{VIEW_TEXT.rename}
@@ -102,6 +115,7 @@ export function CustomizeBar({
 			<Button
 				variant="danger"
 				size="sm"
+				isDisabled={offline}
 				onPress={() => setDialog("delete")}
 			>
 				{VIEW_TEXT.delete}
@@ -109,6 +123,7 @@ export function CustomizeBar({
 			<Button
 				variant="ghost"
 				size="sm"
+				isDisabled={offline}
 				onPress={() => setDialog("reset")}
 			>
 				{VIEW_TEXT.reset}
@@ -116,6 +131,7 @@ export function CustomizeBar({
 			<Button
 				variant="secondary"
 				size="sm"
+				isDisabled={offline}
 				onPress={onCancel}
 			>
 				{VIEW_TEXT.cancel}

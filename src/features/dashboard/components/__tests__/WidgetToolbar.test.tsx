@@ -218,3 +218,35 @@ describe("Alt+Up and Alt+Down on a widget (BR-F08-25, AC-F08-36)", () => {
 		expect(onMove).not.toHaveBeenCalled();
 	});
 });
+
+describe("with no connection (BR-F08-22, D-667, AC-F08-20)", () => {
+	test("every button rests and presses do nothing", async () => {
+		const { user, onResize, onMove, onHide } = show({ isDisabled: true });
+		const buttons = within(toolbar()).getAllByRole("button");
+		expect(buttons).toHaveLength(7);
+		for (const button of buttons) {
+			// The size toggles are disabled for real, the icon buttons by aria-disabled.
+			expect(
+				(button as HTMLButtonElement).disabled
+					|| button.getAttribute("aria-disabled") === "true",
+			).toBe(true);
+			await user.click(button);
+		}
+		expect(onResize).not.toHaveBeenCalled();
+		expect(onMove).not.toHaveBeenCalled();
+		expect(onHide).not.toHaveBeenCalled();
+	});
+
+	test("Alt+Up and Alt+Down do nothing", async () => {
+		const { user, onMove } = show({ isDisabled: true });
+		screen.getByRole("link", { name: "View all" }).focus();
+		await user.keyboard("{Alt>}{ArrowUp}{ArrowDown}{/Alt}");
+		expect(onMove).not.toHaveBeenCalled();
+	});
+
+	test("online everything works", async () => {
+		const { user, onHide } = show();
+		await user.click(screen.getByRole("button", { name: "Hide Budgets" }));
+		expect(onHide).toHaveBeenCalledOnce();
+	});
+});

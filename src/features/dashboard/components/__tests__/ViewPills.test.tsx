@@ -19,6 +19,7 @@ function show(props: Partial<ViewPillsProps> = {}) {
 		editing: false,
 		canCustomize: true,
 		atLimit: false,
+		offline: false,
 		onSelect,
 		onCustomize,
 		onNewView,
@@ -244,5 +245,57 @@ describe("focus after Done, Cancel and Delete", () => {
 			returnFocus: 0,
 		});
 		expect(newView()).not.toHaveFocus();
+	});
+});
+
+describe("with no connection (BR-F08-22, D-667, AC-F08-20)", () => {
+	test("Customize and New view rest, with the reason under the pills", async () => {
+		const { onCustomize, onNewView, user } = show({ offline: true });
+		expect(customize()).toHaveAttribute("aria-disabled", "true");
+		expect(newView()).toHaveAttribute("aria-disabled", "true");
+		const reason = screen.getByText("You are offline. Connect to save.");
+		expect(reason).toBeVisible();
+		expect(customize()).toHaveAccessibleDescription(
+			"You are offline. Connect to save.",
+		);
+		expect(newView()).toHaveAccessibleDescription(
+			"You are offline. Connect to save.",
+		);
+		await user.click(customize());
+		await user.click(newView());
+		expect(onCustomize).not.toHaveBeenCalled();
+		expect(onNewView).not.toHaveBeenCalled();
+	});
+
+	test("choosing a pill still works: viewing needs no connection", async () => {
+		const { onSelect, user } = show({ offline: true });
+		await user.click(screen.getByRole("radio", { name: "Overview" }));
+		expect(onSelect).toHaveBeenCalledWith("overview");
+	});
+
+	test("the reason is not repeated while Customize is open: the bar says it", () => {
+		show({ offline: true, editing: true });
+		expect(screen.queryByText("You are offline. Connect to save.")).toBeNull();
+	});
+
+	test("offline wins over the limit's reason, and the limit's returns online", () => {
+		const { again } = show({ offline: true, atLimit: true });
+		expect(screen.getByText("You are offline. Connect to save.")).toBeVisible();
+		expect(
+			screen.queryByText("You can save up to 5 views of your own."),
+		).toBeNull();
+		again({ offline: false });
+		expect(
+			screen.getByText("You can save up to 5 views of your own."),
+		).toBeVisible();
+		expect(screen.queryByText("You are offline. Connect to save.")).toBeNull();
+	});
+
+	test("coming back online turns both buttons on again", async () => {
+		const { again, onCustomize, user } = show({ offline: true });
+		again({ offline: false });
+		expect(customize()).not.toHaveAttribute("aria-disabled");
+		await user.click(customize());
+		expect(onCustomize).toHaveBeenCalledOnce();
 	});
 });

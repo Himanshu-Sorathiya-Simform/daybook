@@ -11,6 +11,7 @@ import {
 } from "@/lib/dashboard/views";
 import { DASHBOARD_MESSAGES } from "@/lib/dashboard/messages";
 import type { Change } from "@/lib/dashboard/customize";
+import type { LayoutWriteAnswer } from "@/lib/dashboard/answers";
 
 /** A view as the page holds it on screen: the saved view, and whether the user deleted it, so a
  * deletion is kept as a marker for the save to send (BR-F08-22). Overview is never one. */
@@ -186,4 +187,95 @@ export function restoreView(
 			}
 		:	view,
 	);
+}
+
+/** What the page knows the server holds for each view it has: the `changedAt` of that version,
+ * by view id (BR-F08-22). */
+export type Synced = Readonly<Record<string, string>>;
+
+/** The versions of the views a read returned, which the server holds. */
+export function syncedOf(views: readonly DashboardView[]): Synced {
+	return Object.fromEntries(views.map((view) => [view.id, view.changedAt]));
+}
+
+/**
+ * The views to send (BR-F08-22): every view on screen, a deletion marker included, whose
+ * `changedAt` is not the version the server is known to hold. The oldest change goes first, so
+ * a deletion made before a new view frees its place before the new view is sent.
+ */
+export function pendingViews(
+	views: readonly ScreenView[],
+	synced: Synced,
+): ScreenView[] {
+	return views
+		.filter((view) => synced[view.id] !== view.changedAt)
+		.sort((a, b) =>
+			a.changedAt < b.changedAt ? -1
+			: a.changedAt > b.changedAt ? 1
+			: a.id < b.id ? -1
+			: a.id > b.id ? 1
+			: 0,
+		);
+}
+
+/** A view as `PUT /api/layout` takes it (BR-F08-23). */
+export const writeOf = ({ id, name, widgets, changedAt, deleted }: ScreenView) => ({
+	id,
+	name,
+	widgets,
+	changedAt,
+	deleted,
+});
+
+/** What a send carried for a view: its id and the `changedAt` it was sent with. */
+export type Sent = { id: string; changedAt: string };
+
+/** A view the answer took off the screen: because the server has a 6th and refused it, or
+ * because it was deleted on another device (or is a deletion the user made, which the server
+ * answers as stored). */
+export type Dropped = { id: string; why: "limit" | "deleted" };
+
+/**
+ * What a send's answer does to the screen (BR-F08-22). A result applies to a view only while
+ * its `changedAt` on screen is the one that was sent: a view the user changed meanwhile is left
+ * as it is, and its newer change is sent next.
+ * - `applied: true`: the server now holds the sent version; nothing changes on screen.
+ * - `applied: false` and the view in the answer: a newer version is stored, and it replaces the
+ *   view on screen.
+ * - `applied: false` and the view not in the answer: it was deleted elsewhere, so it leaves.
+ * - `reason: "limit"`: the view leaves.
+ */
+export function settleViews(
+	views: readonly ScreenView[],
+	synced: Synced,
+	sent: readonly Sent[],
+	answer: LayoutWriteAnswer,
+): { views: ScreenView[]; synced: Synced; dropped: Dropped[] } {
+	let held = [...views];
+	const known: Record<string, string> = { ...synced };
+	const dropped: Dropped[] = [];
+	for (const each of sent) {
+		const result = answer.results.find((entry) => entry.id === each.id);
+		const shown = held.find((view) => view.id === each.id);
+		if (!result || !shown) continue;
+		if (result.applied) {
+			known[each.id] = each.changedAt;
+			continue;
+		}
+		if (shown.changedAt !== each.changedAt) continue;
+		const stored = answer.views.find((view) => view.id === each.id);
+		if (stored && result.reason !== "limit") {
+			const [replacement] = screenViews([stored]);
+			held = held.map((view) => (view.id === each.id ? replacement! : view));
+			known[each.id] = stored.changedAt;
+			continue;
+		}
+		held = held.filter((view) => view.id !== each.id);
+		delete known[each.id];
+		dropped.push({
+			id: each.id,
+			why: result.reason === "limit" ? "limit" : "deleted",
+		});
+	}
+	return { views: held, synced: known, dropped };
 }

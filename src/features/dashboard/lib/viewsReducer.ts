@@ -7,6 +7,7 @@ import {
 	type Change,
 } from "@/lib/dashboard/customize";
 import { DASHBOARD_MESSAGES } from "@/lib/dashboard/messages";
+import type { LayoutWriteAnswer } from "@/lib/dashboard/answers";
 import type { DashboardView, WidgetEntry } from "@/lib/dashboard/views";
 import { OVERVIEW_ID } from "@/lib/dashboard/views";
 import type { WidgetSize } from "@/lib/dashboard/widgets";
@@ -20,6 +21,10 @@ import {
 	resolveViewId,
 	screenViews,
 	type ScreenView,
+	type Sent,
+	settleViews,
+	syncedOf,
+	type Synced,
 	viewOf,
 } from "./viewState";
 
@@ -43,6 +48,8 @@ export type Snapshot =
 export type ViewsState = {
 	/** Every view on screen, deleted ones included as markers. */
 	views: ScreenView[];
+	/** The version of each view the server is known to hold, which decides what is sent. */
+	synced: Synced;
 	/** `overview` or the id of one of the user's own live views. */
 	selectedId: string;
 	/** Customize is open on the selected view, which is then the user's own. */
@@ -67,7 +74,11 @@ export type ViewsAction =
 	| { type: "show"; id: string; now: string }
 	| { type: "reset"; now: string }
 	| { type: "rename"; name: string; now: string }
-	| { type: "remove"; now: string };
+	| { type: "remove"; now: string }
+	// What a send did (BR-F08-22): the answer to the views sent, or the views read after it failed
+	// (`null` when that read failed too).
+	| { type: "saved"; sent: readonly Sent[]; answer: LayoutWriteAnswer }
+	| { type: "failed"; stored: readonly DashboardView[] | null };
 
 /** The state when the page opens: the views of the read, normalized again as the client does on
  * load (BR-F08-20), and the view the cookie names, or Overview when it names none the user has
@@ -79,6 +90,7 @@ export function initViews(
 	const held = screenViews(views);
 	return {
 		views: held,
+		synced: syncedOf(views),
 		selectedId: resolveViewId(held, wantedId),
 		editing: false,
 		snapshot: null,
@@ -95,6 +107,15 @@ const say = (
 	text,
 	kind,
 	count: (state.status?.count ?? 0) + 1,
+});
+
+/** The state when the view shown is gone: Overview shows and Customize ends, as Delete does. */
+const leaveView = (state: ViewsState): ViewsState => ({
+	...state,
+	selectedId: OVERVIEW_ID,
+	editing: false,
+	snapshot: null,
+	returnFocus: state.returnFocus + 1,
 });
 
 /** An edit applies to the selected view while Customize is open on it; elsewhere it does
@@ -265,5 +286,49 @@ export function viewsReducer(state: ViewsState, action: ViewsAction): ViewsState
 						returnFocus: state.returnFocus + 1,
 					}
 				:	state;
+		case "saved": {
+			const settled = settleViews(
+				state.views,
+				state.synced,
+				action.sent,
+				action.answer,
+			);
+			const next = { ...state, views: settled.views, synced: settled.synced };
+			const shownGone = settled.dropped.some(
+				(each) => each.id === state.selectedId,
+			);
+			const base = shownGone ? leaveView(next) : next;
+			if (settled.dropped.some((each) => each.why === "limit")) {
+				return {
+					...base,
+					status: say(state, DASHBOARD_MESSAGES.tooManyViews, "refusal"),
+				};
+			}
+			return shownGone ?
+					{
+						...base,
+						status: say(
+							state,
+							DASHBOARD_MESSAGES.deletedElsewhere,
+							"notice",
+						),
+					}
+				:	base;
+		}
+		case "failed": {
+			const status = say(state, DASHBOARD_MESSAGES.saveFailed, "refusal");
+			// When the read after the failure failed too, the screen stays as it is.
+			if (action.stored === null) return { ...state, status };
+			const views = screenViews(action.stored);
+			const next = {
+				...state,
+				views,
+				synced: syncedOf(action.stored),
+				status,
+			};
+			return resolveViewId(views, state.selectedId) === state.selectedId ?
+					next
+				:	leaveView(next);
+		}
 	}
 }

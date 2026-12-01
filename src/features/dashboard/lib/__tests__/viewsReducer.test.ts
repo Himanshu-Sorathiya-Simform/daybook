@@ -559,3 +559,196 @@ describe("Delete (BR-F08-28)", () => {
 		).toEqual([B]);
 	});
 });
+
+// AC-F08-20, AC-F08-37
+describe("an answer to a send (BR-F08-22, D-666, AC-F08-20)", () => {
+	const SENT = [{ id: A, changedAt: T1 }];
+	const answer = (
+		results: { id: string; applied: boolean; reason?: "limit" }[],
+		views: DashboardView[] = [],
+	) => ({ results, views });
+	const edited = () =>
+		run(editing(), {
+			type: "hide",
+			id: "recent",
+			now: T2,
+		});
+
+	test("starts knowing the versions it was given", () => {
+		expect(initViews([own()], A).synced).toEqual({ [A]: T1 });
+	});
+
+	test("an edit makes the view pending, an answer that applied it makes it not", () => {
+		const state = edited();
+		expect(state.synced).toEqual({ [A]: T1 });
+		const saved = viewsReducer(state, {
+			type: "saved",
+			sent: [{ id: A, changedAt: T2 }],
+			answer: answer([{ id: A, applied: true }]),
+		});
+		expect(saved.synced).toEqual({ [A]: T2 });
+		expect(saved.status).toEqual(state.status);
+		expect(saved.editing).toBe(true);
+	});
+
+	test("a stored view that replaces the one being edited changes it under the editor", () => {
+		const stored = {
+			...own(A),
+			name: "Other tab",
+			changedAt: "2026-11-02T09:09:00.000Z",
+		};
+		const state = viewsReducer(edited(), {
+			type: "saved",
+			sent: [{ id: A, changedAt: T2 }],
+			answer: answer([{ id: A, applied: false }], [stored]),
+		});
+		expect(current(state)).toMatchObject({ name: "Other tab" });
+		expect(state.editing).toBe(true);
+		expect(state.selectedId).toBe(A);
+	});
+
+	test("a view deleted elsewhere that is shown: Overview shows, Customize ends, a notice and focus go back", () => {
+		const before = edited();
+		const state = viewsReducer(before, {
+			type: "saved",
+			sent: [{ id: A, changedAt: T2 }],
+			answer: answer([{ id: A, applied: false }]),
+		});
+		expect(state.views).toEqual([]);
+		expect(state.selectedId).toBe("overview");
+		expect(state.editing).toBe(false);
+		expect(state.snapshot).toBeNull();
+		expect(state.returnFocus).toBe(before.returnFocus + 1);
+		expect(state.status).toMatchObject({
+			text: "This view was deleted on another device.",
+			kind: "notice",
+		});
+	});
+
+	test("a view deleted elsewhere that is not shown leaves quietly", () => {
+		const base = run(initViews([own(A), own(B)], A), {
+			type: "select",
+			id: B,
+		});
+		const state = viewsReducer(
+			{
+				...base,
+				views: base.views.map((each) =>
+					each.id === A ? { ...each, changedAt: T2 } : each,
+				),
+			},
+			{
+				type: "saved",
+				sent: [{ id: A, changedAt: T2 }],
+				answer: answer([{ id: A, applied: false }], [own(B)]),
+			},
+		);
+		expect(state.views.map((each) => each.id)).toEqual([B]);
+		expect(state.selectedId).toBe(B);
+		expect(state.status).toBeNull();
+		expect(state.returnFocus).toBe(0);
+	});
+
+	test("a deletion the user made that the server answers needs no notice or focus move", () => {
+		const removed = run(editing(), { type: "remove", now: T2 });
+		const state = viewsReducer(removed, {
+			type: "saved",
+			sent: [{ id: A, changedAt: T2 }],
+			answer: answer([{ id: A, applied: false }]),
+		});
+		expect(state.views).toEqual([]);
+		expect(state.status).toEqual(removed.status);
+		expect(state.returnFocus).toBe(removed.returnFocus);
+	});
+
+	test("the limit takes the view off and says why, as a refusal", () => {
+		const base = run(initViews([], null), {
+			type: "newView",
+			id: A,
+			now: T1,
+		});
+		const state = viewsReducer(base, {
+			type: "saved",
+			sent: [{ id: A, changedAt: T1 }],
+			answer: answer([{ id: A, applied: false, reason: "limit" }]),
+		});
+		expect(state.views).toEqual([]);
+		expect(state.selectedId).toBe("overview");
+		expect(state.editing).toBe(false);
+		expect(state.snapshot).toBeNull();
+		expect(state.status).toMatchObject({
+			text: "You can save up to 5 views of your own.",
+			kind: "refusal",
+		});
+		expect(state.status!.count).toBeGreaterThan(base.status!.count);
+	});
+
+	test("an answer for a view changed since changes nothing on screen", () => {
+		const state = edited();
+		const after = viewsReducer(state, {
+			type: "saved",
+			sent: SENT,
+			answer: answer([{ id: A, applied: false }]),
+		});
+		expect(after.views).toEqual(state.views);
+		expect(after.status).toEqual(state.status);
+	});
+});
+
+// AC-F08-20, AC-F08-37
+describe("a failed send (BR-F08-22, AC-F08-20)", () => {
+	const stored = { ...own(A), name: "Server's", changedAt: T2 };
+	const edited = () => run(editing(), { type: "hide", id: "recent", now: T2 });
+
+	test("shows the views read again, knows them as the server's, and says it failed as an error", () => {
+		const before = edited();
+		const state = viewsReducer(before, { type: "failed", stored: [stored] });
+		expect(current(state)).toMatchObject({ name: "Server's", deleted: false });
+		expect(state.synced).toEqual({ [A]: T2 });
+		expect(state.status).toMatchObject({
+			text: "Your dashboard layout couldn't be saved.",
+			kind: "refusal",
+		});
+		expect(state.status!.count).toBeGreaterThan(before.status!.count);
+	});
+
+	test("a view the server no longer has: Overview shows and Customize ends", () => {
+		const before = edited();
+		const state = viewsReducer(before, { type: "failed", stored: [] });
+		expect(state.views).toEqual([]);
+		expect(state.selectedId).toBe("overview");
+		expect(state.editing).toBe(false);
+		expect(state.snapshot).toBeNull();
+		expect(state.returnFocus).toBe(before.returnFocus + 1);
+	});
+
+	test("a view that is still there stays shown and keeps Customize open", () => {
+		const state = viewsReducer(edited(), { type: "failed", stored: [stored] });
+		expect(state.selectedId).toBe(A);
+		expect(state.editing).toBe(true);
+		expect(state.snapshot).not.toBeNull();
+		expect(state.returnFocus).toBe(0);
+	});
+
+	test("views the user made that the server lacks are dropped with the rest", () => {
+		const state = viewsReducer(
+			run(initViews([own(A)], A), { type: "newView", id: B, now: T2 }),
+			{ type: "failed", stored: [own(A)] },
+		);
+		expect(state.views.map((each) => each.id)).toEqual([A]);
+		expect(state.selectedId).toBe("overview");
+		expect(state.editing).toBe(false);
+	});
+
+	test("with the read failing too, the screen and what is known stay and only the toast shows", () => {
+		const before = edited();
+		const state = viewsReducer(before, { type: "failed", stored: null });
+		expect(state.views).toEqual(before.views);
+		expect(state.synced).toEqual(before.synced);
+		expect(state.editing).toBe(true);
+		expect(state.status).toMatchObject({
+			text: "Your dashboard layout couldn't be saved.",
+			kind: "refusal",
+		});
+	});
+});

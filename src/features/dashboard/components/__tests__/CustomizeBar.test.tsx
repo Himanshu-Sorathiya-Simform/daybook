@@ -17,6 +17,7 @@ function show(props: Partial<CustomizeBarProps> = {}) {
 		<CustomizeBar
 			name="Budget watch"
 			hidden={[]}
+			offline={false}
 			{...handlers}
 			{...props}
 		/>,
@@ -332,5 +333,62 @@ describe("Reset to default (BR-F08-21)", () => {
 		);
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 		expect(onReset).not.toHaveBeenCalled();
+	});
+});
+
+describe("with no connection (BR-F08-22, D-667, AC-F08-20)", () => {
+	// The chips are disabled for real, the buttons by aria-disabled.
+	const disabled = (name: string) => {
+		const button = screen.getByRole("button", { name }) as HTMLButtonElement;
+		expect(
+			button.disabled || button.getAttribute("aria-disabled") === "true",
+		).toBe(true);
+	};
+
+	test("every control but Done rests, and the line says why", async () => {
+		const { user, onCancel, onDone, onShow, onRename } = show({
+			offline: true,
+			hidden: [{ id: "investments", title: "Investments" }],
+		});
+		expect(screen.getByText("You are offline. Connect to save.")).toBeVisible();
+		expect(
+			screen.queryByText(
+				"Move with the arrows, size with ⅓ ½ ⅔ Full, hide with ×.",
+			),
+		).toBeNull();
+		for (const name of [
+			"+ Investments",
+			"Rename",
+			"Delete",
+			"Reset to default",
+			"Cancel",
+		])
+			disabled(name);
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		await user.click(screen.getByRole("button", { name: "+ Investments" }));
+		await user.click(screen.getByRole("button", { name: "Rename" }));
+		expect(onCancel).not.toHaveBeenCalled();
+		expect(onShow).not.toHaveBeenCalled();
+		expect(onRename).not.toHaveBeenCalled();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Delete" }));
+		await user.click(screen.getByRole("button", { name: "Reset to default" }));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Done" }));
+		expect(onDone).toHaveBeenCalledOnce();
+	});
+
+	test("Done is not disabled", () => {
+		show({ offline: true });
+		expect(screen.getByRole("button", { name: "Done" })).not.toHaveAttribute(
+			"aria-disabled",
+		);
+	});
+
+	test("online the hint shows and the controls work", async () => {
+		const { user, onCancel } = show();
+		expect(screen.queryByText("You are offline. Connect to save.")).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(onCancel).toHaveBeenCalledOnce();
 	});
 });

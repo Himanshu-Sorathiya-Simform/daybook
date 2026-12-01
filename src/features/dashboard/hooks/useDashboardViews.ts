@@ -4,9 +4,11 @@ import { showToast } from "@/components/feedback/showToast";
 import { DASHBOARD_VIEW_COOKIE, writeDeviceCookie } from "@/lib/device-cookies";
 import { canAddView } from "@/lib/dashboard/views";
 import { uuidV7 } from "@/lib/ids";
+import type { LayoutWriteAnswer } from "@/lib/dashboard/answers";
 import type { DashboardView } from "@/lib/dashboard/views";
 import type { WidgetSize } from "@/lib/dashboard/widgets";
-import { liveViews, pillsOf, viewOf } from "../lib/viewState";
+import { liveViews, pendingViews, pillsOf, viewOf } from "../lib/viewState";
+import type { Sent } from "../lib/viewState";
 import { initViews, viewsReducer } from "../lib/viewsReducer";
 
 export type UseDashboardViewsOptions = {
@@ -25,7 +27,8 @@ const instant = () => new Date().toISOString();
  * that the user does not have shows Overview. The choice of view is written to the device
  * cookie whenever it is known, so the server draws the right one next time, and an id that fell
  * back to Overview is replaced by `overview`. Each edit stamps the view's `changedAt` and
- * announces itself; saving them to the server is the page's next step (BR-F08-22).
+ * announces itself. The views to send are `pending`, and the answer of a send, or its failure,
+ * comes back through `saved` and `failed` (BR-F08-22; `useSaveViews` does the sending).
  */
 export function useDashboardViews({ views, viewId }: UseDashboardViewsOptions) {
 	const [state, dispatch] = useReducer(viewsReducer, undefined, () =>
@@ -55,6 +58,7 @@ export function useDashboardViews({ views, viewId }: UseDashboardViewsOptions) {
 
 	return {
 		views: state.views,
+		pending: pendingViews(state.views, state.synced),
 		pills: pillsOf(state.views),
 		atLimit: !canAddView(liveViews(state.views).length),
 		selectedId: state.selectedId,
@@ -77,5 +81,9 @@ export function useDashboardViews({ views, viewId }: UseDashboardViewsOptions) {
 		reset: () => dispatch({ type: "reset", now: instant() }),
 		rename: (name: string) => dispatch({ type: "rename", name, now: instant() }),
 		remove: () => dispatch({ type: "remove", now: instant() }),
+		saved: (sent: readonly Sent[], answer: LayoutWriteAnswer) =>
+			dispatch({ type: "saved", sent, answer }),
+		failed: (stored: readonly DashboardView[] | null) =>
+			dispatch({ type: "failed", stored }),
 	};
 }

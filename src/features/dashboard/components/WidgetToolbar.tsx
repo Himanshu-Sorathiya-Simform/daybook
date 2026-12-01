@@ -32,6 +32,9 @@ export type WidgetToolbarProps = {
 	onResize: (size: WidgetSize) => void;
 	onMove: (direction: -1 | 1) => void;
 	onHide: () => void;
+	/** There is no connection: the arrangement is not edited, since it could not be saved
+	 * (BR-F08-22, D-667). */
+	isDisabled?: boolean;
 	className?: string;
 };
 
@@ -49,6 +52,7 @@ export function WidgetToolbar({
 	onResize,
 	onMove,
 	onHide,
+	isDisabled = false,
 	className,
 }: Readonly<WidgetToolbarProps>) {
 	const title = widgetTitle(id);
@@ -60,11 +64,11 @@ export function WidgetToolbar({
 	}, []);
 	useShortcut("Alt+ArrowUp", () => onMove(-1), {
 		target: box,
-		enabled: canMoveEarlier,
+		enabled: canMoveEarlier && !isDisabled,
 	});
 	useShortcut("Alt+ArrowDown", () => onMove(1), {
 		target: box,
-		enabled: canMoveLater,
+		enabled: canMoveLater && !isDisabled,
 	});
 
 	return (
@@ -82,9 +86,11 @@ export function WidgetToolbar({
 					key={each}
 					aria-label={sizeButton(title, SIZE_LABELS[each])}
 					isSelected={size === each}
+					isDisabled={isDisabled}
 					onChange={() => onResize(each)}
 					className={cn(
 						"text-caption bg-soft text-ink h-8 min-w-8.5 cursor-pointer rounded-lg px-1 font-semibold max-md:min-h-11",
+						"disabled:cursor-not-allowed disabled:opacity-55",
 						"hover:bg-line transition-colors duration-(--dur-fast) ease-out",
 						"selected:bg-ink selected:text-page selected:hover:bg-ink",
 					)}
@@ -97,7 +103,7 @@ export function WidgetToolbar({
 				label={moveEarlier(title)}
 				variant="plain"
 				size="sm"
-				isDisabled={!canMoveEarlier}
+				isDisabled={!canMoveEarlier || isDisabled}
 				onPress={() => onMove(-1)}
 			/>
 			<IconButton
@@ -105,7 +111,7 @@ export function WidgetToolbar({
 				label={moveLater(title)}
 				variant="plain"
 				size="sm"
-				isDisabled={!canMoveLater}
+				isDisabled={!canMoveLater || isDisabled}
 				onPress={() => onMove(1)}
 			/>
 			<IconButton
@@ -113,6 +119,7 @@ export function WidgetToolbar({
 				label={hideButton(title)}
 				variant="plain"
 				size="sm"
+				isDisabled={isDisabled}
 				onPress={onHide}
 			/>
 		</div>

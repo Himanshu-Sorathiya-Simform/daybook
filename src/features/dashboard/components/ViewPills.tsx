@@ -27,6 +27,9 @@ export type ViewPillsProps = {
 	/** The user has all the views they may have (5): New view rests, and the reason shows under
 	 * the pills (BR-F08-25, D-663). */
 	atLimit: boolean;
+	/** There is no connection: views are saved online only, so Customize and New view rest, with
+	 * the reason under the pills (BR-F08-22, D-667). */
+	offline: boolean;
 	/** Changes when focus should return, after Done, Cancel and Delete have taken the Customize
 	 * button away and given it back, or when Overview shows and only New view is left. */
 	returnFocus: number;
@@ -49,13 +52,19 @@ export function ViewPills({
 	onCustomize,
 	onNewView,
 	atLimit,
+	offline,
 	returnFocus,
 	className,
 }: Readonly<ViewPillsProps>) {
 	const reason = useId();
 	// While Customize is open the pills and New view rest: it ends with Done or Cancel, so a
-	// view is never left half edited (D-661). New view also rests at the limit.
-	const newViewResting = editing || atLimit;
+	// view is never left half edited (D-661). New view also rests at the limit, and offline. The
+	// bar says why offline while it is open, so the reason shows here only when it is not.
+	const newViewResting = editing || atLimit || offline;
+	const reasonText =
+		offline && !editing ? DASHBOARD_MESSAGES.offlineSave
+		: atLimit ? DASHBOARD_MESSAGES.tooManyViews
+		: null;
 	const customize = useRef<HTMLDivElement>(null);
 	const newView = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
@@ -77,7 +86,7 @@ export function ViewPills({
 				// Resting is shown, not made unreachable: a screen reader still finds it, with the
 				// reason that is on the page.
 				{...(newViewResting ? { "aria-disabled": true } : {})}
-				{...(atLimit ? { "aria-describedby": reason } : {})}
+				{...(reasonText ? { "aria-describedby": reason } : {})}
 				{...(newViewResting ? {} : { onPress: onNewView })}
 				className={cn(
 					"text-label border-edge text-ink-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-dashed bg-transparent px-3 whitespace-nowrap max-md:min-h-11",
@@ -98,18 +107,20 @@ export function ViewPills({
 						variant="secondary"
 						size="sm"
 						icon={LayoutGrid}
+						isDisabled={offline}
+						{...(offline ? { "aria-describedby": reason } : {})}
 						onPress={onCustomize}
 					>
 						{VIEW_TEXT.customize}
 					</Button>
 				</div>
 			)}
-			{atLimit && (
+			{reasonText && (
 				<p
 					id={reason}
 					className="text-caption text-ink-2 basis-full"
 				>
-					{DASHBOARD_MESSAGES.tooManyViews}
+					{reasonText}
 				</p>
 			)}
 		</div>

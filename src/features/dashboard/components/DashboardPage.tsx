@@ -14,6 +14,7 @@ import type { PageLocale } from "@/lib/profile";
 import { useDashboard } from "../hooks/useDashboard";
 import { useDashboardViews } from "../hooks/useDashboardViews";
 import { useLayout } from "../hooks/useLayout";
+import { useSaveViews } from "../hooks/useSaveViews";
 import { useDashboardUrl } from "../hooks/useDashboardUrl";
 import { useMonthAnnouncement } from "../hooks/useMonthAnnouncement";
 import type { StripView } from "../lib/summary";
@@ -105,6 +106,11 @@ export function DashboardPage({
 		views: layout.data?.views ?? [],
 		viewId: initialViewId,
 	});
+	useSaveViews({
+		pending: views.pending,
+		onSaved: views.saved,
+		onFailed: views.failed,
+	});
 	// The onboarding panel replaces the pills and the finance widgets while the account is empty
 	// (BR-F08-19); while the month loads or fails its emptiness is unknown, so they show, each
 	// widget in its own state. The widgets are those of the view shown (BR-F08-09 to BR-F08-17).
@@ -142,6 +148,7 @@ export function DashboardPage({
 					onCustomize={views.customize}
 					onNewView={views.newView}
 					atLimit={views.atLimit}
+					offline={!online}
 					returnFocus={views.returnFocus}
 				/>
 			)}
@@ -158,6 +165,7 @@ export function DashboardPage({
 					onReset={views.reset}
 					onCancel={views.cancel}
 					onDone={views.done}
+					offline={!online}
 				/>
 			)}
 			{body()}
@@ -175,6 +183,7 @@ export function DashboardPage({
 							size={placement.size}
 							canMoveEarlier={place > 0}
 							canMoveLater={place < visible.length - 1}
+							isDisabled={!online}
 							onResize={(size) => views.resize(placement.id, size)}
 							onMove={(direction) =>
 								views.move(placement.id, direction)

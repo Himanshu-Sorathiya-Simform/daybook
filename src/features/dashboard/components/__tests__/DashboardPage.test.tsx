@@ -1,7 +1,14 @@
 import { onlineManager } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { delay, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("@/components/charts/Chart", () => import("./chartStub"));
@@ -18,6 +25,7 @@ import {
 	route,
 	testClient,
 	testNetwork,
+	url,
 	urlHarness,
 } from "@/hooks/__tests__/helpers";
 import type { DashboardAnswer, LayoutAnswer } from "@/lib/dashboard/answers";
@@ -41,7 +49,17 @@ import {
 
 const network = testNetwork();
 monthGridRects();
-afterEach(() => {
+afterEach(async () => {
+	// A page closed with a change waiting sends it (D-665), and an edit's send is due a second
+	// after it: close every page, answer what is still on its way, and let it land before the
+	// next test sets its own handlers.
+	network.use(
+		http.put(url("/api/layout"), () =>
+			HttpResponse.json({ data: { views: [], results: [] } }),
+		),
+	);
+	cleanup();
+	await new Promise((resolve) => setTimeout(resolve, 30));
 	onlineManager.setOnline(true);
 	vi.restoreAllMocks();
 	toast.dismiss();
@@ -2079,15 +2097,236 @@ describe("views and Customize (BR-F08-25 to BR-F08-28, AC-F08-35, AC-F08-36)", (
 		});
 	});
 
-	describe("the edits stay on screen only until they are saved", () => {
-		test("sends nothing yet: saving is the next step, so no layout request is made by an edit", async () => {
-			const writes = vi.spyOn(globalThis, "fetch");
-			const { user } = page();
+	// AC-F08-20, AC-F08-37
+	describe("saving the views (BR-F08-22, D-641, D-665, D-666, D-667, AC-F08-20)", () => {
+		const putsOf = (calls: { method: string }[]) =>
+			calls.filter((call) => call.method === "PUT");
+		const stored = (...views: LayoutAnswer["views"]) => ({ views });
+		const THROUGH = { timeout: 4000 };
+
+		test("an edit is applied at once and sent one second later as one PUT with the changed view", async () => {
+			const sent = route(network, "put", "/api/layout", () =>
+				ok({ views: [VIEW], results: [{ id: VIEW.id, applied: true }] }),
+			);
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			expect(order()).not.toContain("goals");
+			expect(sent).toHaveLength(0);
+			await waitFor(() => expect(putsOf(sent)).toHaveLength(1), THROUGH);
+			const body = sent[0]!.body as {
+				formatVersion: number;
+				views: { id: string; widgets: { id: string; hidden: boolean }[] }[];
+			};
+			expect(body.formatVersion).toBe(1);
+			expect(body.views.map((each) => each.id)).toEqual([VIEW.id]);
+			expect(
+				body.views[0]!.widgets.find((entry) => entry.id === "goals")?.hidden,
+			).toBe(true);
+			expect(order()).not.toContain("goals");
+		});
+
+		test("opening Customize and pressing Done sends nothing", async () => {
+			const sent = route(network, "put", "/api/layout", () =>
+				ok({ views: [VIEW], results: [] }),
+			);
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Done" }));
+			await new Promise((resolve) => setTimeout(resolve, 1300));
+			expect(sent).toHaveLength(0);
+		});
+
+		test("New view is sent as a view of its own with Overview's widgets", async () => {
+			const sent = route(network, "put", "/api/layout", (call) => {
+				const [made] = (call.body as { views: { id: string }[] }).views;
+				return ok({ views: [], results: [{ id: made!.id, applied: true }] });
+			});
+			const { user } = page({ views: [] });
 			await user.click(newView());
+			await waitFor(() => expect(putsOf(sent)).toHaveLength(1), THROUGH);
+			const [made] = (
+				sent[0]!.body as {
+					views: {
+						name: string;
+						deleted: boolean;
+						widgets: { id: string }[];
+					}[];
+				}
+			).views;
+			expect(made).toMatchObject({ name: "My view", deleted: false });
+			expect(made!.widgets.map((entry) => entry.id)).toEqual(OVERVIEW);
+		});
+
+		test("a failed send shows the toast and the views as the server holds them, and the edit is gone", async () => {
+			route(network, "put", "/api/layout", () => refuse(500, "internal"));
+			route(network, "get", "/api/layout", () => ok(stored(VIEW)));
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			expect(order()).not.toContain("goals");
+			expect(
+				await screen.findByText(
+					"Your dashboard layout couldn't be saved.",
+					{},
+					THROUGH,
+				),
+			).toBeInTheDocument();
+			await waitFor(() => expect(order()).toContain("goals"));
+		});
+
+		test("a view deleted on another device while it is open: Overview shows with a notice", async () => {
+			route(network, "put", "/api/layout", () =>
+				ok({ views: [], results: [{ id: VIEW.id, applied: false }] }),
+			);
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
 			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
 			expect(
-				writes.mock.calls.filter(([, init]) => init?.method === "PUT"),
-			).toHaveLength(0);
+				await screen.findByText(
+					"This view was deleted on another device.",
+					{},
+					THROUGH,
+				),
+			).toBeInTheDocument();
+			expect(pillsList().map((pill) => pill.textContent)).toEqual([
+				"Overview",
+			]);
+			expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+			expect(cookie()).toBe("overview");
+		});
+
+		test("the limit refuses the view and says why", async () => {
+			route(network, "put", "/api/layout", (call) => {
+				const [made] = (call.body as { views: { id: string }[] }).views;
+				return ok({
+					views: [],
+					results: [{ id: made!.id, applied: false, reason: "limit" }],
+				});
+			});
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			expect(
+				await screen.findByText(
+					"You can save up to 5 views of your own.",
+					{},
+					THROUGH,
+				),
+			).toBeInTheDocument();
+			expect(pillsList()).toHaveLength(1);
+		});
+
+		test("going to another page sends a waiting change at once", async () => {
+			const sent = route(network, "put", "/api/layout", () =>
+				ok({ views: [VIEW], results: [{ id: VIEW.id, applied: true }] }),
+			);
+			const { user, unmount } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			unmount();
+			await waitFor(() => expect(putsOf(sent)).toHaveLength(1));
+		});
+
+		describe("with no connection", () => {
+			const offline = () => {
+				vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+				act(() => {
+					window.dispatchEvent(new Event("offline"));
+				});
+			};
+			const online = () => {
+				vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+				act(() => {
+					window.dispatchEvent(new Event("online"));
+				});
+			};
+			const aria = (name: string) =>
+				screen.getByRole("button", { name }).getAttribute("aria-disabled");
+
+			test("Customize and New view rest with the reason under the pills, and the pills still work", async () => {
+				page({ viewId: VIEW.id });
+				offline();
+				expect(aria("Customize")).toBe("true");
+				expect(aria("New view")).toBe("true");
+				expect(
+					screen.getByText("You are offline. Connect to save."),
+				).toBeInTheDocument();
+				expect(customize()).toHaveAccessibleDescription(
+					"You are offline. Connect to save.",
+				);
+				online();
+				expect(aria("Customize")).toBeNull();
+				expect(
+					screen.queryByText("You are offline. Connect to save."),
+				).toBeNull();
+			});
+
+			test("with Customize open the bar, the toolbars and the chips rest, and Done stays", async () => {
+				const { user } = page({ viewId: VIEW.id });
+				await user.click(customize());
+				offline();
+				const editing = within(bar());
+				expect(
+					editing.getByText("You are offline. Connect to save."),
+				).toBeVisible();
+				for (const name of [
+					"Rename",
+					"Delete",
+					"Reset to default",
+					"Cancel",
+				])
+					expect(aria(name)).toBe("true");
+				expect(
+					(
+						screen.getByRole("button", {
+							name: "+ Investments",
+						}) as HTMLButtonElement
+					).disabled,
+				).toBe(true);
+				expect(aria("Hide Goals")).toBe("true");
+				expect(aria("Move Goals later")).toBe("true");
+				expect(
+					(
+						screen.getByRole("button", {
+							name: "Goals size Full",
+						}) as HTMLButtonElement
+					).disabled,
+				).toBe(true);
+				expect(aria("Done")).toBeNull();
+				// The reason is in the bar, not twice.
+				expect(
+					screen.getAllByText("You are offline. Connect to save."),
+				).toHaveLength(1);
+				await user.click(screen.getByRole("button", { name: "Done" }));
+				expect(
+					screen.queryByRole("region", { name: /^Editing/ }),
+				).toBeNull();
+			});
+
+			test("Alt+Down does not move a widget", async () => {
+				const { user } = page({ viewId: VIEW.id });
+				await user.click(customize());
+				offline();
+				const before = order();
+				box("recent").focus();
+				await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+				expect(order()).toEqual(before);
+			});
+
+			test("a change made just before the connection dropped is sent when it returns, and the changes stay on screen", async () => {
+				const sent = route(network, "put", "/api/layout", () =>
+					ok({ views: [VIEW], results: [{ id: VIEW.id, applied: true }] }),
+				);
+				const { user } = page({ viewId: VIEW.id });
+				await user.click(customize());
+				await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+				offline();
+				await new Promise((resolve) => setTimeout(resolve, 1500));
+				expect(sent).toHaveLength(0);
+				expect(order()).not.toContain("goals");
+				online();
+				await waitFor(() => expect(putsOf(sent)).toHaveLength(1), THROUGH);
+			});
 		});
 	});
 });
