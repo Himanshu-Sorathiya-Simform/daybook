@@ -137,8 +137,12 @@ describe("the strip and its hint (BR-F08-30)", () => {
 	});
 
 	test("1 October is cut and labelled with its figure", () => {
-		renderPanel();
-		expect(screen.getByText("18,000")).toBeInTheDocument();
+		const { container } = renderPanel();
+		expect(container.querySelector('[data-label="18,000"]')).toBeInTheDocument();
+		// Decoration: the day's button is named by its label alone (WCAG 2.5.3).
+		expect(screen.getByRole("button", { name: /^1 Oct/ })).not.toHaveTextContent(
+			"18,000",
+		);
 	});
 
 	test("with no day selected the hint names the cut and refund days", () => {

@@ -592,6 +592,26 @@ describe("a failed send (BR-F08-22, AC-F08-20)", () => {
 
 // AC-F08-20, AC-F08-37
 describe("with no connection (BR-F08-22, AC-F08-20)", () => {
+	test("pagehide after a send that failed, with its read failing too, sends the views that never went", async () => {
+		const sent = route(network, "put", "/api/layout", (_call, index) =>
+			index === 0 ? refuse(500, "internal") : applied(A),
+		);
+		route(network, "get", "/api/layout", () => refuse(500, "internal"));
+		const hook = open();
+		hideRecent(hook);
+		await later(1000);
+		await vi.waitFor(() =>
+			expect(hook.result.current.status?.text).toBe(
+				"Your dashboard layout couldn't be saved.",
+			),
+		);
+		expect(sent).toHaveLength(1);
+		act(() => {
+			window.dispatchEvent(new Event("pagehide"));
+		});
+		await vi.waitFor(() => expect(sent).toHaveLength(2));
+		expect(bodyOf(sent[1]!).views.map((view) => view.id)).toEqual([A]);
+	});
 	test("a send that comes due offline waits and goes when the connection returns", async () => {
 		const sent = route(network, "put", "/api/layout", () => applied(A));
 		const hook = open();
@@ -695,6 +715,56 @@ describe("leaving the page (BR-F08-22, D-665, AC-F08-20)", () => {
 		expect(before).toBeNull();
 	});
 
+	test("pagehide while a send is on its way does not send it a second time", async () => {
+		const first = held();
+		const sent = route(network, "put", "/api/layout", async (_call, index) => {
+			if (index === 0) await first.gate;
+			return applied(A);
+		});
+		const hook = open();
+		hideRecent(hook);
+		await later(1000);
+		await vi.waitFor(() => expect(sent).toHaveLength(1));
+		act(() => {
+			window.dispatchEvent(new Event("pagehide"));
+		});
+		await later(500);
+		expect(sent).toHaveLength(1);
+		first.release();
+		await later(3000);
+		expect(sent).toHaveLength(1);
+	});
+
+	test("pagehide while a send is on its way sends only a change made after it began", async () => {
+		const first = held();
+		const sent = route(network, "put", "/api/layout", async (_call, index) => {
+			if (index === 0) await first.gate;
+			return applied(A);
+		});
+		const hook = open();
+		hideRecent(hook);
+		await later(1000);
+		await vi.waitFor(() => expect(sent).toHaveLength(1));
+		act(() => hook.result.current.hide("goals"));
+		act(() => {
+			window.dispatchEvent(new Event("pagehide"));
+		});
+		await vi.waitFor(() => expect(sent).toHaveLength(2));
+		expect(bodyOf(sent[1]!).views.map((view) => view.id)).toEqual([A]);
+		expect(
+			(
+				bodyOf(sent[1]!).views[0] as unknown as {
+					widgets: { id: string; hidden: boolean }[];
+				}
+			).widgets.find((entry) => entry.id === "goals")?.hidden,
+		).toBe(true);
+		// Let the first answer in, so nothing is left running.
+		first.release();
+		await later(100);
+		// Leave nothing to send when the test's page unmounts, so no stale send reaches the next test.
+		connection(false);
+	});
+
 	test("pagehide with nothing waiting sends nothing", async () => {
 		const sent = route(network, "put", "/api/layout", () => applied(A));
 		open();
@@ -775,5 +845,34 @@ describe("leaving the page (BR-F08-22, D-665, AC-F08-20)", () => {
 		});
 		await later(1000);
 		expect(sent).toHaveLength(0);
+	});
+
+	test("pagehide while a send is on its way sends another view that changed at the same instant", async () => {
+		const SECOND: DashboardView = { ...STORED, id: B, name: "Second" };
+		const first = held();
+		const sent = route(network, "put", "/api/layout", async (_call, index) => {
+			if (index === 0) await first.gate;
+			return applied(A, B);
+		});
+		const hook = open([STORED, SECOND]);
+		hideRecent(hook);
+		await later(1000);
+		await vi.waitFor(() => expect(sent).toHaveLength(1));
+		// The other view is changed at the very instant the first one was.
+		const sentAt = bodyOf(sent[0]!).views[0]!.changedAt;
+		vi.setSystemTime(new Date(sentAt));
+		act(() => hook.result.current.done());
+		act(() => hook.result.current.select(B));
+		hideRecent(hook);
+		act(() => {
+			window.dispatchEvent(new Event("pagehide"));
+		});
+		await vi.waitFor(() => expect(sent).toHaveLength(2));
+		expect(bodyOf(sent[1]!).views.map((view) => view.id)).toEqual([B]);
+		expect(bodyOf(sent[1]!).views[0]!.changedAt).toBe(sentAt);
+		first.release();
+		await later(100);
+		// Leave nothing to send when the test's page unmounts, so no stale send reaches the next test.
+		connection(false);
 	});
 });

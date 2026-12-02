@@ -1609,6 +1609,22 @@ describe("views and Customize (BR-F08-25 to BR-F08-28, AC-F08-35, AC-F08-36)", (
 			expect(screen.queryAllByRole("toolbar")).toHaveLength(0);
 		});
 
+		test("hiding a widget moves focus to the bar's title, not to nothing, and a refused hide leaves it where it is (D-669)", async () => {
+			const { user } = page({ viewId: VIEW.id });
+			await user.click(customize());
+			await user.click(screen.getByRole("button", { name: "Hide Goals" }));
+			expect(screen.getByText(/^Editing/)).toHaveFocus();
+			expect(document.body).not.toHaveFocus();
+			// Keyboard: Enter on a toolbar's Hide does the same.
+			screen.getByRole("button", { name: "Hide Coming up" }).focus();
+			await user.keyboard("{Enter}");
+			expect(screen.getByText(/^Editing/)).toHaveFocus();
+			// A size or a move keeps focus on the widget's own button.
+			const size = screen.getByRole("button", { name: "Budgets size Full" });
+			await user.click(size);
+			expect(size).toHaveFocus();
+		});
+
 		test("Done returns focus to Customize", async () => {
 			const { user } = page({ viewId: VIEW.id });
 			await user.click(customize());
@@ -1987,12 +2003,15 @@ describe("views and Customize (BR-F08-25 to BR-F08-28, AC-F08-35, AC-F08-36)", (
 			expect(screen.queryByRole("button", { name: "+ Goals" })).toBeNull();
 		});
 
-		test("with nothing changed it only closes", async () => {
+		test("with nothing changed it only closes, and says nothing", async () => {
 			const { user } = page({ viewId: VIEW.id });
 			await user.click(customize());
 			await user.click(cancel());
 			expect(order()).toEqual(withoutInvestments);
 			expect(screen.queryByRole("region", { name: /^Editing/ })).toBeNull();
+			// Nothing was discarded: no toast, now or a moment later.
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			expect(screen.queryByText("Changes discarded.")).toBeNull();
 		});
 
 		test("Cancel on a view New view just made discards it and shows Overview", async () => {
@@ -2008,6 +2027,24 @@ describe("views and Customize (BR-F08-25 to BR-F08-28, AC-F08-35, AC-F08-36)", (
 				await screen.findByText("New view discarded."),
 			).toBeInTheDocument();
 			expect(newView()).toHaveFocus();
+		});
+
+		test("a message right after another replaces it: the old toast is dismissed, the new one shows", async () => {
+			const { user } = page({ views: [] });
+			await user.click(newView());
+			expect(
+				await screen.findByText(/^Overview is ours, so you are editing/),
+			).toBeInTheDocument();
+			await user.click(cancel());
+			expect(
+				await screen.findByText("New view discarded."),
+			).toBeInTheDocument();
+			await waitFor(() =>
+				expect(
+					screen.queryByText(/^Overview is ours, so you are editing/),
+				).toBeNull(),
+			);
+			expect(screen.getAllByText("New view discarded.")).toHaveLength(1);
 		});
 
 		test("Done keeps a new view, which Cancel can then no longer take back", async () => {

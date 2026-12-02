@@ -30,6 +30,9 @@ export type CustomizeBarProps = {
 	/** There is no connection: every control but Done rests, and the line says why (BR-F08-22,
 	 * D-667). */
 	offline: boolean;
+	/** Changes when focus goes to the bar's title, after a widget's Hide took its own button away
+	 * (D-669). */
+	focusTitle: number;
 	className?: string;
 };
 
@@ -41,7 +44,7 @@ type Dialog = "rename" | "delete" | "reset" | null;
  * "+ <widget>" chip for each hidden widget, Rename, Delete, Reset to default, Cancel and Done. Rename is
  * the same dialog Transactions' views use, with the name rule of BR-F08-23; Delete and Reset ask
  * first. Focus starts on the bar's title, since the Customize button it replaces is gone, and
- * returns there when a chip is pressed and leaves the row.
+ * returns there when a chip is pressed and leaves the row, and when a widget is hidden.
  */
 export function CustomizeBar({
 	name,
@@ -53,12 +56,14 @@ export function CustomizeBar({
 	onCancel,
 	onDone,
 	offline,
+	focusTitle,
 	className,
 }: Readonly<CustomizeBarProps>) {
 	const [dialog, setDialog] = useState<Dialog>(null);
 	const titleId = useId();
 	const title = useRef<HTMLElement>(null);
-	useEffect(() => title.current?.focus(), []);
+	// On opening, and again each time `focusTitle` changes.
+	useEffect(() => title.current?.focus(), [focusTitle]);
 
 	return (
 		<section

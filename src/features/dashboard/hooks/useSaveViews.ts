@@ -49,6 +49,8 @@ export function useSaveViews({
 	const busy = useRef(false);
 	// A send came due with no connection and waits for it.
 	const held = useRef(false);
+	// The versions the send on its way carries: leaving does not send them a second time.
+	const flying = useRef<readonly Sent[]>([]);
 
 	const mutation = useMutation({
 		mutationKey: [QUERY_ROOTS.layout, "save"],
@@ -68,6 +70,7 @@ export function useSaveViews({
 		}
 		const sent = pending.slice(0, MAX_VIEWS_PER_REQUEST);
 		busy.current = true;
+		flying.current = sent.map(({ id, changedAt }) => ({ id, changedAt }));
 		try {
 			const answer = await mutation.mutateAsync(sent);
 			keepViews(queryClient, answer.views);
@@ -88,6 +91,7 @@ export function useSaveViews({
 			}
 		} finally {
 			busy.current = false;
+			flying.current = [];
 		}
 	};
 	const debouncer = useDebouncer(send, { wait: SAVE_WAIT_MS });
@@ -118,9 +122,17 @@ export function useSaveViews({
 	});
 	useEffect(() => {
 		const goOut = (readAnswer: boolean) => {
-			const { pending: waiting, online: connected } = leaving.current;
+			const { pending: unsent, online: connected } = leaving.current;
 			if (!connected) return;
 			debouncer.cancel();
+			// A send on its way is not sent twice (BR-F08-22): only what it does not carry.
+			const waiting = unsent.filter(
+				(view) =>
+					!flying.current.some(
+						(each) =>
+							each.id === view.id && each.changedAt === view.changedAt,
+					),
+			);
 			for (const views of inRequests(waiting)) {
 				putViews(views, { keepalive: true })
 					.then((answer) => {

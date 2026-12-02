@@ -57,12 +57,18 @@ export function Avatar({
 					className={sizes[size].icon}
 					style={{ color }}
 				/>
-			:	letters || (
-					<CategoryIcon
-						className={sizes[size].icon}
-						style={{ color }}
-					/>
-				)
+			: letters ?
+				// Drawn from the attribute, so the letters are no text of the row: a link that is
+				// named by a label must hold its visible words in the name (WCAG 2.5.3), and these
+				// are decoration.
+				<span
+					data-initials={letters}
+					className="before:content-[attr(data-initials)]"
+				/>
+			:	<CategoryIcon
+					className={sizes[size].icon}
+					style={{ color }}
+				/>
 			}
 		</span>
 	);

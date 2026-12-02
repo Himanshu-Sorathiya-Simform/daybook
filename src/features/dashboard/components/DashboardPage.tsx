@@ -166,6 +166,7 @@ export function DashboardPage({
 					onCancel={views.cancel}
 					onDone={views.done}
 					offline={!online}
+					focusTitle={views.barFocus}
 				/>
 			)}
 			{body()}

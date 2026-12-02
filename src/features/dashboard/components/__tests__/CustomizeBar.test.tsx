@@ -18,6 +18,7 @@ function show(props: Partial<CustomizeBarProps> = {}) {
 			name="Budget watch"
 			hidden={[]}
 			offline={false}
+			focusTitle={0}
 			{...handlers}
 			{...props}
 		/>,
@@ -96,6 +97,57 @@ describe("the Customize bar (BR-F08-25, AC-F08-35)", () => {
 	test("takes a className", () => {
 		show({ className: "probe" });
 		expect(screen.getByRole("region")).toHaveClass("probe");
+	});
+});
+
+describe("focus on the title (D-659, D-669)", () => {
+	const title = () => screen.getByText("Editing “Budget watch”");
+
+	test("starts there when the bar opens", () => {
+		show();
+		expect(title()).toHaveFocus();
+	});
+
+	test("goes back there when focusTitle changes, as after a widget is hidden", async () => {
+		const { rerender, user } = show();
+		await user.click(screen.getByRole("button", { name: "Rename" }));
+		await user.keyboard("{Escape}");
+		screen.getByRole("button", { name: "Done" }).focus();
+		expect(title()).not.toHaveFocus();
+		rerender(
+			<CustomizeBar
+				name="Budget watch"
+				hidden={[]}
+				offline={false}
+				focusTitle={1}
+				onShow={vi.fn()}
+				onRename={vi.fn()}
+				onDelete={vi.fn()}
+				onReset={vi.fn()}
+				onCancel={vi.fn()}
+				onDone={vi.fn()}
+			/>,
+		);
+		expect(title()).toHaveFocus();
+	});
+
+	test("does not take focus again when a render brings the same value", () => {
+		const props = {
+			name: "Budget watch",
+			hidden: [],
+			offline: false,
+			focusTitle: 2,
+			onShow: vi.fn(),
+			onRename: vi.fn(),
+			onDelete: vi.fn(),
+			onReset: vi.fn(),
+			onCancel: vi.fn(),
+			onDone: vi.fn(),
+		};
+		const { rerender } = render(<CustomizeBar {...props} />);
+		screen.getByRole("button", { name: "Done" }).focus();
+		rerender(<CustomizeBar {...props} />);
+		expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
 	});
 });
 

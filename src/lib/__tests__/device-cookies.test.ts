@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
 	choiceOf,
+	dashboardViewOf,
 	DEVICE_COOKIE_MAX_AGE,
 	isWideValue,
 	DASHBOARD_VIEW_COOKIE,
@@ -43,6 +44,30 @@ describe("the device cookies (D-629)", () => {
 		["1", false],
 	])("%j says the window was wide: %s", (value, expected) => {
 		expect(isWideValue(value)).toBe(expected);
+	});
+});
+
+describe("dashboardViewOf (BR-F08-27)", () => {
+	test.each([
+		"overview",
+		"0192f0c4-7a1e-7c3b-9d2a-000000000001",
+		"0192F0C4-7A1E-7C3B-9D2A-000000000001",
+	])("%s reaches the page", (value) => {
+		expect(dashboardViewOf(value)).toBe(value);
+	});
+
+	test.each([
+		undefined,
+		"",
+		"OVERVIEW",
+		"overview ",
+		"not-a-view",
+		"0192f0c4-7a1e-7c3b-9d2a-00000000000",
+		"0192f0c4-7a1e-7c3b-9d2a-0000000000011",
+		"<script>alert(1)</script>",
+		"x".repeat(4000),
+	])("%j is none, so the page shows Overview", (value) => {
+		expect(dashboardViewOf(value)).toBeNull();
 	});
 });
 

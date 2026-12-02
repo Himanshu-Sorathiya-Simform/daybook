@@ -1,6 +1,6 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useRef } from "react";
 
-import { showToast } from "@/components/feedback/showToast";
+import { dismissToast, showToast } from "@/components/feedback/showToast";
 import { DASHBOARD_VIEW_COOKIE, writeDeviceCookie } from "@/lib/device-cookies";
 import { canAddView } from "@/lib/dashboard/views";
 import { uuidV7 } from "@/lib/ids";
@@ -42,11 +42,14 @@ export function useDashboardViews({ views, viewId }: UseDashboardViewsOptions) {
 	// A notice or a refusal is a toast, which is in sight wherever the user is on a long page;
 	// a change is read by the page's live region (D-663).
 	const { status } = state;
+	const shown = useRef<string | number | null>(null);
 	useEffect(() => {
 		if (status && status.kind !== "change") {
-			// One id, so the latest message replaces the one on the screen instead of piling up.
-			showToast(status.text, {
-				id: "dashboard-views",
+			// The latest message replaces the one on the screen instead of piling up. The old one is
+			// dismissed, not reused by a shared id: a toast shown under the id of one that is about to
+			// close inherits its timer, and the new message can vanish with it.
+			if (shown.current !== null) dismissToast(shown.current);
+			shown.current = showToast(status.text, {
 				...(status.kind === "refusal" ? { tone: "error" as const } : {}),
 			});
 		}
@@ -66,6 +69,7 @@ export function useDashboardViews({ views, viewId }: UseDashboardViewsOptions) {
 		editing: state.editing,
 		status: state.status,
 		returnFocus: state.returnFocus,
+		barFocus: state.barFocus,
 		hidden,
 		select: (id: string) => dispatch({ type: "select", id }),
 		customize: () => dispatch({ type: "customize" }),

@@ -153,13 +153,15 @@ export function DayStrip({
 							>
 								{isCut && (
 									<span
+										// Drawn from the attribute, so it is no text of the day's button: the
+										// button is named by its label, which must hold the visible words (WCAG
+										// 2.5.3), and this is decoration.
+										data-label={cutLabel(out)}
 										className={cn(
-											"text-small text-ink-2 figures absolute whitespace-nowrap",
+											"text-small text-ink-2 figures absolute whitespace-nowrap before:content-[attr(data-label)]",
 											day > count / 2 ? "right-0" : "left-0",
 										)}
-									>
-										{cutLabel(out)}
-									</span>
+									/>
 								)}
 							</span>
 							<span
@@ -198,10 +200,9 @@ export function DayStrip({
 							</span>
 							<span
 								aria-hidden="true"
-								className="text-axis text-ink-3 block h-3.5"
-							>
-								{AXIS_DAYS.has(day) ? day : ""}
-							</span>
+								data-label={AXIS_DAYS.has(day) ? String(day) : ""}
+								className="text-axis text-ink-3 block h-3.5 before:content-[attr(data-label)]"
+							/>
 						</>
 					);
 					if (day > last) {

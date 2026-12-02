@@ -46,11 +46,7 @@ describe("WhereItWent (BR-F04-30)", () => {
 		renderPayees();
 		expect(
 			screen.getAllByRole("listitem").map((each) => each.textContent),
-		).toEqual([
-			"BIBigBasket₹2,900.00",
-			"ZOZomato₹2,300.00",
-			"SWSwiggy₹1,020.00",
-		]);
+		).toEqual(["BigBasket₹2,900.00", "Zomato₹2,300.00", "Swiggy₹1,020.00"]);
 	});
 
 	// AC-F04-10, BR-F04-17

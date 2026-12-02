@@ -73,7 +73,7 @@ export function TransactionRow({
 			<div className="flex min-w-0 flex-1 flex-col gap-px">
 				<span className="text-body-lg text-ink truncate font-semibold">
 					{title}
-				</span>
+				</span>{" "}
 				<span className="text-caption text-ink-2 flex min-w-0 items-center gap-1.5">
 					{!goal && (
 						<span
@@ -88,9 +88,9 @@ export function TransactionRow({
 						{when}
 					</span>
 				</span>
-			</div>
+			</div>{" "}
 			{status === "pending" && <Badge tone="pending">Pending sync</Badge>}
-			{status === "rejected" && <Badge tone="error">Not saved</Badge>}
+			{status === "rejected" && <Badge tone="error">Not saved</Badge>}{" "}
 			<Money
 				minor={amountMinor}
 				currency={currency}

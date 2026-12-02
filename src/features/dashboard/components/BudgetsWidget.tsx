@@ -79,8 +79,8 @@ export function BudgetsWidget({ data, locale }: Readonly<BudgetsWidgetProps>) {
 									)}
 								>
 									<span className={BUDGET_HEAD}>
-										<CategoryTag category={bar.category} />
-										<span className="flex-1" />
+										<CategoryTag category={bar.category} />{" "}
+										<span className="flex-1" />{" "}
 										<span
 											className={cn(
 												"text-body figures font-semibold whitespace-nowrap",
@@ -89,13 +89,13 @@ export function BudgetsWidget({ data, locale }: Readonly<BudgetsWidgetProps>) {
 										>
 											{bar.headline}
 										</span>
-									</span>
+									</span>{" "}
 									<BudgetBar
 										utilizationTenths={bar.utilizationTenths}
 										{...(todayShare === undefined ?
 											{}
 										:	{ todayShare })}
-									/>
+									/>{" "}
 									<span className="text-caption text-ink-2 figures">
 										{bar.figures}
 									</span>

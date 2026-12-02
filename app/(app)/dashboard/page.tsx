@@ -10,6 +10,7 @@ import { createQueryClient } from "@/lib/api/query-client";
 import { monthOf } from "@/lib/budgets/months";
 import {
 	DASHBOARD_VIEW_COOKIE,
+	dashboardViewOf,
 	isWideValue,
 	WIDE_COOKIE,
 } from "@/lib/device-cookies";
@@ -54,7 +55,9 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<DashboardPage
 				initialWide={isWideValue(jar.get(WIDE_COOKIE)?.value)}
-				initialViewId={jar.get(DASHBOARD_VIEW_COOKIE)?.value ?? null}
+				initialViewId={dashboardViewOf(
+					jar.get(DASHBOARD_VIEW_COOKIE)?.value,
+				)}
 				locale={{
 					today,
 					currency: profile.currency,

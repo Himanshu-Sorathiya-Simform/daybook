@@ -155,7 +155,9 @@ describe("cut days (BR-F08-30)", () => {
 		const { container } = renderStrip();
 		expect(part(1, "cut")).toBeInTheDocument();
 		expect(container.querySelectorAll('[data-part="cut"]')).toHaveLength(1);
-		expect(screen.getByText("cut 18000")).toBeInTheDocument();
+		expect(
+			container.querySelector('[data-label="cut 18000"]'),
+		).toBeInTheDocument();
 	});
 
 	test("a day exactly at the cap is not cut", () => {
@@ -169,8 +171,8 @@ describe("cut days (BR-F08-30)", () => {
 	});
 
 	test("only cut days carry a figure", () => {
-		renderStrip();
-		expect(screen.queryByText("cut 2300")).toBeNull();
+		const { container } = renderStrip();
+		expect(container.querySelector('[data-label="cut 2300"]')).toBeNull();
 	});
 
 	test("the gap is in the section's colour, so the bar reads as cut", () => {
@@ -183,16 +185,23 @@ describe("cut days (BR-F08-30)", () => {
 		days[1] = 1000;
 		days[8] = 1000;
 		days[0] = 100;
-		renderStrip({ days, cap: 100 });
-		expect(screen.getAllByText(/^cut /)[0]).toHaveClass("left-0");
-		expect(screen.getAllByText(/^cut /)[1]).toHaveClass("right-0");
+		const { container } = renderStrip({ days, cap: 100 });
+		const figures = container.querySelectorAll('[data-label^="cut "]');
+		expect(figures[0]).toHaveClass("left-0");
+		expect(figures[1]).toHaveClass("right-0");
 	});
 
 	test("the figure is hidden from screen readers, the button's name says it", () => {
-		renderStrip();
+		const { container } = renderStrip();
 		expect(
-			screen.getByText("cut 18000").closest("[aria-hidden]"),
+			container
+				.querySelector('[data-label="cut 18000"]')!
+				.closest("[aria-hidden]"),
 		).toHaveAttribute("aria-hidden", "true");
+		// The figure is no text of the button, so the label holds every visible word (WCAG 2.5.3).
+		expect(screen.getByRole("button", { name: /^1 Oct/ })).not.toHaveTextContent(
+			"cut",
+		);
 	});
 });
 
@@ -200,7 +209,7 @@ describe("the axis", () => {
 	test("numbers days 1, 8, 15, 22 and 29 only", () => {
 		const { container } = renderStrip();
 		const labels = [...container.querySelectorAll(".text-axis")]
-			.map((node) => node.textContent)
+			.map((node) => node.getAttribute("data-label"))
 			.filter(Boolean);
 		expect(labels).toEqual(["1", "8", "15", "22", "29"]);
 	});
@@ -211,7 +220,7 @@ describe("the axis", () => {
 			cap: null,
 		});
 		const labels = [...container.querySelectorAll(".text-axis")]
-			.map((node) => node.textContent)
+			.map((node) => node.getAttribute("data-label"))
 			.filter(Boolean);
 		expect(labels).toEqual(["1", "8", "15", "22"]);
 	});

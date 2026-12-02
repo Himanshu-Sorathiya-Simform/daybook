@@ -287,6 +287,16 @@ describe("Cancel (BR-F08-25, AC-F08-35)", () => {
 		expect(state.editing).toBe(false);
 	});
 
+	test('with nothing changed it says nothing: no "Changes discarded."', () => {
+		const before = editing();
+		const state = viewsReducer(before, {
+			type: "cancel",
+			now: "2026-11-02T09:10:00.000Z",
+		});
+		expect(state.status).toBe(before.status);
+		expect(state.status?.text).not.toBe("Changes discarded.");
+	});
+
 	test("a change and its undo is nothing changed", () => {
 		const state = run(
 			editing(),
@@ -296,6 +306,8 @@ describe("Cancel (BR-F08-25, AC-F08-35)", () => {
 		);
 		expect(current(state).changedAt).toBe(T2);
 		expect(current(state).widgets).toEqual(defaultWidgets());
+		// The last thing said was the undo's move, not a discard.
+		expect(state.status?.text).not.toBe("Changes discarded.");
 	});
 
 	test("on a view made by New view discards the view and shows Overview", () => {
@@ -443,6 +455,29 @@ describe("hiding and adding back (BR-F08-24, BR-F08-25)", () => {
 			kind: "change",
 		});
 		expect(current(state).changedAt).toBe(T2);
+	});
+
+	test("hiding a widget asks for focus on the bar's title, since its own button is gone (D-669)", () => {
+		const before = editing();
+		const state = run(before, { type: "hide", id: "recent", now: T2 });
+		expect(state.barFocus).toBe(before.barFocus + 1);
+	});
+
+	test("a refused hide, an unknown one, a move and a resize do not ask for it", () => {
+		const one = defaultWidgets().map((entry) => ({
+			...entry,
+			hidden: entry.id !== "goals",
+		}));
+		const before = editing(one);
+		expect(run(before, { type: "hide", id: "goals", now: T2 }).barFocus).toBe(
+			before.barFocus,
+		);
+		const moved = run(
+			editing(),
+			{ type: "move", id: "budgets", direction: -1, now: T2 },
+			{ type: "resize", id: "budgets", size: 6, now: T2 },
+		);
+		expect(moved.barFocus).toBe(0);
 	});
 
 	test("hiding the last visible widget is refused with the message, and nothing changes", () => {

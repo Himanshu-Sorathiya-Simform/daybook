@@ -59,6 +59,9 @@ export type ViewsState = {
 	status: Status | null;
 	/** Changes when focus should return to Customize, after Done and after Delete. */
 	returnFocus: number;
+	/** Changes when focus should go to the bar's title: after a widget is hidden, since the
+	 * Hide button that had it is gone (D-659, D-669). */
+	barFocus: number;
 };
 
 /** What the user does. Ids and times come with the action, so the reducer stays pure. */
@@ -96,6 +99,7 @@ export function initViews(
 		snapshot: null,
 		status: null,
 		returnFocus: 0,
+		barFocus: 0,
 	};
 }
 
@@ -222,7 +226,11 @@ export function viewsReducer(state: ViewsState, action: ViewsAction): ViewsState
 							widgets,
 							action.now,
 						),
-				status: say(state, DASHBOARD_MESSAGES.discarded, "notice"),
+				// With nothing changed it only closes: nothing was discarded to say so.
+				status:
+					unchanged ?
+						state.status
+					:	say(state, DASHBOARD_MESSAGES.discarded, "notice"),
 			};
 		}
 		case "move": {
@@ -245,7 +253,12 @@ export function viewsReducer(state: ViewsState, action: ViewsAction): ViewsState
 			const widgets = editedWidgets(state);
 			if (!widgets) return state;
 			const result = hideWidget(widgets, action.id);
-			if (result.ok) return edit(state, action.now, result.change);
+			if (result.ok) {
+				return {
+					...edit(state, action.now, result.change),
+					barFocus: state.barFocus + 1,
+				};
+			}
 			// A widget that is not visible gives no message, so nothing is announced for it.
 			return result.message === "" ?
 					state

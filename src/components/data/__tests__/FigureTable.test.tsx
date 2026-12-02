@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 
 import { FigureTable } from "../FigureTable";
@@ -106,5 +107,22 @@ describe("FigureTable (D-117)", () => {
 			/>,
 		);
 		expect(screen.getByRole("table")).toHaveClass("mt-4", "w-full");
+	});
+
+	test("is inside a region named by the caption that takes focus, so a box that scrolls it can be scrolled by key (WCAG 2.1.1)", async () => {
+		render(
+			<FigureTable
+				caption="Spending by category, October 2026"
+				columns={["Category", "Spent"]}
+				rows={[{ key: "food", head: "Food", cells: ["₹6,220.00"] }]}
+			/>,
+		);
+		const region = screen.getByRole("region", {
+			name: "Spending by category, October 2026",
+		});
+		expect(region).toHaveAttribute("tabindex", "0");
+		expect(within(region).getByRole("table")).toBeInTheDocument();
+		await userEvent.tab();
+		expect(region).toHaveFocus();
 	});
 });
