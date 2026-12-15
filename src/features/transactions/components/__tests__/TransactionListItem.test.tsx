@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Group } from "@/lib/transactions/model";
 import { row } from "../../lib/__tests__/fixtures";
-import type { LabelLocale } from "../../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import { TransactionListItem } from "../TransactionListItem";
 
 const IN: LabelLocale = {

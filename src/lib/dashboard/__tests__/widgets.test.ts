@@ -6,6 +6,7 @@ import {
 	WIDGET_SIZES,
 	WIDGETS,
 	widgetById,
+	widgetTitle,
 } from "../widgets";
 
 describe("the registry (F08 section 3, D-280)", () => {
@@ -102,5 +103,14 @@ describe("lookups", () => {
 		expect(isWidgetId("Budgets")).toBe(false);
 		expect(isWidgetId(4)).toBe(false);
 		expect(isWidgetId(null)).toBe(false);
+	});
+});
+
+describe("titles", () => {
+	test("each widget's title is its registry title", () => {
+		for (const widget of WIDGETS)
+			expect(widgetTitle(widget.id)).toBe(widget.title);
+		expect(widgetTitle("incomeExpenses")).toBe("Income vs expenses");
+		expect(widgetTitle("heatmap")).toBe("Calendar heat map");
 	});
 });

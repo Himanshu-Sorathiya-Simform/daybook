@@ -33,6 +33,8 @@ for (const theme of ["light", "dark"] as const) {
 				await page
 					.getByRole("button", { name: "Start using Daybook" })
 					.click();
+				await expect(page).toHaveURL("/dashboard");
+				await page.goto("/transactions");
 				await expect(page).toHaveURL("/transactions");
 				await scan(page, "/transactions");
 

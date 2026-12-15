@@ -31,7 +31,7 @@ async function eventsDuring(run: () => Promise<unknown>): Promise<ApiEvent[]> {
 /** The request the handler saw, for checking what was sent. */
 function capture(
 	path: string,
-	method: "get" | "post" | "patch" | "delete",
+	method: "get" | "post" | "put" | "patch" | "delete",
 	answer = {},
 ) {
 	const seen: Request[] = [];
@@ -179,12 +179,12 @@ describe("what a read sends", () => {
 });
 
 describe("what a mutation sends (API-2, API-3, API-4)", () => {
-	test.each(["POST", "PATCH", "DELETE"] as const)(
+	test.each(["POST", "PUT", "PATCH", "DELETE"] as const)(
 		"%s sends JSON with a fresh UUIDv7 Idempotency-Key",
 		async (method) => {
 			const seen = capture(
 				"/api/x",
-				method.toLowerCase() as "post" | "patch" | "delete",
+				method.toLowerCase() as "post" | "put" | "patch" | "delete",
 			);
 			await apiFetch("/api/x", { method, body: { a: 1 } });
 			const request = seen[0]!;
@@ -198,6 +198,16 @@ describe("what a mutation sends (API-2, API-3, API-4)", () => {
 		const seen = capture("/api/x/1", "delete");
 		await apiFetch("/api/x/1", { method: "DELETE" });
 		expect(await seen[0]!.text()).toBe("{}");
+	});
+
+	test("keepalive is passed to fetch only when asked for", async () => {
+		capture("/api/x", "put");
+		const spy = vi.spyOn(globalThis, "fetch");
+		await apiFetch("/api/x", { method: "PUT", body: {}, keepalive: true });
+		await apiFetch("/api/x", { method: "PUT", body: {} });
+		expect(spy.mock.calls[0]![1]).toMatchObject({ keepalive: true });
+		expect(spy.mock.calls[1]![1]).not.toHaveProperty("keepalive");
+		spy.mockRestore();
 	});
 
 	test("each call makes its own key", async () => {

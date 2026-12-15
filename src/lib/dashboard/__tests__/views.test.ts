@@ -59,7 +59,16 @@ describe("Overview and the default widgets (BR-F08-21)", () => {
 		expect(isOverview("")).toBe(false);
 	});
 
-	test("Customize's copy is named My view and holds the default widgets", () => {
+	test("a copy made with a name takes it, and keeps the default widgets", () => {
+		expect(copyOfOverview(VIEW_ID, NINE, "My view 2")).toEqual({
+			id: VIEW_ID,
+			name: "My view 2",
+			widgets: defaultWidgets(),
+			changedAt: NINE,
+		});
+	});
+
+	test("New view's copy is named My view unless it is named, and holds the default widgets", () => {
 		expect(copyOfOverview(VIEW_ID, NINE)).toEqual({
 			id: VIEW_ID,
 			name: "My view",

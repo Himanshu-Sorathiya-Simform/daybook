@@ -11,7 +11,7 @@ export type FieldErrors = Partial<Record<OnboardingField, string>>;
 
 /**
  * Sends onboarding's four choices (BR-F02-08) and answers what the page shows next:
- * - success opens `/transactions` with a full page load (D-241, D-510), which also reads
+ * - success opens `/dashboard` with a full page load (D-510), which also reads
  *   `/api/me` afresh;
  * - a 422 gives each field its message, and asks for focus on the first;
  * - a 401 shows the session-expired banner, which `apiFetch` has already asked for (BR-F01-13);
@@ -43,7 +43,7 @@ export function useOnboardingSubmit(focusInvalid: () => void) {
 			}
 			return;
 		}
-		navigate("/transactions");
+		navigate("/dashboard");
 	}
 
 	function clear(...fields: OnboardingField[]): void {

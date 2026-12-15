@@ -6,7 +6,7 @@ import {
 	conflictRows,
 	keepMineLine,
 } from "../conflict";
-import type { LabelLocale } from "../labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import { row } from "./fixtures";
 
 // The golden profile (IN, INR) on the golden clock's day (TST-3).

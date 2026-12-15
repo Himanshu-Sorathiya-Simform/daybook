@@ -8,6 +8,14 @@ function root(container: HTMLElement) {
 	return container.firstElementChild as HTMLElement;
 }
 
+/** The letters the avatar draws: held in an attribute, which a style shows, so they are no text
+ * of the row a link names by its label (WCAG 2.5.3). */
+function lettersOf(container: HTMLElement) {
+	return root(container)
+		.querySelector("[data-initials]")
+		?.getAttribute("data-initials");
+}
+
 describe("initials", () => {
 	test.each([
 		["Chai Point", "CP"],
@@ -19,7 +27,22 @@ describe("initials", () => {
 	])("%j shows %s", (payee, letters) => {
 		const { container } = render(<Avatar payee={payee} />);
 
-		expect(root(container)).toHaveTextContent(letters);
+		expect(lettersOf(container)).toBe(letters);
+	});
+
+	test("the letters are no text: the avatar has none for a screen reader or a label to read", () => {
+		const { container } = render(<Avatar payee="Chai Point" />);
+
+		expect(root(container)).toHaveTextContent("");
+		expect(root(container)).toHaveAttribute("aria-hidden", "true");
+	});
+
+	test("the letters are drawn from the attribute by the style", () => {
+		const { container } = render(<Avatar payee="Chai Point" />);
+
+		expect(root(container).querySelector("[data-initials]")).toHaveClass(
+			"before:content-[attr(data-initials)]",
+		);
 	});
 
 	test("shows no svg while there are initials", () => {
@@ -33,7 +56,7 @@ describe("initials", () => {
 
 		rerender(<Avatar payee="Netflix" />);
 
-		expect(root(container)).toHaveTextContent("NE");
+		expect(lettersOf(container)).toBe("NE");
 	});
 });
 

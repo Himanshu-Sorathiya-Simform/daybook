@@ -5,8 +5,10 @@ import { LineSkeleton } from "../LineSkeleton";
 
 describe("LineSkeleton", () => {
 	test.each([
+		["readout", "text-readout"],
 		["figure", "text-figure"],
 		["heading", "text-heading"],
+		["body-lg", "text-body-lg"],
 		["body", "text-body"],
 		["label", "text-label"],
 		["caption", "text-caption"],

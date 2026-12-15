@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
+	asOfText,
 	formatDateYear,
 	formatDayHeader,
 	formatDayMonth,
@@ -10,6 +11,7 @@ import {
 	formatTime,
 	formatWeekday,
 	formatYear,
+	monthLabel,
 } from "../date-format";
 
 const IN = { dateLocale: "en-IN", today: "2026-11-02" };
@@ -331,4 +333,65 @@ describe("formatWeekday", () => {
 			expect(formatWeekday("2026-11-01", IN)).toBe("Sunday");
 		},
 	);
+});
+
+describe("asOfText (root 7.3)", () => {
+	const F = { dateLocale: "en-IN", timezone: "Asia/Kolkata" };
+	// 2026-11-02T08:35:00Z is 14:05 in Kolkata.
+	const AT = Date.UTC(2026, 10, 2, 8, 35);
+
+	test("is nothing online", () => {
+		expect(asOfText(true, AT, F)).toBeNull();
+	});
+
+	test("is nothing while nothing has loaded", () => {
+		expect(asOfText(false, 0, F)).toBeNull();
+	});
+
+	test("a negative time is nothing loaded too", () => {
+		expect(asOfText(false, -1, F)).toBeNull();
+	});
+
+	test("offline gives the load's time in the profile's zone and hour cycle", () => {
+		expect(asOfText(false, AT, F)).toBe("as of 2:05 pm");
+	});
+
+	test("another zone moves the time", () => {
+		expect(asOfText(false, AT, { ...F, timezone: "America/Los_Angeles" })).toBe(
+			"as of 12:35 am",
+		);
+	});
+
+	test("a 24-hour locale writes 14:05", () => {
+		expect(
+			asOfText(false, AT, { dateLocale: "de-DE", timezone: "Asia/Kolkata" }),
+		).toBe("as of 14:05");
+	});
+
+	test("the golden clock reads 12:00 pm in Kolkata (TST-3)", () => {
+		expect(asOfText(false, Date.parse("2026-11-02T12:00:00+05:30"), F)).toBe(
+			"as of 12:00 pm",
+		);
+	});
+
+	test("midnight in the profile's zone is 12:00 am", () => {
+		expect(asOfText(false, Date.parse("2026-11-02T00:00:00+05:30"), F)).toBe(
+			"as of 12:00 am",
+		);
+	});
+});
+
+describe("monthLabel (PER-3)", () => {
+	test("the current month reads to date", () => {
+		expect(monthLabel("November 2026", true)).toBe("November 2026 · to date");
+	});
+
+	test("any other month reads as itself", () => {
+		expect(monthLabel("October 2026", false)).toBe("October 2026");
+	});
+
+	test("uses the name it is given, whatever the locale wrote", () => {
+		expect(monthLabel("Sept 2026", true)).toBe("Sept 2026 · to date");
+		expect(monthLabel("", false)).toBe("");
+	});
 });

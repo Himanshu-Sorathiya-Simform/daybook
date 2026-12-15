@@ -50,7 +50,7 @@ export class ApiRequestError extends Error {
 }
 
 export type ApiFetchOptions = {
-	method?: "GET" | "POST" | "PATCH" | "DELETE";
+	method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 	/** A mutation's body; `{}` when left out (API-2). */
 	body?: unknown;
 	/** The user action's key. A retry of the same action passes the key it was given, so the
@@ -60,6 +60,9 @@ export type ApiFetchOptions = {
 	version?: number;
 	/** The caller's own cancel, such as TanStack Query's when a query is dropped. */
 	signal?: AbortSignal;
+	/** Lets the request finish after the page is left or closed, which a write sent on the way
+	 * out needs; the browser allows at most 64 KB of such bodies at a time. */
+	keepalive?: boolean;
 };
 
 type Envelope = {
@@ -124,7 +127,14 @@ function announce(error: ApiRequestError): void {
  */
 export async function apiFetch<T>(
 	path: string,
-	{ method = "GET", body, idempotencyKey, version, signal }: ApiFetchOptions = {},
+	{
+		method = "GET",
+		body,
+		idempotencyKey,
+		version,
+		signal,
+		keepalive = false,
+	}: ApiFetchOptions = {},
 ): Promise<T> {
 	if (!path.startsWith("/api/") || path.startsWith("/api/auth/")) {
 		throw new TypeError(
@@ -153,6 +163,7 @@ export async function apiFetch<T>(
 			credentials: "same-origin",
 			cache: "no-store",
 			signal: combined,
+			...(keepalive ? { keepalive: true } : {}),
 			...(mutation ? { body: JSON.stringify(body ?? {}) } : {}),
 		});
 	} catch (cause) {

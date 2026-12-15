@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/actions/Button";
 import { GroupHeader } from "@/components/data/GroupHeader";
 import { EmptyState } from "@/components/feedback/EmptyState";
-import { Skeleton } from "@/components/feedback/Skeleton";
+import { TransactionRowSkeleton } from "@/components/data/TransactionRowSkeleton";
 import { Section } from "@/components/surfaces/Section";
 import { useShortcut } from "@/hooks/useShortcut";
 import { cn } from "@/lib/cn";
@@ -21,8 +21,8 @@ import {
 	groupFigures,
 	groupLabel,
 	type LabelLocale,
-	loadedMessage,
-} from "../lib/labels";
+} from "@/lib/transactions/labels";
+import { loadedMessage } from "../lib/labels";
 import { sectionsOf } from "../lib/sections";
 import type { TransactionPageAnswer } from "../lib/types";
 import { TransactionListItem } from "./TransactionListItem";
@@ -216,17 +216,7 @@ export function TransactionList({
 					role="status"
 				>
 					{Array.from({ length: SKELETON_ROWS }, (_, index) => (
-						<div
-							key={index}
-							className="flex h-13.5 items-center gap-3.5"
-						>
-							<Skeleton className="size-9 rounded-full" />
-							<div className="flex flex-1 flex-col gap-1.5">
-								<Skeleton className="h-3 w-2/5" />
-								<Skeleton className="h-2.5 w-1/4" />
-							</div>
-							<Skeleton className="h-3.5 w-22" />
-						</div>
+						<TransactionRowSkeleton key={index} />
 					))}
 				</div>
 			</Section>

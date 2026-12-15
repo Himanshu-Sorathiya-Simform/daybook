@@ -3,7 +3,7 @@
 import type { SortingState } from "@tanstack/react-table";
 import { useState } from "react";
 
-import { Banner } from "@/components/feedback/Banner";
+import { InvalidLinkNotice } from "@/components/feedback/InvalidLinkNotice";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Section } from "@/components/surfaces/Section";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -12,7 +12,7 @@ import { useOnline } from "@/hooks/useOnline";
 import type { ExpenseCategory } from "@/lib/budgets/model";
 import { type Month, monthOf } from "@/lib/budgets/months";
 import { cn } from "@/lib/cn";
-import { formatMonth } from "@/lib/date-format";
+import { asOfText, formatMonth } from "@/lib/date-format";
 import { useBudgetMonth } from "../hooks/useBudgetMonth";
 import { useBudgetSelection } from "../hooks/useBudgetSelection";
 import { useBudgetShortcuts } from "../hooks/useBudgetShortcuts";
@@ -22,13 +22,7 @@ import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { useMonthFilter } from "../hooks/useMonthFilter";
 import type { RowArrows } from "@/hooks/useRowArrows";
 import { dayOfMonth } from "../lib/labels";
-import {
-	asOfText,
-	emptyTitle,
-	offlineAction,
-	offlineBody,
-	PAGE_TEXT,
-} from "../lib/messages";
+import { emptyTitle, offlineAction, offlineBody, PAGE_TEXT } from "../lib/messages";
 import { recordIn } from "../lib/dialog";
 import { deletionNotice } from "../lib/notices";
 import { selectionKeys, subjectOf } from "../lib/panel";
@@ -305,16 +299,7 @@ export function BudgetsPage({
 					onViewChange={setView}
 					onAdd={() => onAdd()}
 				/>
-				{url.notice && (
-					<Banner
-						kind="info"
-						action={PAGE_TEXT.dismiss}
-						className="rounded-section border"
-						onAction={url.dismissNotice}
-					>
-						{PAGE_TEXT.invalidLink}
-					</Banner>
-				)}
+				{url.notice && <InvalidLinkNotice onDismiss={url.dismissNotice} />}
 				{body()}
 			</div>
 			{showPanel && (

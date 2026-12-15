@@ -57,10 +57,14 @@ export function overviewView(): {
 	return { id: OVERVIEW_ID, name: OVERVIEW_NAME, widgets: defaultWidgets() };
 }
 
-/** What Customize makes on Overview (BR-F08-25): a copy named "My view", with `id` and
- * `changedAt` from the client. */
-export function copyOfOverview(id: string, changedAt: string): DashboardView {
-	return { id, name: COPY_NAME, widgets: defaultWidgets(), changedAt };
+/** What New view makes (BR-F08-25): a copy of Overview, named "My view" unless the caller
+ * names it, with `id` and `changedAt` from the client. */
+export function copyOfOverview(
+	id: string,
+	changedAt: string,
+	name: string = COPY_NAME,
+): DashboardView {
+	return { id, name, widgets: defaultWidgets(), changedAt };
 }
 
 /** Whether a user with `liveViews` views of their own may make another (D-635). */

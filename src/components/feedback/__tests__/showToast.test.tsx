@@ -243,4 +243,26 @@ describe("hovering a toast", () => {
 			).not.toBeInTheDocument(),
 		);
 	});
+
+	test("a toast with the id of one on the screen replaces it, so they do not pile up", async () => {
+		render(<Toaster />);
+
+		const first = show("First", { id: "named" });
+		const second = show("Second", { id: "named" });
+
+		expect(first).toBe("named");
+		expect(second).toBe("named");
+		expect(await screen.findByText("Second")).toBeInTheDocument();
+		await waitFor(() => expect(screen.queryByText("First")).toBeNull());
+	});
+
+	test("toasts without an id still pile up", async () => {
+		render(<Toaster />);
+
+		show("One");
+		show("Two");
+
+		expect(await screen.findByText("One")).toBeInTheDocument();
+		expect(screen.getByText("Two")).toBeInTheDocument();
+	});
 });

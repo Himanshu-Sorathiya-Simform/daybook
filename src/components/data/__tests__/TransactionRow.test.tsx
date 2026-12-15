@@ -166,7 +166,10 @@ describe("avatar", () => {
 	test("shows the payee's initials, hidden from screen readers", () => {
 		const { avatar } = renderRow({ payee: "Chai Point" });
 
-		expect(avatar).toHaveTextContent("CP");
+		expect(avatar.querySelector("[data-initials]")).toHaveAttribute(
+			"data-initials",
+			"CP",
+		);
 		expect(avatar).toHaveAttribute("aria-hidden", "true");
 	});
 
@@ -311,7 +314,11 @@ describe("changes", () => {
 		);
 
 		expect(root).toHaveTextContent(
-			/^ZOZomatoFood · Late dinner · 11:05 pmPending sync−₹1,200.00$/,
+			/^Zomato Food · Late dinner · 11:05 pm Pending sync −₹1,200.00$/,
+		);
+		expect(root.querySelector("[data-initials]")).toHaveAttribute(
+			"data-initials",
+			"ZO",
 		);
 	});
 
@@ -345,7 +352,7 @@ describe("markup", () => {
 		});
 
 		expect(root).toHaveTextContent(
-			/^SWSwiggyFood · Dinner · 10:15 pmPending sync−₹845.00$/,
+			/^Swiggy Food · Dinner · 10:15 pm Pending sync −₹845.00$/,
 		);
 	});
 

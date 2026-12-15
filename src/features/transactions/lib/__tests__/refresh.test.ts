@@ -36,6 +36,10 @@ const KEYS = {
 	budgetHistory: [QUERY_ROOTS.budgets, "history", "food", "2026-10", 6],
 	subscriptions: [QUERY_ROOTS.subscriptions, "list"],
 	subscriptionCharges: [QUERY_ROOTS.subscriptions, "charges", "abc"],
+	dashboardMonth: [QUERY_ROOTS.dashboard, "month", "2026-11"],
+	dashboardOtherMonth: [QUERY_ROOTS.dashboard, "month", "2026-10"],
+	dashboardDay: [QUERY_ROOTS.dashboard, "day", "2026-11-01"],
+	layout: [QUERY_ROOTS.layout, "views"],
 } as const;
 
 type Name = keyof typeof KEYS;
@@ -317,6 +321,37 @@ describe("refreshAfterTransactionWrite (F03 section 12, STATE-5)", () => {
 			expect(fetched.get("budgetHistory")).toBe(1);
 		},
 	);
+
+	// F08 section 12, D-295: every month, because comparisons and the 12-month chart read others.
+	test.each([
+		{ kind: "create", row: WRITTEN },
+		{ kind: "edit", row: WRITTEN },
+		{
+			kind: "edit",
+			row: row({ id: idOf(24), source: "subscription", version: 2 }),
+		},
+		{ kind: "delete", id: idOf(24) },
+		{ kind: "delete", id: idOf(24), charge: true },
+	] as const)(
+		"a $kind refetches every Dashboard month and the open day popover",
+		async (write) => {
+			const { queryClient, fetched } = seeded();
+			await refreshAfterTransactionWrite(queryClient, write);
+			expect(fetched.get("dashboardMonth")).toBe(1);
+			expect(fetched.get("dashboardOtherMonth")).toBe(1);
+			expect(fetched.get("dashboardDay")).toBe(1);
+		},
+	);
+
+	test("a Transaction write leaves the Dashboard's saved views alone", async () => {
+		const { queryClient, fetched } = seeded();
+		await refreshAfterTransactionWrite(queryClient, {
+			kind: "create",
+			row: WRITTEN,
+		});
+		expect(fetched.get("layout")).toBeUndefined();
+		expect(queryClient.getQueryState(KEYS.layout)?.isInvalidated).toBe(false);
+	});
 
 	test("an unwatched read is marked stale, to refetch when next shown", async () => {
 		const queryClient = createQueryClient();

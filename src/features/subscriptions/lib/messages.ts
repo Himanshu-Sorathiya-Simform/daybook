@@ -1,4 +1,3 @@
-import { formatTime } from "@/lib/date-format";
 import { SUBSCRIPTION_MESSAGES } from "@/lib/subscriptions/messages";
 
 /** F05 section 8's messages that the page writes itself for a refused write, rather than
@@ -37,14 +36,3 @@ export const LIST_TEXT = {
 	resume: "Resume",
 	actionsFor: (name: string) => `Actions for ${name}`,
 } as const;
-
-/** "as of 2:05 pm" beside the title while offline, once the list has loaded (section 10);
- * `null` online, or when nothing has loaded. `updatedAt` is the load's time in milliseconds. */
-export function asOfText(
-	online: boolean,
-	updatedAt: number,
-	formats: { dateLocale: string; timezone: string },
-): string | null {
-	if (online || updatedAt <= 0) return null;
-	return `as of ${formatTime(new Date(updatedAt), formats)}`;
-}

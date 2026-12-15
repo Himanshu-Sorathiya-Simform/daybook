@@ -43,7 +43,7 @@ export type Seen = {
 /** Answers every `method` request to `path` with `respond`, and records each one. */
 export function route(
 	network: SetupServer,
-	method: "get" | "post" | "patch" | "delete",
+	method: "get" | "post" | "put" | "patch" | "delete",
 	path: string,
 	respond: (request: Seen, index: number) => Response | Promise<Response>,
 ) {

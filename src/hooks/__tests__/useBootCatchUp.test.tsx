@@ -220,11 +220,19 @@ describe("useBootCatchUp (root 5.2 step 5, F05 flow 7.2)", () => {
 				profile: watched(queryClient, [QUERY_ROOTS.profile], {
 					seeded: true,
 				}),
+				dashboard: watched(
+					queryClient,
+					[QUERY_ROOTS.dashboard, "month", "2026-11"],
+					{ seeded: true },
+				),
+				layout: watched(queryClient, [QUERY_ROOTS.layout, "views"], {
+					seeded: true,
+				}),
 			};
 		}
 
 		// Flow 7.2: on 2 November golden gets chargesCreated 1 and refetches.
-		test("refetches Subscriptions, Transactions, payees and Budgets", async () => {
+		test("refetches Subscriptions, Transactions, payees, Budgets and the Dashboard", async () => {
 			connection(true);
 			const calls = serve(() =>
 				answer({ chargesCreated: 1, pricesUpdated: true }),
@@ -236,7 +244,9 @@ describe("useBootCatchUp (root 5.2 step 5, F05 flow 7.2)", () => {
 			expect(seen.transactions.fetches()).toBe(1);
 			expect(seen.payees.fetches()).toBe(1);
 			expect(seen.budgets.fetches()).toBe(1);
+			expect(seen.dashboard.fetches()).toBe(1);
 			expect(seen.profile.fetches()).toBe(0);
+			expect(seen.layout.fetches()).toBe(0);
 		});
 
 		test("many charges refetch each read once", async () => {

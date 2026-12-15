@@ -47,7 +47,7 @@ const envelope = (status: number, code: string, fields?: Record<string, string>)
 	);
 
 describe("useOnboardingSubmit (BR-F02-08)", () => {
-	test("posts the values, then opens /transactions; busy stays on while it loads", async () => {
+	test("posts the values, then opens /dashboard; busy stays on while it loads", async () => {
 		const bodies: unknown[] = [];
 		network.use(
 			http.post(PROFILE, async ({ request }) => {
@@ -58,7 +58,7 @@ describe("useOnboardingSubmit (BR-F02-08)", () => {
 		const { result, navigate } = setup();
 		await act(() => result.current.submit(VALUES));
 		expect(bodies).toEqual([VALUES]);
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("/transactions");
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/dashboard");
 		expect(result.current.busy).toBe(true);
 	});
 

@@ -11,7 +11,7 @@ import { TextLink } from "@/components/navigation/TextLink";
 import { cn } from "@/lib/cn";
 import { isGoalType } from "@/lib/transactions/model";
 import { usePayeeHistory } from "../hooks/usePayeeHistory";
-import { type LabelLocale, signedMinor } from "../lib/labels";
+import { type LabelLocale, signedMinor } from "@/lib/transactions/labels";
 import {
 	DETAIL_HINT,
 	detailRows,

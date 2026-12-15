@@ -253,3 +253,24 @@ export function writeFilterQuery(
 
 	return pairs.map(([name, value]) => `${name}=${value}`).join("&");
 }
+
+/** The list parameters a link or read that ignores them is written with: all defaults, so none
+ * of them reaches the URL (BR-F03-33). */
+export const DEFAULT_LIST: ListParams = {
+	sort: DEFAULT_SORT,
+	dir: DEFAULT_DIR,
+	group: defaultGroup(DEFAULT_SORT),
+};
+
+/**
+ * The Transactions page filtered to `filter` (root 6.9): the link every other page's "open
+ * these in Transactions" is, so each writes the same canonical query (BR-F03-33). An empty
+ * filter is the page itself.
+ */
+export function transactionsHref(
+	filter: TransactionFilter,
+	currency: CurrencyCode,
+): string {
+	const query = writeFilterQuery(filter, DEFAULT_LIST, { currency });
+	return query === "" ? "/transactions" : `/transactions?${query}`;
+}

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
-import type { LabelLocale } from "../../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import { CHECK_A_SUMMARY } from "../../lib/__tests__/fixtures";
 import { PanelSummary } from "../PanelSummary";
 

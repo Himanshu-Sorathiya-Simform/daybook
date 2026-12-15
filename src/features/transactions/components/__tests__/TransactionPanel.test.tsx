@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite
 
 import { renderInApp } from "@/components/app/__tests__/helpers";
 import { ok, route } from "../../hooks/__tests__/helpers";
-import type { LabelLocale } from "../../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import type { PanelSelection } from "../../lib/panel";
 import { CHECK_A_SUMMARY, row } from "../../lib/__tests__/fixtures";
 import { TransactionPanel, type TransactionPanelProps } from "../TransactionPanel";
