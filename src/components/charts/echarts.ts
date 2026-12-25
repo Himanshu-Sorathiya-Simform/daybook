@@ -1,12 +1,6 @@
 import { BarChart, LineChart } from "echarts/charts";
 import { AriaComponent, GridComponent, TooltipComponent } from "echarts/components";
-import {
-	type EChartsCoreOption,
-	type EChartsType,
-	init,
-	registerTheme,
-	use as registerParts,
-} from "echarts/core";
+import { registerTheme, use as registerParts } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 
 import { chartTheme } from "@/lib/charts/theme";
@@ -35,5 +29,5 @@ const font =
 registerTheme(CHART_THEME_NAMES.light, chartTheme("light", font));
 registerTheme(CHART_THEME_NAMES.dark, chartTheme("dark", font));
 
-export { init };
-export type { EChartsCoreOption, EChartsType };
+export { init } from "echarts/core";
+export type { EChartsCoreOption, EChartsType } from "echarts/core";

@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "@/lib/compare";
 import {
 	COPY_NAME,
 	copyOfOverview,
@@ -48,11 +49,7 @@ export function pillsOf(
 ): { id: string; name: string }[] {
 	const own = liveViews(views)
 		.map(({ id, name }) => ({ id, name }))
-		.sort((a, b) =>
-			a.id < b.id ? -1
-			: a.id > b.id ? 1
-			: 0,
-		);
+		.sort((a, b) => compareCodeUnits(a.id, b.id));
 	const { id, name } = overviewView();
 	return [{ id, name }, ...own];
 }
@@ -209,12 +206,10 @@ export function pendingViews(
 ): ScreenView[] {
 	return views
 		.filter((view) => synced[view.id] !== view.changedAt)
-		.sort((a, b) =>
-			a.changedAt < b.changedAt ? -1
-			: a.changedAt > b.changedAt ? 1
-			: a.id < b.id ? -1
-			: a.id > b.id ? 1
-			: 0,
+		.sort(
+			(a, b) =>
+				compareCodeUnits(a.changedAt, b.changedAt)
+				|| compareCodeUnits(a.id, b.id),
 		);
 }
 

@@ -71,7 +71,7 @@ describe("the group and its days (BR-F08-30)", () => {
 				days: Array.from({ length }, () => 0),
 				cap: null,
 			});
-			const group = container.querySelector<HTMLElement>('[role="group"]');
+			const group = container.querySelector<HTMLElement>("fieldset");
 			expect(group?.style.gridTemplateColumns).toBe(
 				`repeat(${length}, minmax(0, 1fr))`,
 			);

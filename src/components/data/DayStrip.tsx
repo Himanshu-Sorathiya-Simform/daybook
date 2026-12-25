@@ -69,7 +69,7 @@ export function DayStrip({
 	ref,
 	className,
 }: Readonly<DayStripProps>) {
-	const root = useRef<HTMLDivElement>(null);
+	const root = useRef<HTMLFieldSetElement>(null);
 	const count = days.length;
 	const last = Math.min(today ?? count, count);
 	const scale = cap ?? Math.max(1, ...days.filter((out) => out > 0));
@@ -87,7 +87,7 @@ export function DayStrip({
 	};
 	useImperativeHandle(ref, () => ({ focus }));
 
-	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+	const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
 		if (event.key === "Escape") {
 			if (selected !== null) {
 				event.stopPropagation();
@@ -95,7 +95,7 @@ export function DayStrip({
 			}
 			return;
 		}
-		const from = Number((event.target as HTMLElement).dataset["day"]);
+		const from = Number(event.currentTarget.dataset["day"]);
 		if (!Number.isInteger(from)) return;
 		const target = {
 			ArrowLeft: Math.max(1, from - 1),
@@ -126,14 +126,11 @@ export function DayStrip({
 					className="bg-line absolute right-0 h-[1.5px]"
 				/>
 			)}
-			{/* The group carries the arrow keys of its buttons. */}
-			<div
+			<fieldset
 				ref={root}
-				role="group"
 				aria-label={label}
-				onKeyDown={onKeyDown}
 				style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
-				className="relative grid gap-1"
+				className="relative grid min-w-0 gap-1"
 			>
 				{days.map((out, index) => {
 					const day = index + 1;
@@ -226,13 +223,14 @@ export function DayStrip({
 							aria-pressed={isSelected}
 							aria-label={dayName(day, out)}
 							onClick={() => onSelect(day)}
+							onKeyDown={onKeyDown}
 							className="focus-visible:focus-ring flex min-w-0 cursor-pointer flex-col rounded-[3px] outline-none"
 						>
 							{content}
 						</button>
 					);
 				})}
-			</div>
+			</fieldset>
 		</div>
 	);
 }

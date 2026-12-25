@@ -29,6 +29,15 @@ import { ViewPills } from "./ViewPills";
 import { WidgetToolbar } from "./WidgetToolbar";
 import { WidgetGrid } from "./WidgetGrid";
 
+/** Why the month cannot be shown, `null` when nothing is wrong (BR-F08-33, D-656). */
+function loadFailure(
+	isError: boolean,
+	waiting: boolean,
+): "error" | "offline" | null {
+	if (isError) return "error";
+	return waiting ? "offline" : null;
+}
+
 export type DashboardPageProps = {
 	/** The profile's formats and its today, from the server render (TIME-5). */
 	locale: PageLocale;
@@ -65,10 +74,7 @@ export function DashboardPage({
 	// A read waiting for a connection, with nothing saved to show, is told apart from one that
 	// failed: offline there is nothing to retry (D-656).
 	const waiting = !data && query.fetchStatus === "paused";
-	const failure =
-		query.isError ? ("error" as const)
-		: waiting ? ("offline" as const)
-		: null;
+	const failure = loadFailure(query.isError, waiting);
 	const announcement = useMonthAnnouncement(url.month, locale.dateLocale);
 	// Daily or Pace stays while the page is open, across months, and starts on Daily after a
 	// reload (BR-F08-29, D-651). The summary below is remounted for each month, so it is kept here.

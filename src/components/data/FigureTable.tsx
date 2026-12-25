@@ -31,8 +31,7 @@ export function FigureTable({
 	className,
 }: Readonly<FigureTableProps>) {
 	return (
-		<div
-			role="region"
+		<section
 			aria-label={caption}
 			tabIndex={0}
 			className="focus-visible:focus-ring rounded-control outline-none"
@@ -78,6 +77,6 @@ export function FigureTable({
 					))}
 				</tbody>
 			</table>
-		</div>
+		</section>
 	);
 }

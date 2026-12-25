@@ -49,12 +49,8 @@ export function WidgetGrid({
 }: Readonly<WidgetGridProps>) {
 	const [ref, width] = useElementWidth<HTMLDivElement>();
 	const wide = useWideWindow(initialWide);
-	const columns =
-		(
-			width === null ? wide : width >= WIDE_GRID_WIDTH
-		) ?
-			WIDE_COLUMNS
-		:	1;
+	const isWide = width === null ? wide : width >= WIDE_GRID_WIDTH;
+	const columns = isWide ? WIDE_COLUMNS : 1;
 	// Customize mode in one column makes room above each widget for its toolbar (D-664).
 	const room = editing && columns === 1;
 	const { placements, height } = placeWidgets(widgets, columns, { room });

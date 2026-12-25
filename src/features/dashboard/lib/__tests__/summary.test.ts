@@ -99,13 +99,13 @@ describe("dayOuts (BR-F08-30)", () => {
 
 describe("todayOfMonth (BR-F08-30)", () => {
 	test("the current month's today is the profile's day", () => {
-		expect(todayOfMonth(true, "2026-11-02")).toBe(2);
-		expect(todayOfMonth(true, "2026-11-30")).toBe(30);
-		expect(todayOfMonth(true, "2026-11-01")).toBe(1);
+		expect(todayOfMonth({ partial: true }, "2026-11-02")).toBe(2);
+		expect(todayOfMonth({ partial: true }, "2026-11-30")).toBe(30);
+		expect(todayOfMonth({ partial: true }, "2026-11-01")).toBe(1);
 	});
 
 	test("a past month has none, so every day is chosen", () => {
-		expect(todayOfMonth(false, "2026-11-02")).toBeUndefined();
+		expect(todayOfMonth({ partial: false }, "2026-11-02")).toBeUndefined();
 	});
 });
 

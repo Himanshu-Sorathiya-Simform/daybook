@@ -72,6 +72,8 @@ export function CategoryBars({
 						item.minor > 0 ?
 							Math.max(MIN_SHARE, (item.minor / largest) * 100)
 						:	0;
+					const labelProps =
+						item.label ? { "aria-label": item.label } : {};
 					const content = (
 						<>
 							<span className="min-w-0 overflow-hidden">
@@ -103,9 +105,7 @@ export function CategoryBars({
 							{item.href ?
 								<AriaLink
 									href={item.href}
-									{...(item.label ?
-										{ "aria-label": item.label }
-									:	{})}
+									{...labelProps}
 									className={cn(
 										CATEGORY_ROW,
 										CATEGORY_ROW_HEIGHT,

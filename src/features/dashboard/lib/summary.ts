@@ -1,5 +1,6 @@
 import { firstDayOf, lastDayOf, type Month } from "@/lib/budgets/months";
 import type { CurrencyCode } from "@/lib/currency";
+import type { DashboardAnswer } from "@/lib/dashboard/answers";
 import { type DailyOut, daysInMonth } from "@/lib/dashboard/figures";
 import { transactionsHref } from "@/lib/transactions/url";
 
@@ -18,10 +19,13 @@ export function dayOuts(daily: readonly DailyOut[], month: Month): number[] {
 	return outs;
 }
 
-/** The day of the month that is today, in the current month only (`partial`), else
- * `undefined`: a past month has no later days. `today` is the profile's date. */
-export function todayOfMonth(partial: boolean, today: string): number | undefined {
-	return partial ? Number(today.slice(8, 10)) : undefined;
+/** The day of the month that is today, in the current month only (the answer is `partial`),
+ * else `undefined`: a past month has no later days. `today` is the profile's date. */
+export function todayOfMonth(
+	data: Pick<DashboardAnswer, "partial">,
+	today: string,
+): number | undefined {
+	return data.partial ? dayOfDate(today) : undefined;
 }
 
 /** `YYYY-MM-DD` for day `day` of `month`. */

@@ -28,6 +28,40 @@ export function CategoriesWidget({ data, locale }: Readonly<CategoriesWidgetProp
 	const monthName = formatMonth(data.month, locale, "long");
 	const items = categoryBars(data);
 	const empty = items.length === 0;
+
+	const body = () => {
+		if (empty) {
+			return (
+				<EmptyState
+					compact
+					title={noSpendingIn(monthName)}
+				/>
+			);
+		}
+		if (asTable) {
+			return (
+				<FigureTable
+					caption={categoryTableCaption(monthName)}
+					columns={[
+						WIDGET_TEXT.category,
+						WIDGET_TEXT.spent,
+						WIDGET_TEXT.share,
+					]}
+					rows={categoryRows(data.categories, locale)}
+				/>
+			);
+		}
+		return (
+			<CategoryBars
+				items={items}
+				currency={locale.currency}
+				numberLocale={locale.numberLocale}
+				totalLabel={WIDGET_TEXT.total}
+				negativeNote={DASHBOARD_MESSAGES.refundsExceeded}
+			/>
+		);
+	};
+
 	return (
 		<WidgetFrame
 			title={widgetTitle("categories")}
@@ -47,29 +81,7 @@ export function CategoriesWidget({ data, locale }: Readonly<CategoriesWidgetProp
 					),
 				})}
 		>
-			{empty ?
-				<EmptyState
-					compact
-					title={noSpendingIn(monthName)}
-				/>
-			: asTable ?
-				<FigureTable
-					caption={categoryTableCaption(monthName)}
-					columns={[
-						WIDGET_TEXT.category,
-						WIDGET_TEXT.spent,
-						WIDGET_TEXT.share,
-					]}
-					rows={categoryRows(data.categories, locale)}
-				/>
-			:	<CategoryBars
-					items={items}
-					currency={locale.currency}
-					numberLocale={locale.numberLocale}
-					totalLabel={WIDGET_TEXT.total}
-					negativeNote={DASHBOARD_MESSAGES.refundsExceeded}
-				/>
-			}
+			{body()}
 		</WidgetFrame>
 	);
 }

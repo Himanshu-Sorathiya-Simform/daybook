@@ -36,6 +36,16 @@ export type ViewPillsProps = {
 	className?: string;
 };
 
+/** The reason New view rests that shows under the pills, or `null`. */
+function restingReason(
+	editing: boolean,
+	atLimit: boolean,
+	offline: boolean,
+): string | null {
+	if (offline && !editing) return DASHBOARD_MESSAGES.offlineSave;
+	return atLimit ? DASHBOARD_MESSAGES.tooManyViews : null;
+}
+
 /**
  * The view pills above the grid (BR-F08-27): Overview and the user's own views, the shown one
  * filled, then "+ New view", the dashed pill that makes a view of the user's own, as Transactions'
@@ -61,10 +71,7 @@ export function ViewPills({
 	// view is never left half edited (D-661). New view also rests at the limit, and offline. The
 	// bar says why offline while it is open, so the reason shows here only when it is not.
 	const newViewResting = editing || atLimit || offline;
-	const reasonText =
-		offline && !editing ? DASHBOARD_MESSAGES.offlineSave
-		: atLimit ? DASHBOARD_MESSAGES.tooManyViews
-		: null;
+	const reasonText = restingReason(editing, atLimit, offline);
 	const customize = useRef<HTMLDivElement>(null);
 	const newView = useRef<HTMLButtonElement>(null);
 	useEffect(() => {

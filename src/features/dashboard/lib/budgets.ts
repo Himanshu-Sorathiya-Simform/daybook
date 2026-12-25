@@ -65,7 +65,7 @@ export function budgetsTodayShare(
 	data: Pick<DashboardAnswer, "month" | "partial">,
 	today: string,
 ): number | undefined {
-	const day = todayOfMonth(data.partial, today);
+	const day = todayOfMonth(data, today);
 	return day === undefined ? undefined : day / daysInMonth(data.month);
 }
 
@@ -100,7 +100,8 @@ export function notBudgetedLine(
 		)
 		.join(", ");
 	const more = unbudgeted.length - NOT_BUDGETED_NAMED;
-	return `Not budgeted: ${named}${more > 0 ? ` and ${more} more` : ""}`;
+	const rest = more > 0 ? ` and ${more} more` : "";
+	return `Not budgeted: ${named}${rest}`;
 }
 
 /** The Budgets page for the month, for "View all" and "Add a Budget" (BR-F08-09). */

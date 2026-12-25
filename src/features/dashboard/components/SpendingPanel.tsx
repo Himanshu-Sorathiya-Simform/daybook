@@ -52,7 +52,7 @@ export function SpendingPanel({
 	const strip = useRef<DayStripHandle>(null);
 	const wrapper = useRef<HTMLDivElement>(null);
 	const outs = dayOuts(daily, month);
-	const today = todayOfMonth(data.partial, locale.today);
+	const today = todayOfMonth(data, locale.today);
 	// The last day a Transaction can be recorded on: today in the current month.
 	const last = today ?? outs.length;
 	const label = monthLabel(formatMonth(month, locale), data.partial);
