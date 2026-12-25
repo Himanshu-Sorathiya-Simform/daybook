@@ -21,6 +21,7 @@ import {
 	pill,
 	pills,
 	selectedPill,
+	settleSaves,
 	sizeWidget,
 	startMyView,
 	storedViews,
@@ -49,6 +50,8 @@ test("+ New view, move, resize and hide, Done: one save, the same view first aft
 	browser,
 }) => {
 	test.slow();
+	// The page's clock jumps past the save's wait, so the test does not sit through it.
+	await page.clock.install();
 	await userWithGolden(page, OCTOBER);
 	const writes = layoutWrites(page);
 	await expect(selectedPill(page)).toHaveText("Overview");
@@ -79,7 +82,7 @@ test("+ New view, move, resize and hide, Done: one save, the same view first aft
 
 	// One send for all the edits, a second after the last (BR-F08-22).
 	await expectWrites(writes, 1);
-	await page.waitForTimeout(2500);
+	await settleSaves(page, 2500);
 	expect(writes).toHaveLength(1);
 	const [write] = writes;
 	expect(write!.status).toBe(200);
@@ -166,6 +169,8 @@ test("each send has its own Idempotency-Key and carries only the views that chan
 test("opening and closing Customize with no edit, and switching pills, send nothing", async ({
 	page,
 }) => {
+	// The page's clock jumps past the save's wait, so the test does not sit through it.
+	await page.clock.install();
 	await userWithGolden(page, OCTOBER);
 	const writes = layoutWrites(page);
 	const sent = layoutRequests(page);
@@ -175,7 +180,7 @@ test("opening and closing Customize with no edit, and switching pills, send noth
 	await done(page).click();
 	await pill(page, "Overview").click();
 	await pill(page, "My view").click();
-	await page.waitForTimeout(2500);
+	await settleSaves(page, 2500);
 	expect(sent).toHaveLength(1);
 });
 
@@ -277,13 +282,15 @@ test("Cancel on a view just made discards it, and nothing of it stays on the ser
 	page,
 }) => {
 	test.slow();
+	// The page's clock jumps past the save's wait, so the test does not sit through it.
+	await page.clock.install();
 	await userWithGolden(page, OCTOBER);
 	await startMyView(page);
 	await button(page, "Cancel").click();
 	await expect(notice(page, "New view discarded.")).toBeVisible();
 	await expect(pill(page, "My view")).toHaveCount(0);
 	await expect(selectedPill(page)).toHaveText("Overview");
-	await page.waitForTimeout(2500);
+	await settleSaves(page, 2500);
 	expect(await storedViews(page)).toEqual([]);
 	await open(page, OCTOBER);
 	await expect(pill(page, "My view")).toHaveCount(0);

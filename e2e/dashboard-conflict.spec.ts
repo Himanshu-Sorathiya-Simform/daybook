@@ -18,6 +18,7 @@ import {
 	OVERVIEW_ORDER,
 	pill,
 	selectedPill,
+	settleSaves,
 	storedViews,
 	widgetOrder,
 } from "./dashboard";
@@ -77,7 +78,7 @@ test("an older change from a device whose clock is behind loses, and the page sh
 		hidden: false,
 	});
 	// No further send follows: the screen now is what the server holds.
-	await page.waitForTimeout(2500);
+	await settleSaves(page, 2500);
 	expect(writes).toHaveLength(2);
 });
 
@@ -118,7 +119,7 @@ test("a view deleted on another device, edited here with an older clock, leaves 
 	await expect(pill(page, "My view")).toHaveCount(0);
 	await expect(editingBar(page)).toHaveCount(0);
 	expect(await widgetOrder(page)).toEqual(OVERVIEW_ORDER);
-	await page.waitForTimeout(2500);
+	await settleSaves(page, 2500);
 	expect(writes).toHaveLength(2);
 });
 
@@ -164,6 +165,8 @@ test("a failed save shows the toast and the page goes back to the views the serv
 	page,
 }) => {
 	test.slow();
+	// The page's clock jumps past the save's wait and any retry, so the test does not sit through it.
+	await page.clock.install();
 	await userWithGolden(page, OCTOBER);
 	const requests = layoutRequests(page);
 	await page.route("**/api/layout", (route) =>
@@ -189,7 +192,7 @@ test("a failed save shows the toast and the page goes back to the views the serv
 	await expect(editingBar(page)).toHaveCount(0);
 	expect(await storedViews(page)).toEqual([]);
 	// The failure is not retried by itself.
-	await page.waitForTimeout(3000);
+	await settleSaves(page, 3000);
 	expect(requests).toHaveLength(1);
 
 	await page.unroute("**/api/layout");

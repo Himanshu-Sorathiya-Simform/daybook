@@ -18,6 +18,7 @@ import {
 	OVERVIEW_ORDER,
 	pill,
 	selectedPill,
+	settleSaves,
 	startMyView,
 	storedViews,
 	toolbar,
@@ -154,6 +155,8 @@ test("offline, Done leaves Customize and keeps the edits on screen, and they are
 	context,
 }) => {
 	test.slow();
+	// The page's clock jumps past the save's wait, so the test does not sit through it.
+	await page.clock.install();
 	await userWithGolden(page, OCTOBER);
 	const writes = layoutWrites(page);
 	await makeView(page);
@@ -168,7 +171,7 @@ test("offline, Done leaves Customize and keeps the edits on screen, and they are
 		await expect(box(page, "investments")).toHaveCount(0);
 		await expect(page.getByText(OFFLINE)).toBeVisible();
 		// Nothing is sent while there is no connection, well past the one second's wait.
-		await page.waitForTimeout(2500);
+		await settleSaves(page, 2500);
 		expect(writes).toHaveLength(1);
 	} finally {
 		await context.setOffline(false);
@@ -189,6 +192,8 @@ test("an edit made, then the connection lost inside the second's wait, sends not
 	context,
 }) => {
 	test.slow();
+	// The page's clock jumps past the save's wait, so the test does not sit through it.
+	await page.clock.install();
 	await userWithGolden(page, OCTOBER);
 	const writes = layoutWrites(page);
 	const sent = layoutRequests(page);
@@ -199,13 +204,13 @@ test("an edit made, then the connection lost inside the second's wait, sends not
 	await hideWidget(page, "Coming up");
 	await context.setOffline(true);
 	try {
-		await page.waitForTimeout(3000);
+		await settleSaves(page, 3000);
 		expect(sent).toHaveLength(1);
 	} finally {
 		await context.setOffline(false);
 	}
 	await expectWrites(writes, 2);
-	await page.waitForTimeout(2500);
+	await settleSaves(page, 2500);
 	expect(sent).toHaveLength(2);
 	await expect
 		.poll(async () =>

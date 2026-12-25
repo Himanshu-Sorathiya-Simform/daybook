@@ -19,25 +19,26 @@ describe("useMonthAnnouncement (F08 flow 7.2)", () => {
 		expect(result.current).toBe("October 2026");
 	});
 
-	test("each change announces its own month", () => {
+	test.each<[string, string[], string]>([
+		[
+			"each change announces its own month",
+			["2026-10", "2025-12"],
+			"December 2025",
+		],
+		[
+			"the same month again changes nothing",
+			["2026-10", "2026-10"],
+			"October 2026",
+		],
+		[
+			"going back to the first month announces it",
+			["2026-10", "2026-11"],
+			"November 2026",
+		],
+	])("%s", (_name, months, announced) => {
 		const { result, rerender } = render("2026-11");
-		rerender({ month: "2026-10", dateLocale: "en-IN" });
-		rerender({ month: "2025-12", dateLocale: "en-IN" });
-		expect(result.current).toBe("December 2025");
-	});
-
-	test("the same month again changes nothing", () => {
-		const { result, rerender } = render("2026-11");
-		rerender({ month: "2026-10", dateLocale: "en-IN" });
-		rerender({ month: "2026-10", dateLocale: "en-IN" });
-		expect(result.current).toBe("October 2026");
-	});
-
-	test("going back to the first month announces it", () => {
-		const { result, rerender } = render("2026-11");
-		rerender({ month: "2026-10", dateLocale: "en-IN" });
-		rerender({ month: "2026-11", dateLocale: "en-IN" });
-		expect(result.current).toBe("November 2026");
+		for (const month of months) rerender({ month, dateLocale: "en-IN" });
+		expect(result.current).toBe(announced);
 	});
 
 	test("the month is written in the profile's date locale", () => {

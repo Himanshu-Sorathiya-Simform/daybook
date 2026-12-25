@@ -158,22 +158,27 @@ describe("View as table's rows (BR-F08-12)", () => {
 describe("what a press on a bar opens (BR-F08-12, AC-F08-33)", () => {
 	const { opens } = incomeExpensesView(dashboardAnswer(), IN);
 
-	test("the Income bar of October opens October's income Transactions", () => {
-		expect(opens({ seriesIndex: 0, dataIndex: 11 })).toBe(
+	test.each([
+		[
+			"the Income bar of October opens October's income Transactions",
+			0,
+			11,
 			"/transactions?from=2026-10-01&to=2026-10-31&type=income",
-		);
-	});
-
-	test("the Spending bar of September opens September's expenses and refunds", () => {
-		expect(opens({ seriesIndex: 1, dataIndex: 10 })).toBe(
+		],
+		[
+			"the Spending bar of September opens September's expenses and refunds",
+			1,
+			10,
 			"/transactions?from=2026-09-01&to=2026-09-30&type=expense,refund",
-		);
-	});
-
-	test("a month with nothing is still a link, to an empty list", () => {
-		expect(opens({ seriesIndex: 0, dataIndex: 0 })).toBe(
+		],
+		[
+			"a month with nothing is still a link, to an empty list",
+			0,
+			0,
 			"/transactions?from=2025-11-01&to=2025-11-30&type=income",
-		);
+		],
+	])("%s", (_name, seriesIndex, dataIndex, href) => {
+		expect(opens({ seriesIndex, dataIndex })).toBe(href);
 	});
 
 	test("a mark that is no month opens nothing", () => {

@@ -69,40 +69,37 @@ describe("the title and the month control (BR-F08-01)", () => {
 });
 
 describe("the arrows (BR-F08-01, AC-F08-25)", () => {
-	test("both work in the middle of the range", () => {
-		renderHeader({ month: "2026-10" });
-		expect(isDisabled(previous())).toBe(false);
-		expect(isDisabled(next())).toBe(false);
-	});
-
-	test("Previous stops at the first month with a Transaction", () => {
-		renderHeader({ month: "2026-09" });
-		expect(isDisabled(previous())).toBe(true);
-		expect(isDisabled(next())).toBe(false);
-	});
-
-	test("Next stops at the current month", () => {
-		renderHeader({ month: "2026-11" });
-		expect(isDisabled(next())).toBe(true);
-		expect(isDisabled(previous())).toBe(false);
-	});
-
-	test("a user with one month of data has neither", () => {
-		renderHeader({ month: "2026-11", earliest: "2026-11" });
-		expect(isDisabled(previous())).toBe(true);
-		expect(isDisabled(next())).toBe(true);
-	});
-
-	test("a month before the first Transaction can go forward only (D-645)", () => {
-		renderHeader({ month: "2026-08" });
-		expect(isDisabled(previous())).toBe(true);
-		expect(isDisabled(next())).toBe(false);
-	});
-
-	test("without an answer to say where the first month is, Previous waits", () => {
-		renderHeader({ earliest: null, months: undefined });
-		expect(isDisabled(previous())).toBe(true);
-		expect(isDisabled(next())).toBe(false);
+	test.each<[string, Partial<DashboardHeaderProps>, boolean, boolean]>([
+		["both work in the middle of the range", { month: "2026-10" }, false, false],
+		[
+			"Previous stops at the first month with a Transaction",
+			{ month: "2026-09" },
+			true,
+			false,
+		],
+		["Next stops at the current month", { month: "2026-11" }, false, true],
+		[
+			"a user with one month of data has neither",
+			{ month: "2026-11", earliest: "2026-11" },
+			true,
+			true,
+		],
+		[
+			"a month before the first Transaction can go forward only (D-645)",
+			{ month: "2026-08" },
+			true,
+			false,
+		],
+		[
+			"without an answer to say where the first month is, Previous waits",
+			{ earliest: null, months: undefined },
+			true,
+			false,
+		],
+	])("%s", (_name, props, previousRests, nextRests) => {
+		renderHeader(props);
+		expect(isDisabled(previous())).toBe(previousRests);
+		expect(isDisabled(next())).toBe(nextRests);
 	});
 
 	test("Previous asks for the month before, and Next the month after", async () => {

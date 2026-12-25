@@ -19,15 +19,12 @@ async function renderUrl(
 }
 
 describe("reading the URL (BR-F08-01)", () => {
-	test("no month is the current month, with no notice and no history call", async () => {
-		const { result, calls } = await renderUrl("");
-		expect(result.current.month).toBe(CURRENT);
-		expect(result.current.notice).toBe(false);
-		expect(calls).toEqual([]);
-	});
-
-	test("an empty month counts as absent, with no notice (D-458)", async () => {
-		const { result, calls } = await renderUrl("?month=");
+	test.each([
+		["no month is the current month", ""],
+		["an empty month counts as absent (D-458)", "?month="],
+		["a link naming the current month is kept as it is", "?month=2026-11"],
+	])("%s, with no notice and no history call", async (_name, search) => {
+		const { result, calls } = await renderUrl(search);
 		expect(result.current.month).toBe(CURRENT);
 		expect(result.current.notice).toBe(false);
 		expect(calls).toEqual([]);
@@ -47,13 +44,6 @@ describe("reading the URL (BR-F08-01)", () => {
 	test("a month before the first Transaction shows, with no notice", async () => {
 		const { result, calls } = await renderUrl("?month=2026-08");
 		expect(result.current.month).toBe("2026-08");
-		expect(result.current.notice).toBe(false);
-		expect(calls).toEqual([]);
-	});
-
-	test("a link naming the current month is kept as it is", async () => {
-		const { result, calls } = await renderUrl("?month=2026-11");
-		expect(result.current.month).toBe(CURRENT);
 		expect(result.current.notice).toBe(false);
 		expect(calls).toEqual([]);
 	});

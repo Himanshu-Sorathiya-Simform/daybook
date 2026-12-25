@@ -41,9 +41,7 @@ export const box = (page: Page, id: string) => page.locator(`[data-widget="${id}
 export const widgetOrder = (page: Page): Promise<string[]> =>
 	page
 		.locator("[data-widget]")
-		.evaluateAll((boxes) =>
-			boxes.map((each) => each.getAttribute("data-widget")!),
-		);
+		.evaluateAll((boxes) => boxes.map((each) => each.dataset["widget"]!));
 
 /** A widget's toolbar in Customize mode, "Budgets layout". */
 export const toolbar = (page: Page, title: string) =>
@@ -148,12 +146,15 @@ export async function storedViews(page: Page) {
 	return data.views;
 }
 
+/** The window of a desktop device. */
+const DESKTOP = { width: 1440, height: 1000 };
+
 /** Another device of the same user: a context holding the page's session and no cookie of the
  * device (the view cookie, the wide cookie). */
 export async function secondDevice(
 	browser: Browser,
 	page: Page,
-	viewport = { width: 1440, height: 1000 },
+	viewport = DESKTOP,
 ) {
 	const context = await browser.newContext({
 		storageState: await page.context().storageState(),
@@ -189,6 +190,31 @@ export async function startMyView(page: Page) {
 /** Waits until a `PUT /api/layout` has been answered, `count` in all. */
 export async function expectWrites(writes: readonly LayoutWrite[], count: number) {
 	await expect.poll(() => writes.length, { timeout: 15_000 }).toBe(count);
+}
+
+/** Lets the page's clock run `ms` ahead, past the save's one-second wait and whatever follows
+ * it, then waits for the network to go quiet: a send that was due has been made and answered
+ * when this returns, so the caller can count them without sitting through the wait. The clock
+ * must be installed before the edit (`page.clock.install()` or `setFixedTime`), or the wait is
+ * not on it. */
+export async function settleSaves(page: Page, ms: number) {
+	await page.clock.runFor(ms);
+	await page.waitForLoadState("networkidle");
+}
+
+/** Waits until every transition and animation on the page that ends has finished: a move or a
+ * resize slides for 260 ms (BR-F08-25). One that was cancelled by the next counts as finished. */
+export async function motionDone(page: Page) {
+	await page.evaluate(() =>
+		Promise.all(
+			document
+				.getAnimations()
+				.filter((animation) =>
+					Number.isFinite(animation.effect?.getComputedTiming().endTime),
+				)
+				.map((animation) => animation.finished.catch(() => undefined)),
+		),
+	);
 }
 
 /** The buttons of a widget's toolbar in Customize mode (BR-F08-25). */

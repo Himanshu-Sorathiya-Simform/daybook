@@ -10,6 +10,7 @@ import {
 	makeView,
 	moveEarlier,
 	moveLater,
+	motionDone,
 	OCTOBER,
 	sizeWidget,
 	toolbar,
@@ -111,7 +112,7 @@ test("opening a day, switching the strip, a month, and Customize's moves, sizes,
 		return worstInteraction(page, async () => {
 			if (run % 2 === 0) await moveEarlier(page, "Budgets");
 			else await moveLater(page, "Budgets");
-			await page.waitForTimeout(300);
+			await motionDone(page);
 		});
 	});
 	results["resize a widget"] = await repeat(async (run) => {

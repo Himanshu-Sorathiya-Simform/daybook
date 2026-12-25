@@ -129,23 +129,26 @@ describe("netSplit (BR-F08-08, D-25)", () => {
 		expect(split).toMatchObject({ toGoalsShare: 700000 / 5383200 });
 	});
 
-	test("nothing to Goals is an empty share", () => {
-		expect(netSplit(5383200, 0)).toEqual({ kind: "split", toGoalsShare: 0 });
-	});
-
-	test("withdrawals from Goals, a negative To Goals, draw no accent", () => {
-		expect(netSplit(5383200, -100000)).toEqual({
+	test.each([
+		["nothing to Goals is an empty share", 5383200, 0, 0],
+		[
+			"withdrawals from Goals, a negative To Goals, draw no accent",
+			5383200,
+			-100000,
+			0,
+		],
+		[
+			"Goals taking more than the month saved cap at the whole bar",
+			500000,
+			700000,
+			1,
+		],
+		["all of net savings to Goals is the whole bar", 700000, 700000, 1],
+	])("%s", (_name, net, toGoals, share) => {
+		expect(netSplit(net, toGoals)).toEqual({
 			kind: "split",
-			toGoalsShare: 0,
+			toGoalsShare: share,
 		});
-	});
-
-	test("Goals taking more than the month saved cap at the whole bar", () => {
-		expect(netSplit(500000, 700000)).toEqual({ kind: "split", toGoalsShare: 1 });
-	});
-
-	test("all of net savings to Goals is the whole bar", () => {
-		expect(netSplit(700000, 700000)).toEqual({ kind: "split", toGoalsShare: 1 });
 	});
 
 	test("net savings of zero is an empty split, not a divide by zero", () => {
