@@ -3,7 +3,7 @@
 import { type AnyFieldApi, revalidateLogic, useForm } from "@tanstack/react-form";
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useHotkey } from "@tanstack/react-hotkeys";
+import { useFormatForAria, useHotkey } from "@tanstack/react-hotkeys";
 
 import { Button } from "@/components/actions/Button";
 import { FormAlert } from "@/components/feedback/FormAlert";
@@ -79,6 +79,21 @@ export type EntryDialogProps = {
 
 /** Saves from anywhere in the dialog, text fields included (BR-F03-52). */
 const SAVE_KEY = "Mod+Enter";
+
+/** `SAVE_KEY`, registered from inside the dialog, whose hotkey scope rests every shortcut
+ * outside it (D-671). It listens before the fields' own handlers: a category tile's label takes
+ * Enter, Ctrl or not, as a press of its own and stops it there. */
+function SaveShortcut({
+	onSave,
+	enabled,
+}: Readonly<{ onSave: () => void; enabled: boolean }>) {
+	useHotkey(SAVE_KEY, onSave, {
+		enabled,
+		capture: true,
+		meta: { name: "Save", group: "Forms" },
+	});
+	return null;
+}
 
 /**
  * The entry dialog (BR-F03-48, BR-F03-75, BR-F03-77): Type, Amount (focused), Payee, Category,
@@ -230,13 +245,7 @@ export function EntryDialog({
 		else onClose();
 	};
 
-	// It listens before the fields' own handlers: a category tile's label takes Enter, Ctrl or
-	// not, as a press of its own and stops it there.
-	useHotkey(SAVE_KEY, () => save("save"), {
-		enabled: isOpen && !confirming && conflict === null && !deleting,
-		capture: true,
-	});
-
+	const formatForAria = useFormatForAria();
 	const fill = useEntryPayeeFill({
 		typeNow: () => form.getFieldValue("type"),
 		setType: (type) => form.setFieldValue("type", type),
@@ -292,6 +301,7 @@ export function EntryDialog({
 						<Button
 							isDisabled={!online}
 							isPending={busy}
+							keyShortcuts={formatForAria(SAVE_KEY)}
 							onPress={() => save("save")}
 						>
 							Save
@@ -299,6 +309,10 @@ export function EntryDialog({
 					</>
 				}
 			>
+				<SaveShortcut
+					onSave={() => save("save")}
+					enabled={isOpen && !confirming && conflict === null && !deleting}
+				/>
 				<form
 					ref={formRef}
 					noValidate
