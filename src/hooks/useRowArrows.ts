@@ -68,6 +68,12 @@ export function useRowArrows<T = string>({
 	const inside = { ...keys, target: holder, capture: true, ignoreInputs: false };
 	useHotkey("ArrowDown", run(1), inside);
 	useHotkey("ArrowUp", run(-1), inside);
-	useHotkey("ArrowDown", run(1), keys);
-	useHotkey("ArrowUp", run(-1), keys);
+	useHotkey("ArrowDown", run(1), {
+		...keys,
+		meta: { name: "Next row", group: "Lists" },
+	});
+	useHotkey("ArrowUp", run(-1), {
+		...keys,
+		meta: { name: "Previous row", group: "Lists" },
+	});
 }

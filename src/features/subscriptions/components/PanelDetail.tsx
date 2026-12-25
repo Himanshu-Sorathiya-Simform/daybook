@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatForAria, useSuspendCharacterKeys } from "@tanstack/react-hotkeys";
 import { Pause, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -24,6 +25,7 @@ import {
 	statusBox,
 	TIMELINE_PREVIEW,
 } from "../lib/panel";
+import { keysFor } from "../lib/menu";
 import type { SubscriptionItem } from "../lib/types";
 import { ChargesRetry } from "./ChargesRetry";
 import { ChargeTimeline } from "./ChargeTimeline";
@@ -70,6 +72,8 @@ export function PanelDetail({
 	notice = null,
 	className,
 }: Readonly<PanelDetailProps>) {
+	const formatForAria = useFormatForAria();
+	const [singleKeysOff] = useSuspendCharacterKeys();
 	const charges = useSubscriptionCharges(item.id);
 	const [showAll, setShowAll] = useState(false);
 	// A marked date past the first 7 lines opens the rest, until Show fewer is pressed for it.
@@ -204,6 +208,7 @@ export function PanelDetail({
 					variant="row"
 					className="self-start"
 					onPress={() => onAction("edit")}
+					keyShortcuts={formatForAria("E")}
 				>
 					{PANEL_TEXT.addNote}
 				</Button>
@@ -227,13 +232,16 @@ export function PanelDetail({
 							key={entry.action}
 							variant={entry.variant}
 							onPress={() => onAction(entry.action)}
+							keyShortcuts={formatForAria(keysFor(entry.action))}
 						>
 							{entry.label}
 						</Button>
 					))}
 				</div>
 			)}
-			<p className="text-caption text-ink-3">{keysHint(item, formats)}</p>
+			<p className="text-caption text-ink-3">
+				{keysHint(item, formats, !singleKeysOff)}
+			</p>
 		</div>
 	);
 }

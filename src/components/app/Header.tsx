@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatForAria, useSuspendCharacterKeys } from "@tanstack/react-hotkeys";
 import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -21,6 +22,8 @@ export type HeaderProps = {
  * it with their features (D-504).
  */
 export function Header({ onAdd, children, className }: Readonly<HeaderProps>) {
+	const formatForAria = useFormatForAria();
+	const [singleKeysOff] = useSuspendCharacterKeys();
 	return (
 		<header
 			className={cn(
@@ -32,7 +35,8 @@ export function Header({ onAdd, children, className }: Readonly<HeaderProps>) {
 			<span className="flex-1" />
 			<Button
 				icon={Plus}
-				shortcut="N"
+				shortcut={singleKeysOff ? undefined : "N"}
+				keyShortcuts={formatForAria("N")}
 				onPress={onAdd}
 				className="max-md:hidden"
 			>

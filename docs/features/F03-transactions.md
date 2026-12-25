@@ -482,7 +482,7 @@ A view's `filter` holds the filter object's fields with these differences from t
 
 **Keyboard**
 
-- **BR-F03-52** Shortcuts run through TanStack Hotkeys (D-171) and do nothing while a text field has focus. The list has no type-to-find, so a letter on a focused row is only ever a shortcut; the search box finds a payee (D-536). Enter, `E`, `D` and Delete do nothing on a Transaction of a read-only Goal (BR-F03-50).
+- **BR-F03-52** Shortcuts run through TanStack Hotkeys (D-171) and do nothing while a text field has focus, except Ctrl or Cmd+Enter in the dialog. Dialogs, held keys and the single-key switch follow NFR-13. The list has no type-to-find, so a letter on a focused row is only ever a shortcut; the search box finds a payee (D-536). Enter, `E`, `D` and Delete do nothing on a Transaction of a read-only Goal (BR-F03-50).
 
     | Key                 | Where              | Does                                                                                                    |
     | ------------------- | ------------------ | ------------------------------------------------------------------------------------------------------- |

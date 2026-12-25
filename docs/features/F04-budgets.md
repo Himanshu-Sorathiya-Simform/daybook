@@ -266,6 +266,7 @@ Examples in this spec write amounts without the currency symbol and months as `e
     - Escape clears the selection and closes the month grid;
     - L opens Change limit for a selected row with a Budget record; S opens Stop budgeting for a selected Budget; Delete or Backspace opens the Delete confirmation for a selected Budget or Not active one, as the panel's buttons offer them (D-573);
     - N opens a new Transaction (F03).
+    - A held S, Delete or Backspace acts once, and with single keys off the hint names no letter (NFR-13).
 
 **Server**
 

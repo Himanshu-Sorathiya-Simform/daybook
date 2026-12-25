@@ -1,5 +1,7 @@
 import { useHotkey } from "@tanstack/react-hotkeys";
 
+import { DELETE_KEYS } from "@/lib/shortcut-keys";
+
 import type { ExpenseCategory } from "@/lib/budgets/model";
 
 export type BudgetShortcutsOptions = {
@@ -31,13 +33,24 @@ export function useBudgetShortcuts({
 		enabled: selected !== null,
 		ignoreInputs: true,
 		ignoreDefaultPrevented: true,
+		meta: { name: "Clear the selection", group: "Budgets" },
 	});
 	// Each is on only while the selection has a record, which needs a selection.
 	const onSelected = (act: (category: ExpenseCategory) => void) => () => {
 		if (selected !== null) act(selected);
 	};
-	useHotkey("L", onSelected(onChangeLimit), { enabled: keys.changeLimit });
-	useHotkey("S", onSelected(onStop), { enabled: keys.stop });
-	useHotkey("Delete", onSelected(onDelete), { enabled: keys.remove });
-	useHotkey("Backspace", onSelected(onDelete), { enabled: keys.remove });
+	useHotkey("L", onSelected(onChangeLimit), {
+		enabled: keys.changeLimit,
+		meta: { name: "Change the limit", group: "Budgets" },
+	});
+	useHotkey("S", onSelected(onStop), {
+		enabled: keys.stop,
+		requireReset: true,
+		meta: { name: "Stop budgeting", group: "Budgets" },
+	});
+	useHotkey(DELETE_KEYS, onSelected(onDelete), {
+		enabled: keys.remove,
+		requireReset: true,
+		meta: { name: "Delete the Budget", group: "Budgets" },
+	});
 }

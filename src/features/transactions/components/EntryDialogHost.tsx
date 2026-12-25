@@ -92,7 +92,10 @@ export function EntryDialogHost({
 	});
 
 	useAddSlot(api.openNew);
-	useHotkey("N", () => api.openNew(), { enabled: !isOpen });
+	useHotkey("N", () => api.openNew(), {
+		enabled: !isOpen,
+		meta: { name: "Add a Transaction", group: "Anywhere" },
+	});
 
 	const close = () => {
 		opened.current = false;
