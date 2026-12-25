@@ -124,11 +124,15 @@ export function selectionKeys(subject: PanelSubject): {
 /** The hint under a selection's actions, naming only the keys that act on it: "L to change
  * limit · S to stop · Delete to delete", then "Up and down arrows move" only in the docked
  * panel, since the drawer holds focus, and "Esc to close" (BR-F04-30, D-571, D-573). */
-export function detailHint(subject: PanelSubject, isDocked: boolean): string {
+export function detailHint(
+	subject: PanelSubject,
+	isDocked: boolean,
+	letters = true,
+): string {
 	const keys = selectionKeys(subject);
 	return [
-		keys.changeLimit && "L to change limit",
-		keys.stop && "S to stop",
+		letters && keys.changeLimit && "L to change limit",
+		letters && keys.stop && "S to stop",
 		keys.remove && "Delete to delete",
 		isDocked && "Up and down arrows move",
 		"Esc to close",

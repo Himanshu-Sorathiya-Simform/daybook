@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, UserRound } from "lucide-react";
+import { Keyboard, LogOut, UserRound } from "lucide-react";
 import {
 	Button as AriaButton,
 	Header as AriaHeader,
@@ -18,6 +18,8 @@ export type UserMenuProps = {
 	name: string;
 	email: string;
 	onLogout: () => void;
+	/** Opens the keyboard shortcuts dialog (D-676). */
+	onShortcuts?: () => void;
 	/** While a logout runs, Log out takes no second press (D-515). */
 	loggingOut?: boolean;
 	className?: string;
@@ -33,6 +35,7 @@ export function UserMenu({
 	name,
 	email,
 	onLogout,
+	onShortcuts,
 	loggingOut = false,
 	className,
 }: Readonly<UserMenuProps>) {
@@ -76,6 +79,19 @@ export function UserMenu({
 								{email}
 							</span>
 						</AriaHeader>
+						{onShortcuts && (
+							<AriaMenuItem
+								textValue="Keyboard shortcuts"
+								onAction={onShortcuts}
+								className="text-label text-ink focus:bg-soft flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2.5 outline-none max-md:min-h-11"
+							>
+								<Keyboard
+									aria-hidden="true"
+									className="size-4"
+								/>
+								Keyboard shortcuts
+							</AriaMenuItem>
+						)}
 						<AriaMenuItem
 							textValue="Log out"
 							isDisabled={loggingOut}

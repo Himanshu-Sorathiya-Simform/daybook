@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { LabelLocale } from "@/lib/transactions/labels";
 import {
 	categoryBars,
-	DETAIL_HINT,
+	detailHint,
 	detailDate,
 	detailRows,
 	detailSource,
@@ -60,9 +60,13 @@ describe("PANEL_TEXT (F03 section 8)", () => {
 	});
 
 	test("the detail hint names every key", () => {
-		expect(DETAIL_HINT).toBe(
+		expect(detailHint(true)).toBe(
 			"E to edit · D to duplicate · Delete to delete · Esc to close",
 		);
+	});
+
+	test("with single keys off it names no letter (D-672)", () => {
+		expect(detailHint(false)).toBe("Delete to delete · Esc to close");
 	});
 });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import {
@@ -12,11 +13,14 @@ import { type AddSlot, AddSlotContext } from "@/hooks/useAddSlot";
 import { useBootCatchUp } from "@/hooks/useBootCatchUp";
 import { useLogout } from "@/hooks/useLogout";
 import { useMe } from "@/hooks/useMe";
+import { SHORTCUTS_COOKIE, writeDeviceCookie } from "@/lib/device-cookies";
 import { writeSidebarChoice } from "@/lib/sidebar";
 import { BottomBar } from "./BottomBar";
 import { Header } from "./Header";
+import { NavShortcuts } from "./NavShortcuts";
 import { SessionCheck } from "./SessionCheck";
 import { SessionExpiredBanner } from "./SessionExpiredBanner";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 import { Sidebar } from "./Sidebar";
 import { UserMenu } from "./UserMenu";
 
@@ -32,8 +36,18 @@ export type AppShellProps = {
 	rail: boolean;
 	/** The login screen an offline logout leaves in this tab (D-502, D-515). */
 	loggedOut: ReactNode;
+	/** Whether this device has single-key shortcuts on, from its cookie (D-672). */
+	shortcutsOn?: boolean;
 	children: ReactNode;
 };
+
+/** `?` opens the shortcut list; the account menu does too, for when single keys are off. */
+function HelpShortcut({ onOpen }: Readonly<{ onOpen: () => void }>) {
+	useHotkey({ key: "?" }, onOpen, {
+		meta: { name: "Show this list", group: "Anywhere" },
+	});
+	return null;
+}
 
 /**
  * The frame of every logged-in page (root section 4): the session check and its banner, the
@@ -48,8 +62,11 @@ export function AppShell({
 	dateLocale,
 	rail: railAtLoad,
 	loggedOut,
+	shortcutsOn: onAtLoad = true,
 	children,
 }: Readonly<AppShellProps>) {
+	const [shortcutsOn, setShortcutsOn] = useState(onAtLoad);
+	const [helpOpen, setHelpOpen] = useState(false);
 	const pathname = usePathname();
 	const router = useRouter();
 	const [rail, setRail] = useState(railAtLoad);
@@ -73,51 +90,66 @@ export function AppShell({
 	return (
 		<AriaI18nProvider locale={dateLocale}>
 			<AriaRouterProvider navigate={(path) => router.push(path)}>
-				<AddSlotContext value={slot}>
-					<SessionCheck />
-					<a
-						href="#content"
-						className="bg-page text-label text-ink rounded-control sr-only z-50 px-3 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-					>
-						Skip to content
-					</a>
-					{/* Signing out ends the session first, and that is no expiry to warn about. */}
-					{logout === "idle" && <SessionExpiredBanner />}
-					<div className="bg-page flex min-h-dvh">
-						<Sidebar
-							pathname={pathname}
-							rail={rail}
-							onRailChange={(next) => {
-								setRail(next);
-								writeSidebarChoice(next);
-							}}
-							className="max-md:hidden"
+				<HotkeysProvider
+					suspendCharacterKeys={!shortcutsOn}
+					onSuspendCharacterKeysChange={(off) => {
+						setShortcutsOn(!off);
+						writeDeviceCookie(SHORTCUTS_COOKIE, off ? "off" : "on");
+					}}
+				>
+					<AddSlotContext value={slot}>
+						<SessionCheck />
+						<NavShortcuts />
+						<HelpShortcut onOpen={() => setHelpOpen(true)} />
+						<ShortcutsDialog
+							isOpen={helpOpen}
+							onOpenChange={setHelpOpen}
 						/>
-						<div className="flex min-w-0 flex-1 flex-col">
-							<Header onAdd={add}>
-								<UserMenu
-									name={shown.name}
-									email={shown.email}
-									loggingOut={logout === "running"}
-									onLogout={() => void startLogout()}
-								/>
-							</Header>
-							<main
-								id="content"
-								tabIndex={-1}
-								className="flex-1 outline-none max-md:pb-(--bottom-bar-height)"
-							>
-								{children}
-							</main>
+						<a
+							href="#content"
+							className="bg-page text-label text-ink rounded-control sr-only z-50 px-3 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+						>
+							Skip to content
+						</a>
+						{/* Signing out ends the session first, and that is no expiry to warn about. */}
+						{logout === "idle" && <SessionExpiredBanner />}
+						<div className="bg-page flex min-h-dvh">
+							<Sidebar
+								pathname={pathname}
+								rail={rail}
+								onRailChange={(next) => {
+									setRail(next);
+									writeSidebarChoice(next);
+								}}
+								className="max-md:hidden"
+							/>
+							<div className="flex min-w-0 flex-1 flex-col">
+								<Header onAdd={add}>
+									<UserMenu
+										name={shown.name}
+										email={shown.email}
+										loggingOut={logout === "running"}
+										onLogout={() => void startLogout()}
+										onShortcuts={() => setHelpOpen(true)}
+									/>
+								</Header>
+								<main
+									id="content"
+									tabIndex={-1}
+									className="flex-1 outline-none max-md:pb-(--bottom-bar-height)"
+								>
+									{children}
+								</main>
+							</div>
 						</div>
-					</div>
-					<BottomBar
-						pathname={pathname}
-						onAdd={add}
-						className="md:hidden"
-					/>
-					<Toaster />
-				</AddSlotContext>
+						<BottomBar
+							pathname={pathname}
+							onAdd={add}
+							className="md:hidden"
+						/>
+						<Toaster />
+					</AddSlotContext>
+				</HotkeysProvider>
 			</AriaRouterProvider>
 		</AriaI18nProvider>
 	);

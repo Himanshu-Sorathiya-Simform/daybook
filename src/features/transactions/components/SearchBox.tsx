@@ -2,7 +2,7 @@
 
 import { useDebouncer } from "@tanstack/react-pacer";
 import { useId, useRef, useState } from "react";
-import { useHotkey } from "@tanstack/react-hotkeys";
+import { useHotkey, useSuspendCharacterKeys } from "@tanstack/react-hotkeys";
 
 import { SearchField } from "@/components/forms/SearchField";
 import { cn } from "@/lib/cn";
@@ -78,7 +78,10 @@ export function SearchBox({
 	const debouncer = useDebouncer(settle, { wait: SEARCH_COMMIT_MS });
 
 	// Offline the box is disabled, so the key focuses nothing.
-	useHotkey("/", () => input.current?.focus());
+	useHotkey("/", () => input.current?.focus(), {
+		meta: { name: "Search Transactions", group: "Transactions" },
+	});
+	const [singleKeysOff] = useSuspendCharacterKeys();
 
 	return (
 		<div className={cn("flex min-w-0 flex-col gap-1", className)}>
@@ -86,7 +89,7 @@ export function SearchBox({
 				label="Search Transactions"
 				placeholder="Search payee, note or amount"
 				disabledPlaceholder={FILTER_TEXT.searchOffline}
-				shortcut="/"
+				{...(singleKeysOff ? {} : { shortcut: "/" })}
 				inputRef={input}
 				value={draft}
 				maxLength={100}

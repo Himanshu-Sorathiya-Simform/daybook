@@ -49,13 +49,18 @@ export const PANEL_TEXT = {
 export function keysHint(
 	item: Pick<SubscriptionItem, "status" | "nextDueOn">,
 	f: Formats,
+	letters = true,
 ): string {
 	return [
-		"E to edit",
-		...shortcutHints(item, f),
+		letters && "E to edit",
+		...shortcutHints(item, f).filter(
+			(hint) => letters || hint.startsWith("Delete "),
+		),
 		"Up and down arrows move",
 		"Esc to close",
-	].join(" · ");
+	]
+		.filter(Boolean)
+		.join(" · ");
 }
 
 export type CategoryCost = {

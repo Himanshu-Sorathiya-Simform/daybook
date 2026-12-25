@@ -1,8 +1,10 @@
 "use client";
 
+import { useFormatForAria, useSuspendCharacterKeys } from "@tanstack/react-hotkeys";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { DELETE_KEYS } from "@/lib/shortcut-keys";
 import { Button } from "@/components/actions/Button";
 import { IconButton } from "@/components/actions/IconButton";
 import { CategoryTag } from "@/components/data/CategoryTag";
@@ -84,6 +86,8 @@ export function BudgetPanelDetail({
 	notice,
 	className,
 }: Readonly<BudgetPanelDetailProps>) {
+	const formatForAria = useFormatForAria();
+	const [singleKeysOff] = useSuspendCharacterKeys();
 	const history = useBudgetHistory(category, month);
 	const payees = useBudgetPayees(category, month, formats.currency);
 	const fetching = (query: { isPending: boolean; fetchStatus: string }) =>
@@ -161,6 +165,7 @@ export function BudgetPanelDetail({
 				<>
 					<Button
 						onPress={onChangeLimit}
+						keyShortcuts={formatForAria("L")}
 						className="flex-1 justify-center"
 					>
 						{PANEL_TEXT.changeLimit}
@@ -168,12 +173,14 @@ export function BudgetPanelDetail({
 					<Button
 						variant="secondary"
 						onPress={onStop}
+						keyShortcuts={formatForAria("S")}
 					>
 						{PANEL_TEXT.stop}
 					</Button>
 					<Button
 						variant="danger"
 						onPress={onDelete}
+						keyShortcuts={formatForAria(DELETE_KEYS)}
 					>
 						{PANEL_TEXT.delete}
 					</Button>
@@ -190,6 +197,7 @@ export function BudgetPanelDetail({
 					</Button>
 				:	<Button
 						onPress={onChangeLimit}
+						keyShortcuts={formatForAria("L")}
 						className="flex-1 justify-center"
 					>
 						{PANEL_TEXT.changeLimit}
@@ -199,6 +207,7 @@ export function BudgetPanelDetail({
 			<>
 				<Button
 					onPress={onChangeLimit}
+					keyShortcuts={formatForAria("L")}
 					className="flex-1 justify-center"
 				>
 					{PANEL_TEXT.changeLimit}
@@ -206,6 +215,7 @@ export function BudgetPanelDetail({
 				<Button
 					variant="danger"
 					onPress={onDelete}
+					keyShortcuts={formatForAria(DELETE_KEYS)}
 				>
 					{PANEL_TEXT.delete}
 				</Button>
@@ -278,7 +288,7 @@ export function BudgetPanelDetail({
 			<div className="flex flex-wrap gap-2">{actions()}</div>
 			{subject ?
 				<p className="text-caption text-ink-3">
-					{detailHint(subject, isDocked)}
+					{detailHint(subject, isDocked, !singleKeysOff)}
 				</p>
 			:	<LineSkeleton
 					size="caption"
