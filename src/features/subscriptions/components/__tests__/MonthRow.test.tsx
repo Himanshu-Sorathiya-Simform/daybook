@@ -203,25 +203,13 @@ describe("MonthRow (BR-F05-38)", () => {
 		);
 	});
 
-	test("with nothing to come the fill is the whole track", () => {
-		setup({
-			rows: [{ month: "2026-11", chargedMinor: 100, expectedMinor: 0 }],
-		});
-		expect(fill(/^November 2026/)!.style.width).toBe("100%");
-	});
-
-	test("with nothing charged yet the fill is empty", () => {
-		setup({
-			rows: [{ month: "2026-11", chargedMinor: 0, expectedMinor: 100 }],
-		});
-		expect(fill(/^November 2026/)!.style.width).toBe("0%");
-	});
-
-	test("a month with nothing charged or expected has an empty track", () => {
-		setup({
-			rows: [{ month: "2026-11", chargedMinor: 0, expectedMinor: 0 }],
-		});
-		expect(fill(/^November 2026/)!.style.width).toBe("0%");
+	test.each<[string, number, number, string]>([
+		["with nothing to come the fill is the whole track", 100, 0, "100%"],
+		["with nothing charged yet the fill is empty", 0, 100, "0%"],
+		["a month with nothing charged or expected has an empty track", 0, 0, "0%"],
+	])("%s", (_name, chargedMinor, expectedMinor, width) => {
+		setup({ rows: [{ month: "2026-11", chargedMinor, expectedMinor }] });
+		expect(fill(/^November 2026/)!.style.width).toBe(width);
 	});
 
 	test("the bar says nothing to a screen reader; the month's name does", () => {

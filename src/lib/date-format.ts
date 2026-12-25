@@ -110,6 +110,17 @@ export function formatTime(
 	}).format(new Date(instant));
 }
 
+/** "as of 2:05 pm" beside the title while offline, once a page's data has loaded (root 7.3);
+ * `null` online, or when nothing has loaded. `updatedAt` is the load's time in milliseconds. */
+export function asOfText(
+	online: boolean,
+	updatedAt: number,
+	formats: { dateLocale: string; timezone: string },
+): string | null {
+	if (online || updatedAt <= 0) return null;
+	return `as of ${formatTime(new Date(updatedAt), formats)}`;
+}
+
 /** How a month reads: F02's Month "October 2026", the short "Oct 2026", the name alone
  * "October", or the short name "Oct" (`en-IN`). */
 export type MonthStyle = "long" | "short" | "name" | "shortName";
@@ -134,6 +145,12 @@ export function formatMonth(
 		...MONTH_OPTIONS[style],
 		timeZone: "UTC",
 	}).format(asInstant(`${month}-15`));
+}
+
+/** "November 2026 · to date" for the current month, else "October 2026" (PER-3): the month
+ * control's label on the Dashboard and Budgets pages. `monthName` is `formatMonth`'s. */
+export function monthLabel(monthName: string, isCurrent: boolean): string {
+	return isCurrent ? `${monthName} · to date` : monthName;
 }
 
 /** A year in `dateLocale`, "2026", or "2026年" for `ja-JP`. */

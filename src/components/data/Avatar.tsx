@@ -41,6 +41,33 @@ export function Avatar({
 	const color = categoryColor(goal ? "salary" : category);
 	const letters = goal ? "" : initials(payee);
 	const CategoryIcon = CATEGORY_ICONS[category];
+	const mark = () => {
+		if (goal) {
+			return (
+				<PiggyBank
+					className={sizes[size].icon}
+					style={{ color }}
+				/>
+			);
+		}
+		if (letters) {
+			// Drawn from the attribute, so the letters are no text of the row: a link that is
+			// named by a label must hold its visible words in the name (WCAG 2.5.3), and these
+			// are decoration.
+			return (
+				<span
+					data-initials={letters}
+					className="before:content-[attr(data-initials)]"
+				/>
+			);
+		}
+		return (
+			<CategoryIcon
+				className={sizes[size].icon}
+				style={{ color }}
+			/>
+		);
+	};
 	return (
 		<span
 			aria-hidden="true"
@@ -52,18 +79,7 @@ export function Avatar({
 			)}
 			style={{ background: `color-mix(in oklab, ${color} 16%, var(--page))` }}
 		>
-			{goal ?
-				<PiggyBank
-					className={sizes[size].icon}
-					style={{ color }}
-				/>
-			:	letters || (
-					<CategoryIcon
-						className={sizes[size].icon}
-						style={{ color }}
-					/>
-				)
-			}
+			{mark()}
 		</span>
 	);
 }

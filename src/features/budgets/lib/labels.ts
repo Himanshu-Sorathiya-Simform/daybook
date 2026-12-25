@@ -1,65 +1,32 @@
 import {
-	type InactiveStatus,
-	type LimitSource,
-	type ScheduleEntry,
-	STATE_LABELS,
-	type StateLabel,
-	stateLabel,
+	headline,
+	moneyOf as money,
+	percentOf,
+	type Formats,
+} from "@/lib/budgets/labels";
+import type {
+	InactiveStatus,
+	LimitSource,
+	ScheduleEntry,
+	StateLabel,
 } from "@/lib/budgets/model";
 import { lastDayOf, type Month } from "@/lib/budgets/months";
-import type { CurrencyCode } from "@/lib/currency";
 import { formatMonth } from "@/lib/date-format";
-import { formatMoney, formatPercent } from "@/lib/money";
 
-/** What the page writes figures and months with: the profile's formats (MON-4, BR-F02-19). */
-export type Formats = {
-	currency: CurrencyCode;
-	numberLocale: string;
-	dateLocale: string;
-};
-
-const money = (minor: number, f: Formats) =>
-	formatMoney(minor, f.currency, f.numberLocale);
-
-/** Tenths of a percent with one decimal, "124.4%" (BR-F04-08). */
-export const percentOf = (tenths: number, f: Formats) =>
-	formatPercent(tenths, 1000, f.numberLocale);
+/** The row labels are shared with the Dashboard's Budgets widget, so they live in
+ * `src/lib/budgets/labels`; the page's other words stay here. */
+export {
+	type Formats,
+	headline,
+	percentOf,
+	rowFigures,
+	spentOfLimit,
+	STATE_TONES,
+} from "@/lib/budgets/labels";
 
 const short = (month: Month, f: Formats) => formatMonth(month, f, "short");
 const long = (month: Month, f: Formats) => formatMonth(month, f, "long");
 const name = (month: Month, f: Formats) => formatMonth(month, f, "name");
-
-/** The text colour of a state: over in the over colour, At limit and Nearing limit in the
- * warning colour, On track plain (BR-F04-16). The words always say it too. */
-export const STATE_TONES = {
-	over: "text-neg",
-	at: "text-warn",
-	warning: "text-warn",
-	ok: "text-ink",
-} as const satisfies Record<StateLabel, string>;
-
-/** A row's headline: "Over by ₹1,220.00" past the limit, else "₹950.00 left" (BR-F04-16). */
-export function headline(remainingMinor: number, f: Formats): string {
-	return remainingMinor < 0 ?
-			`Over by ${money(-remainingMinor, f)}`
-		:	`${money(remainingMinor, f)} left`;
-}
-
-type RowFigures = {
-	spentMinor: number;
-	limitMinor: number;
-	utilizationTenths: number;
-};
-
-/** "₹6,220.00 of ₹5,000.00 · 124.4%", the start of a row's figures (BR-F04-16). */
-export function spentOfLimit(row: RowFigures, f: Formats): string {
-	return `${money(row.spentMinor, f)} of ${money(row.limitMinor, f)} · ${percentOf(row.utilizationTenths, f)}`;
-}
-
-/** "₹6,220.00 of ₹5,000.00 · 124.4% · Over budget": the state in words (BR-F04-16). */
-export function rowFigures(row: RowFigures, f: Formats): string {
-	return `${spentOfLimit(row, f)} · ${STATE_LABELS[stateLabel(row.utilizationTenths)]}`;
-}
 
 /** What decides a row's limit, then the next schedule entry: "₹5,000.00 from Oct 2026", or
  * "One-month limit for Oct 2026", followed by ", then ₹7,000.00 from Dec 2026" or ", then

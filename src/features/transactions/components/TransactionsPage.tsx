@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Banner } from "@/components/feedback/Banner";
+import { InvalidLinkNotice } from "@/components/feedback/InvalidLinkNotice";
 import { showToast } from "@/components/feedback/showToast";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useOnline } from "@/hooks/useOnline";
@@ -29,9 +29,8 @@ import { useTransactionSummary } from "../hooks/useTransactionSummary";
 import { useTransactionShortcuts } from "../hooks/useTransactionShortcuts";
 import { useTransactionsUrl } from "../hooks/useTransactionsUrl";
 import { ENTRY_TEXT } from "../lib/entry";
-import type { LabelLocale } from "../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import type { TransactionAnswer } from "../lib/types";
-import { TRANSACTIONS_TEXT } from "../lib/messages";
 import { withCategoryToggled } from "../lib/panel";
 import { FilterBar } from "./FilterBar";
 import { HeaderTotals } from "./HeaderTotals";
@@ -198,16 +197,7 @@ export function TransactionsPage({
 					count={summary.data?.count}
 					isOffline={!online}
 				/>
-				{url.notice && (
-					<Banner
-						kind="info"
-						action="Dismiss"
-						className="rounded-section border"
-						onAction={url.dismissNotice}
-					>
-						{TRANSACTIONS_TEXT.invalidLink}
-					</Banner>
-				)}
+				{url.notice && <InvalidLinkNotice onDismiss={url.dismissNotice} />}
 				<HeaderTotals
 					summary={summary.data}
 					isError={

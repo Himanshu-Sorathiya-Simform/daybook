@@ -20,9 +20,10 @@ export type TransactionWrite =
  * - payees, their searches and histories;
  * - on a create or delete, the profile, whose currency lock counts Transactions;
  * - every Budgets read, whose spending a Transaction moves (F04 section 12);
+ * - every Dashboard read, whose figures all draw on Transactions (F08 section 12, D-295);
  * - every Subscriptions read, when a charge changed: an edit of a charge, or the delete of one
  *   with its tombstone (F03 section 12). A new manual row is no charge.
- * Goals, the dashboard, Analytics and Insights join when their roots exist. The answer settles
+ * Goals, Analytics and Insights join when their roots exist. The answer settles
  * once every refetch has.
  */
 export async function refreshAfterTransactionWrite(
@@ -50,6 +51,7 @@ export async function refreshAfterTransactionWrite(
 		}),
 		queryClient.invalidateQueries({ queryKey: payeeKeys.all }),
 		queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.budgets] }),
+		queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.dashboard] }),
 		charge ?
 			queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.subscriptions] })
 		:	undefined,

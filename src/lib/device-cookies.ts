@@ -1,3 +1,5 @@
+import { isUuid } from "@/lib/ids";
+
 /** One year, the life of the device cookies below (D-629). */
 export const DEVICE_COOKIE_MAX_AGE = 31_536_000;
 
@@ -5,6 +7,17 @@ export const DEVICE_COOKIE_MAX_AGE = 31_536_000;
  * below (D-512, D-629). The server reads it, so a page that draws one thing wide and another
  * narrow is drawn the way the device last showed it. */
 export const WIDE_COOKIE = "daybook_wide";
+
+/** The cookie that keeps the Dashboard view this device last showed: a view id, or `overview`
+ * (BR-F08-27, D-637). The browser writes it whenever the choice is known and the server reads it,
+ * so the first paint is the right view. */
+export const DASHBOARD_VIEW_COOKIE = "daybook_view_dashboard";
+
+/** What the server hands the Dashboard page of its view cookie (BR-F08-27): `overview` or a UUID,
+ * the two values the browser writes. Anything else, which a hand-edited or foreign cookie can be,
+ * is none, so the page shows Overview and a value of any size never reaches the page. */
+export const dashboardViewOf = (value: string | undefined): string | null =>
+	value === "overview" || isUuid(value) ? value : null;
 
 /** The cookie's value for a window class. */
 export const wideValue = (wide: boolean): "wide" | "narrow" =>

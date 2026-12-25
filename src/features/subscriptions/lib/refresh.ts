@@ -39,10 +39,12 @@ export function chargesChanged({
  * After a confirmed Subscription write, what F05 section 12 lists, among the areas built so
  * far (STATE-5):
  * - every Subscriptions read: the list, the months and the charge reads;
+ * - every Dashboard read, whose Coming up widget and monthly cost come from the Subscriptions
+ *   and whose figures from their charges (D-295);
  * - when charges changed, also every Transactions read, payees and every Budgets read;
  * - when the number of Subscriptions changed, the profile, whose currency lock counts them
  *   (BR-F02-14).
- * The dashboard, Insights and the demo status join when their roots exist. The answer settles
+ * Insights and the demo status join when their roots exist. The answer settles
  * once the page's own reads have refetched, so a write's notice never sits beside the figures
  * from before it.
  */
@@ -53,7 +55,10 @@ export async function refreshAfterSubscriptionWrite(
 	await Promise.all([
 		charges ?
 			refreshAfterChargeChange(queryClient)
-		:	queryClient.invalidateQueries({ queryKey: subscriptionKeys.all }),
+		:	Promise.all([
+				queryClient.invalidateQueries({ queryKey: subscriptionKeys.all }),
+				queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.dashboard] }),
+			]),
 		count ?
 			queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.profile] })
 		:	undefined,

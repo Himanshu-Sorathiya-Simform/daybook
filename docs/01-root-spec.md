@@ -491,7 +491,7 @@ The browser never touches the database. Every private read and write passes the 
     - Pending amounts appear as a separate annotation beside the confirmed number, and never trigger Budget alerts.
     - After a sync, the annotation stays until the affected queries have refetched.
 - **OFF-7** A rejected or conflicting item appears in the sync panel and on its row ("Not saved"). A rejected item offers Retry, Edit (for creates and edits) and Discard. A conflict offers Review, which shows both versions with Keep mine (resend against the current version) and Keep theirs (discard), and Discard (D-137, D-139; P1).
-- **OFF-8** The dashboard views are not write-queue items. A local copy with a `synced` flag for each view holds it until the server accepts it. The server keeps the later `changedAt` of each view, without a version check, so an old edit from a device that was offline never overwrites a newer one, or brings back a deleted view (F08, D-183, D-279).
+- **OFF-8** The dashboard views are not write-queue items. From M5 a local copy with a `synced` flag for each view holds it until the server accepts it; until then a view is saved online only (F08, D-641). The server keeps the later `changedAt` of each view, without a version check, so an old edit from a device that was offline never overwrites a newer one, or brings back a deleted view (F08, D-183, D-279).
 
 ### 7.6 Catch-up jobs
 

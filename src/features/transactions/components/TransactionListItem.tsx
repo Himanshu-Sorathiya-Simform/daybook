@@ -5,7 +5,7 @@ import { GridListItem as AriaGridListItem } from "react-aria-components";
 import { TransactionRow } from "@/components/data/TransactionRow";
 import { cn } from "@/lib/cn";
 import type { Group, Transaction } from "@/lib/transactions/model";
-import { type LabelLocale, rowDisplay, rowName } from "../lib/labels";
+import { type LabelLocale, rowDisplay, rowName } from "@/lib/transactions/labels";
 
 export type TransactionListItemProps = {
 	row: Transaction;

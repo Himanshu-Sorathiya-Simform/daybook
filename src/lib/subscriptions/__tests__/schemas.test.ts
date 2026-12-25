@@ -1245,18 +1245,21 @@ describe("the windows that need the clock (D-257, D-267, BR-P2-43)", () => {
 	});
 
 	describe("startDateWindow (D-257)", () => {
-		test("golden: from 2 Nov 2016 to 2 Nov 2027", () => {
-			expect(startDateWindow("2026-11-02")).toEqual({
-				min: "2016-11-02",
-				max: "2027-11-02",
-			});
-		});
-
-		test("a leap day clamps both ends", () => {
-			expect(startDateWindow("2028-02-29")).toEqual({
-				min: "2018-02-28",
-				max: "2029-02-28",
-			});
+		test.each([
+			[
+				"golden: from 2 Nov 2016 to 2 Nov 2027",
+				"2026-11-02",
+				"2016-11-02",
+				"2027-11-02",
+			],
+			[
+				"a leap day clamps both ends",
+				"2028-02-29",
+				"2018-02-28",
+				"2029-02-28",
+			],
+		])("%s", (_name, today, min, max) => {
+			expect(startDateWindow(today)).toEqual({ min, max });
 		});
 
 		test("the 31st clamps in a short month", () => {

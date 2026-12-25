@@ -1,16 +1,11 @@
 import type { ExpenseCategory } from "@/lib/budgets/model";
 import { firstDayOf, lastDayOf, type Month } from "@/lib/budgets/months";
 import type { CurrencyCode } from "@/lib/currency";
-import { DEFAULT_DIR, DEFAULT_SORT, defaultGroup } from "@/lib/transactions/model";
-import { type ListParams, writeFilterQuery } from "@/lib/transactions/url";
-
-/** The list parameters a link or read that ignores them is written with: all defaults, so
- * none of them reaches the URL (BR-F03-33). */
-const NO_LIST: ListParams = {
-	sort: DEFAULT_SORT,
-	dir: DEFAULT_DIR,
-	group: defaultGroup(DEFAULT_SORT),
-};
+import {
+	DEFAULT_LIST,
+	transactionsHref as filteredTransactionsHref,
+	writeFilterQuery,
+} from "@/lib/transactions/url";
 
 /** The month view, and a create (F04 section 11). */
 export const BUDGETS_PATH = "/api/budgets";
@@ -51,7 +46,7 @@ function categoryMonthQuery(
 ): string {
 	return writeFilterQuery(
 		{ from: firstDayOf(month), to: lastDayOf(month), cat: [category] },
-		NO_LIST,
+		DEFAULT_LIST,
 		{ currency },
 	);
 }
@@ -72,5 +67,8 @@ export function transactionsHref(
 	month: Month,
 	currency: CurrencyCode,
 ): string {
-	return `/transactions?${categoryMonthQuery(category, month, currency)}`;
+	return filteredTransactionsHref(
+		{ from: firstDayOf(month), to: lastDayOf(month), cat: [category] },
+		currency,
+	);
 }

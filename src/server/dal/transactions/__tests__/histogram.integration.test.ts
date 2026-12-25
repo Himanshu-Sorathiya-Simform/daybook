@@ -114,28 +114,31 @@ test("amounts of 1 and 99,999,999,999 give 34 edges in steps 1, 2, 5", async () 
 	expect(result.counts.reduce((sum, count) => sum + count, 0)).toBe(2);
 });
 
-test("an amount equal to an edge counts in the bucket it starts", async () => {
+test.each<[string, string, number, string, number[]]>([
+	[
+		"an amount equal to an edge counts in the bucket it starts",
+		"Edge",
+		80000,
+		"edge",
+		[80000, 100000],
+	],
+	[
+		"the largest amount any currency allows still has a bucket",
+		"Dinar",
+		999999999999,
+		"dinar",
+		[800000000000, 1000000000000],
+	],
+])("%s", async (_name, payee, amountMinor, q, edges) => {
 	const { result } = await asUser(golden.userId, async (tx) => {
 		await addExpense(tx, golden.userId, {
-			payee: "Edge",
-			amountMinor: 80000,
+			payee,
+			amountMinor,
 			occurredOn: "2026-11-02",
 		});
-		return amountHistogram(tx, goldenContext(golden.userId), { q: "edge" });
+		return amountHistogram(tx, goldenContext(golden.userId), { q });
 	});
-	expect(result).toEqual({ edges: [80000, 100000], counts: [1] });
-});
-
-test("the largest amount any currency allows still has a bucket", async () => {
-	const { result } = await asUser(golden.userId, async (tx) => {
-		await addExpense(tx, golden.userId, {
-			payee: "Dinar",
-			amountMinor: 999999999999,
-			occurredOn: "2026-11-02",
-		});
-		return amountHistogram(tx, goldenContext(golden.userId), { q: "dinar" });
-	});
-	expect(result).toEqual({ edges: [800000000000, 1000000000000], counts: [1] });
+	expect(result).toEqual({ edges, counts: [1] });
 });
 
 // T2: the filters the histogram honors, in other currencies, and under other users.

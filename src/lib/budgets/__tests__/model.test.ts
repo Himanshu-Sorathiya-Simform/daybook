@@ -244,42 +244,45 @@ describe("normalizeSchedule (BR-F04-05)", () => {
 });
 
 describe("setFrom (BR-F04-03, BR-F04-04)", () => {
-	// AC-F04-03: food at 7,000.00 from 2026-09 replaces the October entry.
-	test("replaces every entry from the month on with one", () => {
-		expect(setFrom(FOOD, "2026-09", 700000).schedule).toEqual([
-			entry("2026-09", 700000),
-		]);
-	});
-
-	test("adds an entry for a later month and keeps earlier ones", () => {
-		expect(setFrom(FOOD, "2026-12", 700000).schedule).toEqual([
-			...FOOD.schedule,
-			entry("2026-12", 700000),
-		]);
-	});
-
-	test("replaces an entry in its own month", () => {
-		expect(setFrom(FOOD, "2026-10", 450000).schedule).toEqual([
-			entry("2026-09", 600000),
-			entry("2026-10", 450000),
-		]);
-	});
-
-	test("a month before the first entry makes it the only one", () => {
-		expect(setFrom(FOOD, "2023-11", 400000).schedule).toEqual([
-			entry("2023-11", 400000),
-		]);
+	test.each([
+		// AC-F04-03: food at 7,000.00 from 2026-09 replaces the October entry.
+		[
+			"replaces every entry from the month on with one",
+			"2026-09",
+			700000,
+			[entry("2026-09", 700000)],
+		],
+		[
+			"adds an entry for a later month and keeps earlier ones",
+			"2026-12",
+			700000,
+			[...FOOD.schedule, entry("2026-12", 700000)],
+		],
+		[
+			"replaces an entry in its own month",
+			"2026-10",
+			450000,
+			[entry("2026-09", 600000), entry("2026-10", 450000)],
+		],
+		[
+			"a month before the first entry makes it the only one",
+			"2023-11",
+			400000,
+			[entry("2023-11", 400000)],
+		],
+		[
+			"going back to the previous entry's limit merges the two",
+			"2026-10",
+			600000,
+			[entry("2026-09", 600000)],
+		],
+	])("%s", (_name, month, limit, schedule) => {
+		expect(setFrom(FOOD, month, limit).schedule).toEqual(schedule);
 	});
 
 	// AC-F04-05: 5,000.00 from 2026-11 on a schedule already at 5,000.00 adds no entry.
 	test("a limit equal to the one in force adds nothing", () => {
 		expect(setFrom(FOOD, "2026-11", 500000)).toEqual(FOOD);
-	});
-
-	test("going back to the previous entry's limit merges the two", () => {
-		expect(setFrom(FOOD, "2026-10", 600000).schedule).toEqual([
-			entry("2026-09", 600000),
-		]);
 	});
 
 	// F04 section 5, Stopping.

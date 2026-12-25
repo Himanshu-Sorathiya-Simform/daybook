@@ -26,9 +26,12 @@ export async function signUp(page: Page, account: Account): Promise<void> {
 	await expect(page).toHaveURL("/onboarding");
 }
 
-/** Accepts onboarding's pre-filled answers and waits for the shell (F02 flow 7.1). */
+/** Accepts onboarding's pre-filled answers, waits for the Dashboard it opens (F02 flow 7.1),
+ * then opens `/transactions`, where the specs that use it work. */
 export async function onboard(page: Page): Promise<void> {
 	await page.getByRole("button", { name: "Start using Daybook" }).click();
+	await expect(page).toHaveURL("/dashboard");
+	await page.goto("/transactions");
 	await expect(page).toHaveURL("/transactions");
 }
 
@@ -40,11 +43,11 @@ export async function onboardedUser(page: Page, name?: string): Promise<Account>
 	return account;
 }
 
-/** Logs in through `/login`, waiting for `destination`. */
+/** Logs in through `/login`, waiting for `destination`: the Dashboard, where a login opens. */
 export async function logIn(
 	page: Page,
 	account: Account,
-	destination = "/transactions",
+	destination = "/dashboard",
 ): Promise<void> {
 	await page.goto("/login");
 	await page.getByLabel("Email").fill(account.email);

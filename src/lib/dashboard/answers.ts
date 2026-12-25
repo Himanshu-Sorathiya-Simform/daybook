@@ -6,6 +6,7 @@ import type { Transaction } from "@/lib/transactions/model";
 import type { NextRenewal } from "@/lib/subscriptions/answers";
 
 import type { BudgetCounts, DailyOut } from "./figures";
+import type { DashboardView } from "./views";
 
 /** `GET /api/dashboard?month=` (F08 section 15). Every money figure is an integer in the
  * currency's smallest unit (MON-1); `…Tenths` figures are tenths of a percent. Pending changes
@@ -100,3 +101,15 @@ export type DashboardInvestments = {
 	asOfPriceDate: string;
 	series: { date: string; valueMinor: number }[];
 };
+
+/** `GET /api/layout` (F08 section 11): the user's live views, normalized, oldest first.
+ * Overview is defined in code and is never in it. */
+export type LayoutAnswer = { views: DashboardView[] };
+
+/** What one view of a `PUT /api/layout` did (F08 section 11): applied, or not, and `limit` when
+ * the user's 5 views were the reason. */
+export type ViewResult = { id: string; applied: boolean; reason?: "limit" };
+
+/** `PUT /api/layout`: one result for each view sent, in the order sent, and the live views as
+ * stored after the writes (BR-F08-22). */
+export type LayoutWriteAnswer = { views: DashboardView[]; results: ViewResult[] };

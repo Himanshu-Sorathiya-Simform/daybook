@@ -4,7 +4,9 @@ import type { CurrencyCode } from "@/lib/currency";
 import type { FilterParam } from "@/lib/transactions/model";
 import {
 	checkQuery,
+	DEFAULT_LIST as SHARED_DEFAULT_LIST,
 	readFilterParams,
+	transactionsHref,
 	writeFilterQuery,
 	type ListParams,
 	type TransactionFilter,
@@ -25,19 +27,21 @@ function normalize(query: string, currency: CurrencyCode = "INR") {
 
 describe("normalizing a filter URL (BR-F03-33, BR-F03-34)", () => {
 	// AC-F03-15
-	test("dedupes a list and omits the default sort and direction", () => {
-		expect(normalize("cat=food,food&dir=desc&sort=date")).toEqual({
-			query: "cat=food",
-			invalid: [],
-		});
-	});
-
-	// AC-F03-15
-	test("drops both dates when from is after to", () => {
-		expect(normalize("from=2026-10-31&to=2026-10-01")).toEqual({
-			query: "",
-			invalid: ["from", "to"],
-		});
+	test.each([
+		[
+			"dedupes a list and omits the default sort and direction",
+			"cat=food,food&dir=desc&sort=date",
+			"cat=food",
+			[],
+		],
+		[
+			"drops both dates when from is after to",
+			"from=2026-10-31&to=2026-10-01",
+			"",
+			["from", "to"],
+		],
+	])("%s", (_name, search, query, invalid) => {
+		expect(normalize(search)).toEqual({ query, invalid });
 	});
 
 	// AC-F03-15
@@ -149,11 +153,33 @@ describe("normalizing a filter URL (BR-F03-33, BR-F03-34)", () => {
 
 	describe("grouping", () => {
 		// AC-F03-33
-		test("day grouping with the amount sort is dropped with the notice", () => {
-			expect(normalize("sort=amount&group=day")).toEqual({
-				query: "sort=amount",
-				invalid: ["group"],
-			});
+		test.each([
+			[
+				"day grouping with the amount sort is dropped with the notice",
+				"sort=amount&group=day",
+				"sort=amount",
+				["group"],
+			],
+			[
+				"payee grouping is kept with the amount sort",
+				"sort=amount&group=payee",
+				"sort=amount&group=payee",
+				[],
+			],
+			[
+				"an unknown group is dropped with the notice",
+				"group=week",
+				"",
+				["group"],
+			],
+			[
+				"no grouping with the date sort is kept",
+				"group=none",
+				"group=none",
+				[],
+			],
+		])("%s", (_name, search, query, invalid) => {
+			expect(normalize(search)).toEqual({ query, invalid });
 		});
 
 		// AC-F03-33
@@ -166,35 +192,11 @@ describe("normalizing a filter URL (BR-F03-33, BR-F03-34)", () => {
 		});
 
 		// AC-F03-33
-		test("payee grouping is kept with the amount sort", () => {
-			expect(normalize("sort=amount&group=payee")).toEqual({
-				query: "sort=amount&group=payee",
-				invalid: [],
-			});
-		});
-
-		// AC-F03-33
-		test("an unknown group is dropped with the notice", () => {
-			expect(normalize("group=week")).toEqual({
-				query: "",
-				invalid: ["group"],
-			});
-		});
-
-		// AC-F03-33
 		test("with an unknown sort, the date sort's day grouping stays valid", () => {
 			expect(read("sort=price&group=day")).toEqual({
 				filter: {},
 				list: DEFAULT_LIST,
 				invalid: ["sort"],
-			});
-		});
-
-		// AC-F03-33
-		test("no grouping with the date sort is kept", () => {
-			expect(normalize("group=none")).toEqual({
-				query: "group=none",
-				invalid: [],
 			});
 		});
 	});
@@ -464,8 +466,15 @@ describe("reading a URL, edge cases", () => {
 		expect(read("q=a%E2%80%A8bc")).toMatchObject({ filter: {}, invalid: ["q"] });
 	});
 
-	test("takes a search of one line separator as no search", () => {
-		expect(read("q=%E2%80%A8")).toEqual({
+	test.each([
+		["takes a search of one line separator as no search", "q=%E2%80%A8"],
+		["an empty value counts as absent", "type=&cat=&q=&from=&to="],
+		[
+			"names are case-sensitive: Type is not type",
+			"Type=expense&CAT=food&Q=swiggy",
+		],
+	])("%s", (_name, search) => {
+		expect(read(search)).toEqual({
 			filter: {},
 			list: DEFAULT_LIST,
 			invalid: [],
@@ -519,22 +528,6 @@ describe("reading a URL, edge cases", () => {
 		expect(read("q=&q=").invalid).toEqual(["q"]);
 	});
 
-	test("an empty value counts as absent", () => {
-		expect(read("type=&cat=&q=&from=&to=")).toEqual({
-			filter: {},
-			list: DEFAULT_LIST,
-			invalid: [],
-		});
-	});
-
-	test("names are case-sensitive: Type is not type", () => {
-		expect(read("Type=expense&CAT=food&Q=swiggy")).toEqual({
-			filter: {},
-			list: DEFAULT_LIST,
-			invalid: [],
-		});
-	});
-
 	test("values are case-sensitive: Expense and FOOD are invalid", () => {
 		expect(read("type=Expense").invalid).toEqual(["type"]);
 		expect(read("cat=FOOD").invalid).toEqual(["cat"]);
@@ -554,5 +547,105 @@ describe("reading a URL, edge cases", () => {
 			"food",
 			"shopping",
 		]);
+	});
+});
+
+describe("DEFAULT_LIST (BR-F03-33)", () => {
+	test("is the list's own defaults: newest first, grouped by day", () => {
+		expect(SHARED_DEFAULT_LIST).toEqual({
+			sort: "date",
+			dir: "desc",
+			group: "day",
+		});
+	});
+
+	test("writes no list parameter, so a link that ignores the list names none", () => {
+		expect(
+			writeFilterQuery({ cat: ["food"] }, SHARED_DEFAULT_LIST, {
+				currency: "INR",
+			}),
+		).toBe("cat=food");
+	});
+});
+
+describe("transactionsHref (root 6.9)", () => {
+	test("an empty filter is the page itself", () => {
+		expect(transactionsHref({}, "INR")).toBe("/transactions");
+	});
+
+	test("a month's spending names its dates and types, sorted", () => {
+		expect(
+			transactionsHref(
+				{
+					from: "2026-10-01",
+					to: "2026-10-31",
+					type: ["refund", "expense"],
+				},
+				"INR",
+			),
+		).toBe("/transactions?from=2026-10-01&to=2026-10-31&type=expense,refund");
+	});
+
+	test("one day is a range of one", () => {
+		expect(
+			transactionsHref({ from: "2026-10-09", to: "2026-10-09" }, "INR"),
+		).toBe("/transactions?from=2026-10-09&to=2026-10-09");
+	});
+
+	test("parameters come in the fixed order whatever order the filter holds them", () => {
+		expect(
+			transactionsHref(
+				{
+					cat: ["food"],
+					to: "2026-10-31",
+					type: ["income"],
+					from: "2026-10-01",
+				},
+				"INR",
+			),
+		).toBe("/transactions?from=2026-10-01&to=2026-10-31&type=income&cat=food");
+	});
+
+	test("a list is deduplicated and its items sorted", () => {
+		expect(
+			transactionsHref(
+				{
+					type: [
+						"goal_withdrawal",
+						"goal_contribution",
+						"goal_withdrawal",
+					],
+				},
+				"INR",
+			),
+		).toBe("/transactions?type=goal_contribution,goal_withdrawal");
+	});
+
+	test("amounts are written with the currency's decimals", () => {
+		expect(transactionsHref({ minMinor: 150000 }, "INR")).toBe(
+			"/transactions?min=1500.00",
+		);
+		expect(transactionsHref({ minMinor: 1500 }, "JPY")).toBe(
+			"/transactions?min=1500",
+		);
+		expect(transactionsHref({ minMinor: 1500 }, "KWD")).toBe(
+			"/transactions?min=1.500",
+		);
+	});
+
+	test("a search is encoded", () => {
+		expect(transactionsHref({ q: "a&b" }, "INR")).toBe("/transactions?q=a%26b");
+	});
+
+	test("the link reads back as the filter it was made from", () => {
+		const filter: TransactionFilter = {
+			from: "2026-10-01",
+			to: "2026-10-31",
+			type: ["expense", "refund"],
+			cat: ["food"],
+		};
+		const query = transactionsHref(filter, "INR").split("?")[1] ?? "";
+		expect(read(query).filter).toEqual(filter);
+		expect(read(query).invalid).toEqual([]);
 	});
 });

@@ -100,3 +100,13 @@ export function profileBlock({
 		dateLocale: dateLocaleOf(country),
 	};
 }
+
+/** What a page needs of the profile to write dates, money and "today" (TIME-5): the server
+ * reads it with the page and hands it to the browser, so the first draw is right. */
+export type PageLocale = {
+	today: string;
+	currency: CurrencyCode;
+	numberLocale: string;
+	dateLocale: string;
+	timezone: string;
+};

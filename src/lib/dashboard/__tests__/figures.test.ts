@@ -368,25 +368,30 @@ describe("runningTotals (BR-F08-29)", () => {
 });
 
 describe("paceAt (BR-F08-31)", () => {
-	test("compares golden October's 7th with September's: 25,449.00 against 20,499.00", () => {
-		expect(paceAt(DAILY, "2026-10", 7)).toEqual({
-			currentMinor: 2544900,
-			previousMinor: 2049900,
-		});
-	});
-
-	test("compares October's last day with all of September: 31,168.00 against 28,049.00", () => {
-		expect(paceAt(DAILY, "2026-10", 31)).toEqual({
-			currentMinor: 3116800,
-			previousMinor: 2804900,
-		});
-	});
-
-	test("compares November's 2nd with October's 2nd", () => {
-		expect(paceAt(DAILY, "2026-11", 2)).toEqual({
-			currentMinor: 1842000,
-			previousMinor: 1800000,
-		});
+	test.each([
+		[
+			"compares golden October's 7th with September's: 25,449.00 against 20,499.00",
+			"2026-10",
+			7,
+			2544900,
+			2049900,
+		],
+		[
+			"compares October's last day with all of September: 31,168.00 against 28,049.00",
+			"2026-10",
+			31,
+			3116800,
+			2804900,
+		],
+		[
+			"compares November's 2nd with October's 2nd",
+			"2026-11",
+			2,
+			1842000,
+			1800000,
+		],
+	])("%s", (_name, month, day, currentMinor, previousMinor) => {
+		expect(paceAt(DAILY, month, day)).toEqual({ currentMinor, previousMinor });
 	});
 
 	test("keeps a shorter previous month at its whole total past its last day", () => {
@@ -495,44 +500,33 @@ describe("the Pace words (BR-F08-31)", () => {
 });
 
 describe("spendingComparison (BR-F08-07)", () => {
-	test("reads golden October against September", () => {
-		expect(
-			spendingComparison(
-				{ outMinor: 3116800, previousOutMinor: 2804900 },
-				"2026-09",
-				L,
-			),
-		).toBe("₹3,119.00 more than September (+11.1%)");
-	});
-
-	test("reads golden November against October", () => {
-		expect(
-			spendingComparison(
-				{ outMinor: 1842000, previousOutMinor: 3116800 },
-				"2026-10",
-				L,
-			),
-		).toBe("₹12,748.00 less than October (−40.9%)");
-	});
-
-	test("is a dash when the previous month has no spending", () => {
-		expect(
-			spendingComparison(
-				{ outMinor: 5000, previousOutMinor: 0 },
-				"2026-09",
-				L,
-			),
-		).toBe("—");
-	});
-
-	test("says the same when nothing changed", () => {
-		expect(
-			spendingComparison(
-				{ outMinor: 5000, previousOutMinor: 5000 },
-				"2026-09",
-				L,
-			),
-		).toBe("The same as September (0.0%)");
+	test.each([
+		[
+			"reads golden October against September",
+			{ outMinor: 3116800, previousOutMinor: 2804900 },
+			"2026-09",
+			"₹3,119.00 more than September (+11.1%)",
+		],
+		[
+			"reads golden November against October",
+			{ outMinor: 1842000, previousOutMinor: 3116800 },
+			"2026-10",
+			"₹12,748.00 less than October (−40.9%)",
+		],
+		[
+			"is a dash when the previous month has no spending",
+			{ outMinor: 5000, previousOutMinor: 0 },
+			"2026-09",
+			"—",
+		],
+		[
+			"says the same when nothing changed",
+			{ outMinor: 5000, previousOutMinor: 5000 },
+			"2026-09",
+			"The same as September (0.0%)",
+		],
+	])("%s", (_name, figures, month, text) => {
+		expect(spendingComparison(figures, month, L)).toBe(text);
 	});
 });
 

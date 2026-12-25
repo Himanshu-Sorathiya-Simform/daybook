@@ -20,6 +20,10 @@ const KEYS = {
 	transactions: [QUERY_ROOTS.transactions, "list", {}],
 	payees: [QUERY_ROOTS.payees, "list"],
 	budgets: [QUERY_ROOTS.budgets, "month", "2026-11"],
+	dashboardMonth: [QUERY_ROOTS.dashboard, "month", "2026-11"],
+	dashboardOtherMonth: [QUERY_ROOTS.dashboard, "month", "2026-10"],
+	dashboardDay: [QUERY_ROOTS.dashboard, "day", "2026-11-01"],
+	layout: [QUERY_ROOTS.layout, "views"],
 	profile: [QUERY_ROOTS.profile],
 	views: [QUERY_ROOTS.transactionViews, "list"],
 	me: ME_KEY,
@@ -35,6 +39,8 @@ const SUBSCRIPTIONS: Name[] = [
 	"duplicates",
 ];
 const CHARGE_READS: Name[] = ["transactions", "payees", "budgets"];
+/** Every Dashboard read, which any Subscription write refreshes (F08 section 12, D-295). */
+const DASHBOARD: Name[] = ["dashboardMonth", "dashboardOtherMonth", "dashboardDay"];
 
 let stops: (() => void)[] = [];
 afterEach(() => {
@@ -111,22 +117,25 @@ describe("chargesChanged (BR-F05-08)", () => {
 
 describe("refreshAfterSubscriptionWrite (F05 section 12)", () => {
 	// AC-F05-18: a skip changes no charge.
-	test("a write that changed no charge refreshes the Subscriptions reads only", async () => {
-		expect(await refreshed({ count: false, charges: false })).toEqual(
-			SUBSCRIPTIONS,
-		);
+	test("a write that changed no charge refreshes the Subscriptions and Dashboard reads only", async () => {
+		expect(await refreshed({ count: false, charges: false })).toEqual([
+			...SUBSCRIPTIONS,
+			...DASHBOARD,
+		]);
 	});
 
 	test("a write that changed charges also refreshes Transactions, payees and Budgets", async () => {
 		expect(await refreshed({ count: false, charges: true })).toEqual([
 			...SUBSCRIPTIONS,
 			...CHARGE_READS,
+			...DASHBOARD,
 		]);
 	});
 
 	test("a create or delete also refreshes the profile, whose currency lock counts Subscriptions (BR-F02-14)", async () => {
 		expect(await refreshed({ count: true, charges: false })).toEqual([
 			...SUBSCRIPTIONS,
+			...DASHBOARD,
 			"profile",
 		]);
 	});
@@ -135,6 +144,7 @@ describe("refreshAfterSubscriptionWrite (F05 section 12)", () => {
 		expect(await refreshed({ count: true, charges: true })).toEqual([
 			...SUBSCRIPTIONS,
 			...CHARGE_READS,
+			...DASHBOARD,
 			"profile",
 		]);
 	});
@@ -143,7 +153,21 @@ describe("refreshAfterSubscriptionWrite (F05 section 12)", () => {
 		const all = await refreshed({ count: true, charges: true });
 		expect(all).not.toContain("me");
 		expect(all).not.toContain("views");
+		expect(all).not.toContain("layout");
 	});
+
+	test.each([
+		["a skip", { count: false, charges: false }],
+		["a charge change", { count: false, charges: true }],
+		["a create or delete", { count: true, charges: false }],
+		["a create with backfill", { count: true, charges: true }],
+	] as const)(
+		"%s refreshes every Dashboard month and the open day popover",
+		async (_what, write) => {
+			const all = await refreshed(write);
+			for (const name of DASHBOARD) expect(all).toContain(name);
+		},
+	);
 
 	test("settles only once the refetches have", async () => {
 		const queryClient: QueryClient = createQueryClient();

@@ -19,6 +19,10 @@ const KEYS = {
 	transactions: [QUERY_ROOTS.transactions, "list"],
 	payeeList: [QUERY_ROOTS.payees, "list"],
 	views: [QUERY_ROOTS.transactionViews, "list"],
+	dashboardMonth: [QUERY_ROOTS.dashboard, "month", "2026-11"],
+	dashboardOtherMonth: [QUERY_ROOTS.dashboard, "month", "2026-10"],
+	dashboardDay: [QUERY_ROOTS.dashboard, "day", "2026-11-01"],
+	layout: [QUERY_ROOTS.layout, "views"],
 } as const;
 
 type Name = keyof typeof KEYS;
@@ -88,6 +92,29 @@ describe("refreshAfterBudgetWrite (F04 section 12, STATE-5)", () => {
 		expect(fetched.get("profile")).toBeUndefined();
 		expect(stateOf(queryClient, "profile")?.isInvalidated).toBe(false);
 	});
+
+	// F08 section 12, D-295: the Budgets widget and the summary line, in every month.
+	test.each(
+		(["count", "rules"] as BudgetWrite[]).flatMap((write) =>
+			(["dashboardMonth", "dashboardOtherMonth", "dashboardDay"] as const).map(
+				(name) => [write, name] as const,
+			),
+		),
+	)("a %s write refetches the Dashboard read %s", async (write, name) => {
+		const { queryClient, fetched } = seeded();
+		await refreshAfterBudgetWrite(queryClient, write);
+		expect(fetched.get(name)).toBe(1);
+	});
+
+	test.each(["count", "rules"] as BudgetWrite[])(
+		"a %s write leaves the Dashboard's saved views alone",
+		async (write) => {
+			const { queryClient, fetched } = seeded();
+			await refreshAfterBudgetWrite(queryClient, write);
+			expect(fetched.get("layout")).toBeUndefined();
+			expect(stateOf(queryClient, "layout")?.isInvalidated).toBe(false);
+		},
+	);
 
 	test.each(["count", "rules"] as BudgetWrite[])(
 		"a %s write leaves Transactions, payees, saved views and /api/me alone, since a Budget moves none of them",

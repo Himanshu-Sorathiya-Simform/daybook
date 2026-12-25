@@ -7,7 +7,7 @@ import { CategoryTag } from "@/components/data/CategoryTag";
 import { Money } from "@/components/data/Money";
 import { type CategoryKey, categoryColor } from "@/lib/categories";
 import { cn } from "@/lib/cn";
-import type { LabelLocale } from "../lib/labels";
+import type { LabelLocale } from "@/lib/transactions/labels";
 import { PanelSummarySkeleton } from "./PanelSummarySkeleton";
 import { categoryBars, PANEL_TEXT, summaryHeading, topPayees } from "../lib/panel";
 import type { SummaryAnswer } from "../lib/types";

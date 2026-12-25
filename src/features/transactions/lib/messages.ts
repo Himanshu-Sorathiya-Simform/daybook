@@ -11,7 +11,6 @@ export const TRANSACTIONS_TEXT = {
 	notFound: "We couldn't find that Transaction.",
 	viewChanged: "This view changed on another device. Try again.",
 	viewDeleted: "This view was deleted on another device.",
-	invalidLink: "Some filters in this link weren't valid and were removed.",
 } as const;
 
 /** F03 section 8's messages for the saved views bar (BR-F03-63 to BR-F03-69). A refusal's own

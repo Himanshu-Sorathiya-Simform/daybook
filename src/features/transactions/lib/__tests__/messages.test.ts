@@ -19,7 +19,6 @@ describe("TRANSACTIONS_TEXT (F03 section 8)", () => {
 		["notFound", "We couldn't find that Transaction."],
 		["viewChanged", "This view changed on another device. Try again."],
 		["viewDeleted", "This view was deleted on another device."],
-		["invalidLink", "Some filters in this link weren't valid and were removed."],
 	] as const)("%s reads as the spec says", (key, text) => {
 		expect(TRANSACTIONS_TEXT[key]).toBe(text);
 	});

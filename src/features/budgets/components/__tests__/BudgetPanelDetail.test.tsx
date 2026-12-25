@@ -358,48 +358,48 @@ describe("BudgetPanelDetail: its reads (D-571)", () => {
 		expect(within(six).getByRole("img")).toBeVisible();
 	});
 
-	test("a category with no limit in those months holds no caption: September health", () => {
+	test.each<[string, ExpenseCategory, Month]>([
+		[
+			"a category with no limit in those months holds no caption: September health",
+			"health",
+			"2026-09",
+		],
+		[
+			"a record with no limit in those months holds no caption: September transportation, from October",
+			"transportation",
+			"2026-09",
+		],
+	])("%s", (_name, category, month) => {
 		serve({
 			history: () => new Promise(() => {}),
 			payees: () => new Promise(() => {}),
 		});
-		renderDetail("health", "2026-09");
+		renderDetail(category, month);
 		const six = screen.getByRole("region", { name: "Last 6 months" });
 		expect(six).toHaveAttribute("aria-busy", "true");
 		expect(within(six).queryByText(/^Dashed line/)).not.toBeInTheDocument();
 	});
 
-	test("with no spending in the month, Where it went holds no place: August transportation", () => {
+	test.each<[string, ExpenseCategory, Month]>([
+		[
+			"with no spending in the month, Where it went holds no place: August transportation",
+			"transportation",
+			"2026-08",
+		],
+		[
+			"a Budget with nothing spent yet holds no place for Where it went: December food",
+			"food",
+			"2026-12",
+		],
+	])("%s", (_name, category, month) => {
 		serve({
 			history: () => new Promise(() => {}),
 			payees: () => new Promise(() => {}),
 		});
-		renderDetail("transportation", "2026-08");
+		renderDetail(category, month);
 		expect(
 			screen.queryByRole("region", { name: /^Where it went/ }),
 		).not.toBeInTheDocument();
-	});
-
-	test("a Budget with nothing spent yet holds no place for Where it went: December food", () => {
-		serve({
-			history: () => new Promise(() => {}),
-			payees: () => new Promise(() => {}),
-		});
-		renderDetail("food", "2026-12");
-		expect(
-			screen.queryByRole("region", { name: /^Where it went/ }),
-		).not.toBeInTheDocument();
-	});
-
-	test("a record with no limit in those months holds no caption: September transportation, from October", () => {
-		serve({
-			history: () => new Promise(() => {}),
-			payees: () => new Promise(() => {}),
-		});
-		renderDetail("transportation", "2026-09");
-		const six = screen.getByRole("region", { name: "Last 6 months" });
-		expect(six).toHaveAttribute("aria-busy", "true");
-		expect(within(six).queryByText(/^Dashed line/)).not.toBeInTheDocument();
 	});
 
 	test("while the month loads: the category, Close details and the two sections, with skeleton lines for the rest", async () => {

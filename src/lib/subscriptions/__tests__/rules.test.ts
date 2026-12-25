@@ -1588,18 +1588,15 @@ describe("pause (BR-F05-28, BR-F05-29, BR-F05-43)", () => {
 	describe("resumeNowPause", () => {
 		const pause = { from: "2026-11-05", until: "2027-01-05" };
 
-		// F05 section 5: Resume now on 10 November sets until to 10 November.
-		test("golden: on 10 November a pause in force ends that day", () => {
-			expect(resumeNowPause(pause, "2026-11-10")).toEqual({
+		test.each([
+			// F05 section 5: Resume now on 10 November sets until to 10 November.
+			["golden: on 10 November a pause in force ends that day", "2026-11-10"],
+			["the day after it started", "2026-11-06"],
+			["on its last day, until is the change date", "2027-01-04"],
+		])("%s", (_name, changeDate) => {
+			expect(resumeNowPause(pause, changeDate)).toEqual({
 				from: "2026-11-05",
-				until: "2026-11-10",
-			});
-		});
-
-		test("the day after it started", () => {
-			expect(resumeNowPause(pause, "2026-11-06")).toEqual({
-				from: "2026-11-05",
-				until: "2026-11-06",
+				until: changeDate,
 			});
 		});
 
@@ -1610,13 +1607,6 @@ describe("pause (BR-F05-28, BR-F05-29, BR-F05-43)", () => {
 
 		test("on its first day, nothing has been paused yet, so it is cleared (D-600)", () => {
 			expect(resumeNowPause(pause, "2026-11-05")).toBeNull();
-		});
-
-		test("on its last day, until is the change date", () => {
-			expect(resumeNowPause(pause, "2027-01-04")).toEqual({
-				from: "2026-11-05",
-				until: "2027-01-04",
-			});
 		});
 	});
 

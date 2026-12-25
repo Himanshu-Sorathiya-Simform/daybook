@@ -14,18 +14,19 @@ const PAYEE = {
 };
 
 describe("normalizeText (root 6.7, BR-F03-12)", () => {
-	test("trims spaces at both ends and keeps the ones inside", () => {
-		expect(normalizeText("  Sunrise   Apartments  ")).toEqual({
-			ok: true,
-			value: "Sunrise   Apartments",
-		});
-	});
-
-	test("trims every kind of whitespace at the ends, including no-break spaces", () => {
-		expect(normalizeText("  Swiggy ")).toEqual({
-			ok: true,
-			value: "Swiggy",
-		});
+	test.each([
+		[
+			"trims spaces at both ends and keeps the ones inside",
+			"  Sunrise   Apartments  ",
+			"Sunrise   Apartments",
+		],
+		[
+			"trims every kind of whitespace at the ends, including no-break spaces",
+			"  Swiggy ",
+			"Swiggy",
+		],
+	])("%s", (_name, text, value) => {
+		expect(normalizeText(text)).toEqual({ ok: true, value });
 	});
 
 	test("normalizes to NFC, so a combining accent joins its letter", () => {
@@ -163,17 +164,19 @@ describe("normalizeText (root 6.7, BR-F03-12)", () => {
 	});
 
 	describe("multiline text, as a note", () => {
-		test("keeps line feeds", () => {
-			expect(normalizeText("Line 1\nLine 2", { multiline: true })).toEqual({
+		test.each([
+			["keeps line feeds", "Line 1\nLine 2", "Line 1\nLine 2"],
+			[
+				"turns CRLF into LF",
+				"Line 1\r\nLine 2\r\n\r\nLine 4",
+				"Line 1\nLine 2\n\nLine 4",
+			],
+			["trims blank lines at the ends", "\r\n\nNote\n\n", "Note"],
+		])("%s", (_name, text, value) => {
+			expect(normalizeText(text, { multiline: true })).toEqual({
 				ok: true,
-				value: "Line 1\nLine 2",
+				value,
 			});
-		});
-
-		test("turns CRLF into LF", () => {
-			expect(
-				normalizeText("Line 1\r\nLine 2\r\n\r\nLine 4", { multiline: true }),
-			).toEqual({ ok: true, value: "Line 1\nLine 2\n\nLine 4" });
 		});
 
 		test("refuses a carriage return that is not part of CRLF", () => {
@@ -191,13 +194,6 @@ describe("normalizeText (root 6.7, BR-F03-12)", () => {
 			});
 			expect(normalizeText("a\u0085b", { multiline: true })).toEqual({
 				ok: false,
-			});
-		});
-
-		test("trims blank lines at the ends", () => {
-			expect(normalizeText("\r\n\nNote\n\n", { multiline: true })).toEqual({
-				ok: true,
-				value: "Note",
 			});
 		});
 	});

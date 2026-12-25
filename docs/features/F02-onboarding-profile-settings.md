@@ -31,7 +31,6 @@ Later, the user changes their name, time zone and week start in Settings. They c
 
 **Milestones (D-241).** F02 is built in M1. Two parts arrive later:
 
-- **Until M3 builds the dashboard (F08):** onboarding opens `/transactions`, and `/dashboard` redirects there.
 - **Portfolio seeding** (BR-F02-08) arrives with F07 in M3.
 - **The device-time-zone notice** (BR-F02-20) arrives with the settings pages, since its action opens Settings → Profile (D-517).
 
@@ -413,7 +412,7 @@ None. The country decides the Premium price currency (F12), which gates nothing.
     - `GET /api/transactions` returns 403 `profile_required`;
     - `/api/me` returns `profile: null`;
     - `GET /api/profile` returns 404.
-- **AC-F02-08** (E2E) A browser context with time zone `Asia/Kolkata` and locale `en-US` signs up, sees IN, INR, Kolkata and Sunday pre-filled, submits, and lands on `/dashboard` (`/transactions` before M3). Opening `/onboarding` again redirects away.
+- **AC-F02-08** (E2E) A browser context with time zone `Asia/Kolkata` and locale `en-US` signs up, sees IN, INR, Kolkata and Sunday pre-filled, submits, and lands on `/dashboard`. Opening `/onboarding` again redirects away.
 - **AC-F02-09** (integration, M2) On the golden dataset:
     - a currency `PATCH` returns 409 `currency_locked`;
     - a time-zone `PATCH` to `Asia/Dubai` leaves check A's totals and every monthly total unchanged;
