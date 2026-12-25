@@ -180,6 +180,7 @@ People create a Daybook account with an email and password, log in and out on an
 
 - **BR-F01-31** The sign-up and login forms behave alike:
     - Fields are checked when the form is submitted, then again as each one changes. The messages are section 8's.
+    - While a password box has focus and Caps Lock is on, "Caps Lock is on." shows under it, once a key or a pointer press has told the browser (D-677).
     - Autocomplete: the email is `email`, the login password `current-password`, the sign-up password `new-password` and the display name `name`.
     - The password's toggle reads "Show password" or "Hide password" and keeps what was typed.
     - "Forgot your password?" shows BR-F01-29's note under the link.
