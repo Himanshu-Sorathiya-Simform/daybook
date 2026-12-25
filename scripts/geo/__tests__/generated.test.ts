@@ -29,10 +29,10 @@ describe("the committed geo module", () => {
 		expect(withoutNumberLocales(GEO_DATA)).toEqual(withoutNumberLocales(fresh));
 	});
 
-	test("was generated from tzdb 2026e and cldr-core 49.0.0", () => {
+	test("was generated from tzdb 2026e and cldr-core 49.1.0", () => {
 		expect(GEO_DATA.sources.tzdb).toBe(TZDB_VERSION);
 		expect(GEO_DATA.sources.tzdb).toBe("2026e");
-		expect(GEO_DATA.sources.cldr).toBe("49.0.0");
+		expect(GEO_DATA.sources.cldr).toBe("49.1.0");
 	});
 
 	test("has the number locales this ICU computes, when it is the ICU that generated them", () => {

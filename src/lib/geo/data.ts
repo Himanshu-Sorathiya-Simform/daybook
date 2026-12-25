@@ -4,7 +4,7 @@
 import type { GeoData } from "./types";
 
 export const GEO_DATA: GeoData = {
-	sources: { tzdb: "2026e", cldr: "49.0.0", icu: "78.3" },
+	sources: { tzdb: "2026e", cldr: "49.1.0", icu: "78.3" },
 	countries: {
 		AD: {
 			zones: [{ name: "Europe/Andorra", comment: "" }],

@@ -1,4 +1,4 @@
-import { useShortcut } from "@/hooks/useShortcut";
+import { useHotkey } from "@tanstack/react-hotkeys";
 
 export type TransactionShortcutsOptions = {
 	/** A row is selected and no dialog or drawer holds the keys: E, D and Delete act on it. */
@@ -24,11 +24,11 @@ export function useTransactionShortcuts({
 	onRemove,
 	onClear,
 }: TransactionShortcutsOptions) {
-	useShortcut("E", onEdit, { enabled: actionable });
-	useShortcut("D", onDuplicate, { enabled: actionable });
-	useShortcut("Delete", onRemove, { enabled: actionable });
-	useShortcut("Backspace", onRemove, { enabled: actionable });
-	useShortcut("Escape", onClear, {
+	useHotkey("E", onEdit, { enabled: actionable });
+	useHotkey("D", onDuplicate, { enabled: actionable });
+	useHotkey("Delete", onRemove, { enabled: actionable });
+	useHotkey("Backspace", onRemove, { enabled: actionable });
+	useHotkey("Escape", onClear, {
 		enabled: canClear,
 		ignoreInputs: true,
 		ignoreDefaultPrevented: true,

@@ -1,4 +1,5 @@
-import { useShortcut } from "@/hooks/useShortcut";
+import { useHotkey } from "@tanstack/react-hotkeys";
+
 import type { ExpenseCategory } from "@/lib/budgets/model";
 
 export type BudgetShortcutsOptions = {
@@ -26,7 +27,7 @@ export function useBudgetShortcuts({
 	onDelete,
 	onClear,
 }: BudgetShortcutsOptions) {
-	useShortcut("Escape", onClear, {
+	useHotkey("Escape", onClear, {
 		enabled: selected !== null,
 		ignoreInputs: true,
 		ignoreDefaultPrevented: true,
@@ -35,8 +36,8 @@ export function useBudgetShortcuts({
 	const onSelected = (act: (category: ExpenseCategory) => void) => () => {
 		if (selected !== null) act(selected);
 	};
-	useShortcut("L", onSelected(onChangeLimit), { enabled: keys.changeLimit });
-	useShortcut("S", onSelected(onStop), { enabled: keys.stop });
-	useShortcut("Delete", onSelected(onDelete), { enabled: keys.remove });
-	useShortcut("Backspace", onSelected(onDelete), { enabled: keys.remove });
+	useHotkey("L", onSelected(onChangeLimit), { enabled: keys.changeLimit });
+	useHotkey("S", onSelected(onStop), { enabled: keys.stop });
+	useHotkey("Delete", onSelected(onDelete), { enabled: keys.remove });
+	useHotkey("Backspace", onSelected(onDelete), { enabled: keys.remove });
 }

@@ -1,4 +1,5 @@
-import { useShortcut } from "@/hooks/useShortcut";
+import { useHotkey } from "@tanstack/react-hotkeys";
+
 import { type MenuAction, shortcutAction, type ShortcutKey } from "../lib/menu";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 
@@ -29,20 +30,20 @@ export function useSubscriptionShortcuts({
 	onClear,
 }: SubscriptionShortcutsOptions) {
 	const active = item !== null && !covered;
-	useShortcut("E", () => item && onEdit(item.id), { enabled: active });
+	useHotkey("E", () => item && onEdit(item.id), { enabled: active });
 	const keyed = (key: ShortcutKey) =>
 		active && shortcutAction(key, item, locale) !== null;
 	const press = (key: ShortcutKey) => () => {
 		const action = item && shortcutAction(key, item, locale);
 		if (item && action) onAction(action, item.id);
 	};
-	useShortcut("S", press("S"), { enabled: keyed("S") });
-	useShortcut("P", press("P"), { enabled: keyed("P") });
-	useShortcut("R", press("R"), { enabled: keyed("R") });
-	useShortcut("C", press("C"), { enabled: keyed("C") });
-	useShortcut("Delete", press("Delete"), { enabled: keyed("Delete") });
-	useShortcut("Backspace", press("Delete"), { enabled: keyed("Delete") });
-	useShortcut("Escape", onClear, {
+	useHotkey("S", press("S"), { enabled: keyed("S") });
+	useHotkey("P", press("P"), { enabled: keyed("P") });
+	useHotkey("R", press("R"), { enabled: keyed("R") });
+	useHotkey("C", press("C"), { enabled: keyed("C") });
+	useHotkey("Delete", press("Delete"), { enabled: keyed("Delete") });
+	useHotkey("Backspace", press("Delete"), { enabled: keyed("Delete") });
+	useHotkey("Escape", onClear, {
 		enabled: active,
 		// Escape in a text field, a menu or a dialog belongs to them.
 		ignoreInputs: true,

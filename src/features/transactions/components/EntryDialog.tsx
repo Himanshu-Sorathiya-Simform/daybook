@@ -3,6 +3,7 @@
 import { type AnyFieldApi, revalidateLogic, useForm } from "@tanstack/react-form";
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 
 import { Button } from "@/components/actions/Button";
 import { FormAlert } from "@/components/feedback/FormAlert";
@@ -16,7 +17,7 @@ import { TimeField } from "@/components/forms/TimeField";
 import { Dialog } from "@/components/surfaces/Dialog";
 import { useFocusFirstInvalid } from "@/hooks/useFocusFirstInvalid";
 import { useOnline } from "@/hooks/useOnline";
-import { shortcutLabel, useShortcut } from "@/hooks/useShortcut";
+import { shortcutLabel } from "@/lib/shortcut-label";
 import { formatDayHeader, formatTime } from "@/lib/date-format";
 import type { WeekStart } from "@/lib/geo";
 import { todayIn } from "@/lib/time";
@@ -231,7 +232,7 @@ export function EntryDialog({
 
 	// It listens before the fields' own handlers: a category tile's label takes Enter, Ctrl or
 	// not, as a press of its own and stops it there.
-	useShortcut(SAVE_KEY, () => save("save"), {
+	useHotkey(SAVE_KEY, () => save("save"), {
 		enabled: isOpen && !confirming && conflict === null && !deleting,
 		capture: true,
 	});
