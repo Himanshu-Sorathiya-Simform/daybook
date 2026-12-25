@@ -8,6 +8,7 @@ import {
 } from "react-aria-components";
 
 import { cn } from "@/lib/cn";
+import { keyShortcutsProps } from "./keyShortcutsProps";
 
 export type ButtonProps = Omit<
 	AriaButtonProps,
@@ -23,7 +24,7 @@ export type ButtonProps = Omit<
 	icon?: LucideIcon;
 	/** A keyboard shortcut shown as a key cap, for example "N". It only displays the key, and
 	 * is hidden from screen readers so the button's name stays its label. */
-	shortcut?: string;
+	shortcut?: string | undefined;
 	/** Why the button is disabled, or what it does. Shown under it and read with it. */
 	description?: string;
 	/** What a press does while the button is disabled, for a button that answers with the
@@ -32,6 +33,8 @@ export type ButtonProps = Omit<
 	children?: ReactNode;
 	/** Classes for the root element: the button, or the wrapper when there is a `description`. */
 	className?: string;
+	/** `aria-keyshortcuts`, from `useFormatForAria`, which gives none while the key rests. */
+	keyShortcuts?: string | undefined;
 };
 
 const variants = {
@@ -78,6 +81,7 @@ export function Button({
 	className,
 	isDisabled = false,
 	type = "button",
+	keyShortcuts,
 	"aria-describedby": describedBy,
 	onDisabledPress,
 	onPress,
@@ -113,6 +117,7 @@ export function Button({
 		<AriaButton
 			{...rest}
 			{...ariaProps}
+			{...keyShortcutsProps(keyShortcuts)}
 			type={isDisabled ? "button" : type}
 			className={cn(
 				buttonClasses({ variant, size }),
