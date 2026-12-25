@@ -61,7 +61,7 @@ Scope chips and typed prefixes narrow the search. Results come from the server, 
 
 **The palette (D-133, D-344)**
 
-- **BR-F13-01** **Opening.** The palette opens from the header's search button on every logged-in page (root 4), and from Ctrl+K (Windows, Linux) or Cmd+K (macOS) through the app's TanStack Hotkeys wrapper (D-171), which is set to fire inside text fields. Inside the palette, or while another modal dialog is open, the shortcut does nothing. It always prevents the browser's own Ctrl or Cmd+K.
+- **BR-F13-01** **Opening.** The palette opens from the header's search button on every logged-in page (root 4), and from Ctrl+K (Windows, Linux) or Cmd+K (macOS) through TanStack Hotkeys (D-171), set to fire inside text fields. Inside the palette, or while another modal dialog is open, the shortcut does nothing. It always prevents the browser's own Ctrl or Cmd+K.
 - **BR-F13-02** **Structure.** A modal dialog holding React Aria's `Autocomplete` with a `Menu` of results, which follows the combobox pattern (NFR-5).
     - **Top:** the search field.
     - **Below it:** the scope chips (section 3).

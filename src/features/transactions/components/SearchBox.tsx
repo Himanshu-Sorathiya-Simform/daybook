@@ -2,9 +2,9 @@
 
 import { useDebouncer } from "@tanstack/react-pacer";
 import { useId, useRef, useState } from "react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 
 import { SearchField } from "@/components/forms/SearchField";
-import { useShortcut } from "@/hooks/useShortcut";
 import { cn } from "@/lib/cn";
 import type { CurrencyCode } from "@/lib/currency";
 import { checkQuery } from "@/lib/transactions/url";
@@ -78,7 +78,7 @@ export function SearchBox({
 	const debouncer = useDebouncer(settle, { wait: SEARCH_COMMIT_MS });
 
 	// Offline the box is disabled, so the key focuses nothing.
-	useShortcut("/", () => input.current?.focus());
+	useHotkey("/", () => input.current?.focus());
 
 	return (
 		<div className={cn("flex min-w-0 flex-col gap-1", className)}>

@@ -3,9 +3,9 @@
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { ToggleButton as AriaToggleButton } from "react-aria-components";
+import { useHotkey } from "@tanstack/react-hotkeys";
 
 import { IconButton } from "@/components/actions/IconButton";
-import { useShortcut } from "@/hooks/useShortcut";
 import { cn } from "@/lib/cn";
 import { SIZE_LABELS } from "@/lib/dashboard/messages";
 import {
@@ -62,11 +62,11 @@ export function WidgetToolbar({
 	const attach = useCallback((element: HTMLElement | null) => {
 		setBox(element?.closest<HTMLElement>("[data-widget]") ?? null);
 	}, []);
-	useShortcut("Alt+ArrowUp", () => onMove(-1), {
+	useHotkey("Alt+ArrowUp", () => onMove(-1), {
 		target: box,
 		enabled: canMoveEarlier && !isDisabled,
 	});
-	useShortcut("Alt+ArrowDown", () => onMove(1), {
+	useHotkey("Alt+ArrowDown", () => onMove(1), {
 		target: box,
 		enabled: canMoveLater && !isDisabled,
 	});

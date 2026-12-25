@@ -1,11 +1,11 @@
 "use client";
 
 import { type ReactNode, useRef, useState } from "react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 
 import { showToast } from "@/components/feedback/showToast";
 import { useAddSlot } from "@/hooks/useAddSlot";
 import { useMe } from "@/hooks/useMe";
-import { useShortcut } from "@/hooks/useShortcut";
 import type { ProfileBlock } from "@/lib/profile";
 import {
 	type CreatedAnswer,
@@ -92,7 +92,7 @@ export function EntryDialogHost({
 	});
 
 	useAddSlot(api.openNew);
-	useShortcut("N", () => api.openNew(), { enabled: !isOpen });
+	useHotkey("N", () => api.openNew(), { enabled: !isOpen });
 
 	const close = () => {
 		opened.current = false;

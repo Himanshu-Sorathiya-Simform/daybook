@@ -6,13 +6,13 @@ import {
 	GridListHeader as AriaGridListHeader,
 	GridListSection as AriaGridListSection,
 } from "react-aria-components";
+import { useHotkey } from "@tanstack/react-hotkeys";
 
 import { Button } from "@/components/actions/Button";
 import { GroupHeader } from "@/components/data/GroupHeader";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { TransactionRowSkeleton } from "@/components/data/TransactionRowSkeleton";
 import { Section } from "@/components/surfaces/Section";
-import { useShortcut } from "@/hooks/useShortcut";
 import { cn } from "@/lib/cn";
 import type { ListParams, TransactionFilter } from "@/lib/transactions/url";
 import { useInView } from "../hooks/useInView";
@@ -166,12 +166,12 @@ export function TransactionList({
 	// before the rows' own handlers, which take the keys for themselves: React Aria's row action
 	// would also run on a tap, which must select instead (D-554), and the grid keeps a selected
 	// row on Escape, since a press must never clear it.
-	useShortcut("Enter", () => onOpen?.(), {
+	useHotkey("Enter", () => onOpen?.(), {
 		target: gridElement,
 		capture: true,
 		enabled: selectedId !== null && onOpen !== undefined,
 	});
-	useShortcut("Escape", () => onSelect(null), {
+	useHotkey("Escape", () => onSelect(null), {
 		target: gridElement,
 		capture: true,
 		enabled: selectedId !== null,

@@ -1,4 +1,4 @@
-import { useShortcut } from "@/hooks/useShortcut";
+import { useHotkey } from "@tanstack/react-hotkeys";
 
 /** What Up and Down do: select, only move focus, or nothing (D-571). */
 export type RowArrows = "select" | "focus" | "off";
@@ -66,8 +66,8 @@ export function useRowArrows<T = string>({
 		stopPropagation: false,
 	};
 	const inside = { ...keys, target: holder, capture: true, ignoreInputs: false };
-	useShortcut("ArrowDown", run(1), inside);
-	useShortcut("ArrowUp", run(-1), inside);
-	useShortcut("ArrowDown", run(1), keys);
-	useShortcut("ArrowUp", run(-1), keys);
+	useHotkey("ArrowDown", run(1), inside);
+	useHotkey("ArrowUp", run(-1), inside);
+	useHotkey("ArrowDown", run(1), keys);
+	useHotkey("ArrowUp", run(-1), keys);
 }
