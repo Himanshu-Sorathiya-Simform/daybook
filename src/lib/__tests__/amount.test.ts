@@ -201,29 +201,29 @@ describe("parseAmount", () => {
 			},
 		);
 
-		test("refuses a space where the locale does not group with spaces", () => {
-			expect(ok("1 234.50", IN, "INR")).toEqual({
-				ok: false,
-				error: "not_a_number",
-			});
-		});
-
-		test("refuses a grouping sign inside the decimals as not a number when it is not the other mark", () => {
-			expect(ok("1,5 0", AT, "EUR")).toEqual({
-				ok: false,
-				error: "not_a_number",
-			});
-			expect(ok(`12,5${NNBSP}0`, FR, "EUR")).toEqual({
-				ok: false,
-				error: "not_a_number",
-			});
-		});
-
-		test("refuses a misplaced French space group as not a number", () => {
-			expect(ok("12 50", FR, "EUR")).toEqual({
-				ok: false,
-				error: "not_a_number",
-			});
+		test.each<[string, Case[]]>([
+			[
+				"refuses a space where the locale does not group with spaces",
+				[["1 234.50", IN, "INR"]],
+			],
+			[
+				"refuses a grouping sign inside the decimals as not a number when it is not the other mark",
+				[
+					["1,5 0", AT, "EUR"],
+					[`12,5${NNBSP}0`, FR, "EUR"],
+				],
+			],
+			[
+				"refuses a misplaced French space group as not a number",
+				[["12 50", FR, "EUR"]],
+			],
+		])("%s", (_name, cases) => {
+			for (const [typed, locale, currency] of cases) {
+				expect(ok(typed, locale, currency)).toEqual({
+					ok: false,
+					error: "not_a_number",
+				});
+			}
 		});
 	});
 

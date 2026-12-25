@@ -679,31 +679,25 @@ describe("noteText (BR-F04-27)", () => {
 describe("historyWindow (BR-F04-35)", () => {
 	const LAST = "2027-11";
 
-	test("from a past month: that month to the current one", () => {
-		expect(historyWindow(from("2026-09", 1), NOW, LAST)).toEqual({
-			to: "2026-11",
-			months: 3,
-		});
-	});
-
-	test("from the earliest month: 37 months", () => {
-		expect(historyWindow(from("2023-11", 1), NOW, LAST)).toEqual({
-			to: "2026-11",
-			months: 37,
-		});
-	});
-
-	test("from the current month: that month alone", () => {
-		expect(historyWindow(from("2026-11", 1), NOW, LAST)).toEqual({
-			to: "2026-11",
-			months: 1,
-		});
-	});
-
-	test("from a later month: that month alone, ending there", () => {
-		expect(historyWindow(from("2027-03", 1), NOW, LAST)).toEqual({
-			to: "2027-03",
-			months: 1,
+	test.each<[string, Month, Month, number]>([
+		[
+			"from a past month: that month to the current one",
+			"2026-09",
+			"2026-11",
+			3,
+		],
+		["from the earliest month: 37 months", "2023-11", "2026-11", 37],
+		["from the current month: that month alone", "2026-11", "2026-11", 1],
+		[
+			"from a later month: that month alone, ending there",
+			"2027-03",
+			"2027-03",
+			1,
+		],
+	])("%s", (_name, start, to, months) => {
+		expect(historyWindow(from(start, 1), NOW, LAST)).toEqual({
+			to,
+			months,
 		});
 	});
 

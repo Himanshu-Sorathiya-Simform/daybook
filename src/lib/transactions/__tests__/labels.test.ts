@@ -71,98 +71,90 @@ afterEach(() => {
 
 describe("AC-F03-60: section 5's labels table on 2026-11-02", () => {
 	// AC-F03-60
-	test("the all-time day header for 2026-11-01 reads Yesterday · Sun, 1 Nov", () => {
-		expect(groupLabel("day", { key: "2026-11-01", label: null }, IN)).toBe(
+	test.each([
+		[
+			"the all-time day header for 2026-11-01 reads Yesterday · Sun, 1 Nov",
+			"day",
+			"2026-11-01",
+			null,
 			"Yesterday · Sun, 1 Nov",
-		);
-	});
-
-	// AC-F03-60
-	test("its figures read Out ₹18,420.00", () => {
-		expect(
-			groupFigures("day", { ...zero, count: 2, outMinor: 1842000 }, IN),
-		).toBe("Out ₹18,420.00");
-	});
-
-	// AC-F03-60
-	test("check A's day header for 2026-10-01 reads Thu, 1 Oct", () => {
-		expect(groupLabel("day", { key: "2026-10-01", label: null }, IN)).toBe(
+		],
+		[
+			"check A's day header for 2026-10-01 reads Thu, 1 Oct",
+			"day",
+			"2026-10-01",
+			null,
 			"Thu, 1 Oct",
-		);
-	});
-
-	// AC-F03-60
-	test("its figures read In ₹85,000.00 · Out ₹18,000.00", () => {
-		expect(
-			groupFigures(
-				"day",
-				{ ...zero, count: 2, inMinor: 8500000, outMinor: 1800000 },
-				IN,
-			),
-		).toBe("In ₹85,000.00 · Out ₹18,000.00");
-	});
-
-	// AC-F03-60
-	test("check A's day header for 2026-10-18 (M2) reads Sun, 18 Oct", () => {
-		expect(groupLabel("day", { key: "2026-10-18", label: null }, IN)).toBe(
+		],
+		[
+			"check A's day header for 2026-10-18 (M2) reads Sun, 18 Oct",
+			"day",
+			"2026-10-18",
+			null,
 			"Sun, 18 Oct",
-		);
+		],
+		["check A's food header reads Food", "category", "food", null, "Food"],
+		[
+			"check A's Vacation header (M2) reads Vacation (Goal)",
+			"category",
+			"goal:0192f0c4-7a1e-7c3b-9d2a-00000000000a",
+			"Vacation",
+			"Vacation (Goal)",
+		],
+	] as const)("%s", (_name, grouping, key, label, expected) => {
+		expect(groupLabel(grouping, { key, label }, IN)).toBe(expected);
 	});
 
 	// AC-F03-60
-	test("its figures read From Goals +₹1,000.00", () => {
-		expect(
-			groupFigures("day", { ...zero, count: 1, toGoalsMinor: -100000 }, IN),
-		).toBe("From Goals +₹1,000.00");
+	test.each([
+		[
+			"its figures read Out ₹18,420.00",
+			"day",
+			{ ...zero, count: 2, outMinor: 1842000 },
+			"Out ₹18,420.00",
+		],
+		[
+			"its figures read In ₹85,000.00 · Out ₹18,000.00",
+			"day",
+			{ ...zero, count: 2, inMinor: 8500000, outMinor: 1800000 },
+			"In ₹85,000.00 · Out ₹18,000.00",
+		],
+		[
+			"its figures read From Goals +₹1,000.00",
+			"day",
+			{ ...zero, count: 1, toGoalsMinor: -100000 },
+			"From Goals +₹1,000.00",
+		],
+		[
+			"its figures read 4 · Out ₹6,220.00",
+			"category",
+			{ ...zero, count: 4, outMinor: 622000 },
+			"4 · Out ₹6,220.00",
+		],
+		[
+			"its figures read 2 · To Goals ₹2,000.00",
+			"category",
+			{ ...zero, count: 2, toGoalsMinor: 200000 },
+			"2 · To Goals ₹2,000.00",
+		],
+	] as const)("%s", (_name, grouping, totals, expected) => {
+		expect(groupFigures(grouping, totals, IN)).toBe(expected);
 	});
 
 	// AC-F03-60
-	test("check A's food header reads Food", () => {
-		expect(groupLabel("category", { key: "food", label: null }, IN)).toBe(
-			"Food",
-		);
-	});
-
-	// AC-F03-60
-	test("its figures read 4 · Out ₹6,220.00", () => {
-		expect(
-			groupFigures("category", { ...zero, count: 4, outMinor: 622000 }, IN),
-		).toBe("4 · Out ₹6,220.00");
-	});
-
-	// AC-F03-60
-	test("check A's Vacation header (M2) reads Vacation (Goal)", () => {
-		expect(
-			groupLabel(
-				"category",
-				{
-					key: "goal:0192f0c4-7a1e-7c3b-9d2a-00000000000a",
-					label: "Vacation",
-				},
-				IN,
-			),
-		).toBe("Vacation (Goal)");
-	});
-
-	// AC-F03-60
-	test("its figures read 2 · To Goals ₹2,000.00", () => {
-		expect(
-			groupFigures(
-				"category",
-				{ ...zero, count: 2, toGoalsMinor: 200000 },
-				IN,
-			),
-		).toBe("2 · To Goals ₹2,000.00");
-	});
-
-	// AC-F03-60
-	test("#25 under the amount sort reads Sat, 31 Oct · 11:50 pm", () => {
-		expect(rowWhen(ROW_25, "none", IN)).toBe("Sat, 31 Oct · 11:50 pm");
-	});
-
-	// AC-F03-60
-	test("#16, a charge, under the amount sort reads Mon, 5 Oct", () => {
-		expect(rowWhen(ROW_16, "none", IN)).toBe("Mon, 5 Oct");
+	test.each([
+		[
+			"#25 under the amount sort reads Sat, 31 Oct · 11:50 pm",
+			ROW_25,
+			"Sat, 31 Oct · 11:50 pm",
+		],
+		[
+			"#16, a charge, under the amount sort reads Mon, 5 Oct",
+			ROW_16,
+			"Mon, 5 Oct",
+		],
+	])("%s", (_name, row, expected) => {
+		expect(rowWhen(row, "none", IN)).toBe(expected);
 	});
 });
 
@@ -308,35 +300,45 @@ describe("groupLabel (BR-F03-55, BR-F03-56)", () => {
 		expect(groupLabel("category", { key, label: null }, IN)).toBe(label);
 	});
 
-	test("a payee group reads the page's label, not its lowered key", () => {
-		// AC-F03-36: the key is lowered, the label is the newest row's payee.
-		expect(groupLabel("payee", { key: "swiggy", label: "SWIGGY" }, IN)).toBe(
-			"SWIGGY",
-		);
-	});
-
-	test("a payee group with no label falls back to its key", () => {
-		expect(groupLabel("payee", { key: "swiggy", label: null }, IN)).toBe(
+	test.each([
+		[
+			"a payee group reads the page's label, not its lowered key",
+			// AC-F03-36: the key is lowered, the label is the newest row's payee.
+			"payee",
 			"swiggy",
-		);
-	});
-
-	test("a Goal group under payee grouping reads the Goal's name with (Goal)", () => {
-		expect(
-			groupLabel("payee", { key: "goal:abc", label: "Emergency fund" }, IN),
-		).toBe("Emergency fund (Goal)");
-	});
-
-	test("a Goal group whose name is missing still says it is a Goal", () => {
-		expect(groupLabel("category", { key: "goal:abc", label: null }, IN)).toBe(
+			"SWIGGY",
+			"SWIGGY",
+		],
+		[
+			"a payee group with no label falls back to its key",
+			"payee",
+			"swiggy",
+			null,
+			"swiggy",
+		],
+		[
+			"a Goal group under payee grouping reads the Goal's name with (Goal)",
+			"payee",
+			"goal:abc",
+			"Emergency fund",
+			"Emergency fund (Goal)",
+		],
+		[
+			"a Goal group whose name is missing still says it is a Goal",
+			"category",
+			"goal:abc",
+			null,
 			" (Goal)",
-		);
-	});
-
-	test("a day group is never read as a Goal group", () => {
-		expect(groupLabel("day", { key: "2026-11-02", label: "goal:x" }, IN)).toBe(
+		],
+		[
+			"a day group is never read as a Goal group",
+			"day",
+			"2026-11-02",
+			"goal:x",
 			"Today",
-		);
+		],
+	] as const)("%s", (_name, grouping, key, label, expected) => {
+		expect(groupLabel(grouping, { key, label }, IN)).toBe(expected);
 	});
 });
 

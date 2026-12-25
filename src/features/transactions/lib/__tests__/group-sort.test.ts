@@ -166,22 +166,24 @@ describe("withGroup (BR-F03-55, D-529)", () => {
 		},
 	);
 
-	test("choosing Day under a date sort keeps it", () => {
-		expect(withGroup(list("date", "asc", "none"), "day")).toEqual(
-			list("date", "asc", "day"),
-		);
-	});
-
-	test("choosing Day under largest first switches to newest first", () => {
-		expect(withGroup(list("amount", "desc", "none"), "day")).toEqual(
-			list("date", "desc", "day"),
-		);
-	});
-
-	test("choosing Day under smallest first switches to oldest first", () => {
-		expect(withGroup(list("amount", "asc", "payee"), "day")).toEqual(
-			list("date", "asc", "day"),
-		);
+	test.each<[string, Parameters<typeof list>, Parameters<typeof list>]>([
+		[
+			"choosing Day under a date sort keeps it",
+			["date", "asc", "none"],
+			["date", "asc", "day"],
+		],
+		[
+			"choosing Day under largest first switches to newest first",
+			["amount", "desc", "none"],
+			["date", "desc", "day"],
+		],
+		[
+			"choosing Day under smallest first switches to oldest first",
+			["amount", "asc", "payee"],
+			["date", "asc", "day"],
+		],
+	])("%s", (_name, from, expected) => {
+		expect(withGroup(list(...from), "day")).toEqual(list(...expected));
 	});
 
 	test("never changes the list it is given", () => {

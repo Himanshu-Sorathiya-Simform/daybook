@@ -113,11 +113,15 @@ describe("summaryFigures edge cases", () => {
 		expect(figures.inAll).toBe("₹0.00 in all");
 	});
 
-	test("a month with everything charged draws a full bar", () => {
-		const figures = only({
-			thisMonth: { chargedMinor: 500000, toComeMinor: 0 },
-		});
-		expect(figures.chargedPercent).toBe(100);
+	test.each<[string, number, number, number]>([
+		["a month with everything charged draws a full bar", 500000, 0, 100],
+		["a charged figure below zero never draws a negative bar", -1000, 5000, 0],
+		["a negative to-come figure never draws a bar past full", 5000, -1000, 100],
+		["a month with a single minor unit charged draws a full bar", 1, 0, 100],
+		["a half-charged month draws half a bar", 100, 100, 50],
+	])("%s", (_name, chargedMinor, toComeMinor, percent) => {
+		const figures = only({ thisMonth: { chargedMinor, toComeMinor } });
+		expect(figures.chargedPercent).toBe(percent);
 	});
 
 	test("a month with nothing charged yet draws an empty bar", () => {
@@ -126,34 +130,6 @@ describe("summaryFigures edge cases", () => {
 		});
 		expect(figures.chargedPercent).toBe(0);
 		expect(figures.charged).toBe("Charged ₹0.00");
-	});
-
-	test("a charged figure below zero never draws a negative bar", () => {
-		const figures = only({
-			thisMonth: { chargedMinor: -1000, toComeMinor: 5000 },
-		});
-		expect(figures.chargedPercent).toBe(0);
-	});
-
-	test("a negative to-come figure never draws a bar past full", () => {
-		const figures = only({
-			thisMonth: { chargedMinor: 5000, toComeMinor: -1000 },
-		});
-		expect(figures.chargedPercent).toBe(100);
-	});
-
-	test("a month with a single minor unit charged draws a full bar", () => {
-		const figures = only({
-			thisMonth: { chargedMinor: 1, toComeMinor: 0 },
-		});
-		expect(figures.chargedPercent).toBe(100);
-	});
-
-	test("a half-charged month draws half a bar", () => {
-		const figures = only({
-			thisMonth: { chargedMinor: 100, toComeMinor: 100 },
-		});
-		expect(figures.chargedPercent).toBe(50);
 	});
 
 	test("the total counts paused ones as the list gave it, not recomputed", () => {

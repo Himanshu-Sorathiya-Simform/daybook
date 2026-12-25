@@ -27,19 +27,21 @@ function normalize(query: string, currency: CurrencyCode = "INR") {
 
 describe("normalizing a filter URL (BR-F03-33, BR-F03-34)", () => {
 	// AC-F03-15
-	test("dedupes a list and omits the default sort and direction", () => {
-		expect(normalize("cat=food,food&dir=desc&sort=date")).toEqual({
-			query: "cat=food",
-			invalid: [],
-		});
-	});
-
-	// AC-F03-15
-	test("drops both dates when from is after to", () => {
-		expect(normalize("from=2026-10-31&to=2026-10-01")).toEqual({
-			query: "",
-			invalid: ["from", "to"],
-		});
+	test.each([
+		[
+			"dedupes a list and omits the default sort and direction",
+			"cat=food,food&dir=desc&sort=date",
+			"cat=food",
+			[],
+		],
+		[
+			"drops both dates when from is after to",
+			"from=2026-10-31&to=2026-10-01",
+			"",
+			["from", "to"],
+		],
+	])("%s", (_name, search, query, invalid) => {
+		expect(normalize(search)).toEqual({ query, invalid });
 	});
 
 	// AC-F03-15
@@ -151,11 +153,33 @@ describe("normalizing a filter URL (BR-F03-33, BR-F03-34)", () => {
 
 	describe("grouping", () => {
 		// AC-F03-33
-		test("day grouping with the amount sort is dropped with the notice", () => {
-			expect(normalize("sort=amount&group=day")).toEqual({
-				query: "sort=amount",
-				invalid: ["group"],
-			});
+		test.each([
+			[
+				"day grouping with the amount sort is dropped with the notice",
+				"sort=amount&group=day",
+				"sort=amount",
+				["group"],
+			],
+			[
+				"payee grouping is kept with the amount sort",
+				"sort=amount&group=payee",
+				"sort=amount&group=payee",
+				[],
+			],
+			[
+				"an unknown group is dropped with the notice",
+				"group=week",
+				"",
+				["group"],
+			],
+			[
+				"no grouping with the date sort is kept",
+				"group=none",
+				"group=none",
+				[],
+			],
+		])("%s", (_name, search, query, invalid) => {
+			expect(normalize(search)).toEqual({ query, invalid });
 		});
 
 		// AC-F03-33
@@ -168,35 +192,11 @@ describe("normalizing a filter URL (BR-F03-33, BR-F03-34)", () => {
 		});
 
 		// AC-F03-33
-		test("payee grouping is kept with the amount sort", () => {
-			expect(normalize("sort=amount&group=payee")).toEqual({
-				query: "sort=amount&group=payee",
-				invalid: [],
-			});
-		});
-
-		// AC-F03-33
-		test("an unknown group is dropped with the notice", () => {
-			expect(normalize("group=week")).toEqual({
-				query: "",
-				invalid: ["group"],
-			});
-		});
-
-		// AC-F03-33
 		test("with an unknown sort, the date sort's day grouping stays valid", () => {
 			expect(read("sort=price&group=day")).toEqual({
 				filter: {},
 				list: DEFAULT_LIST,
 				invalid: ["sort"],
-			});
-		});
-
-		// AC-F03-33
-		test("no grouping with the date sort is kept", () => {
-			expect(normalize("group=none")).toEqual({
-				query: "group=none",
-				invalid: [],
 			});
 		});
 	});
@@ -466,8 +466,15 @@ describe("reading a URL, edge cases", () => {
 		expect(read("q=a%E2%80%A8bc")).toMatchObject({ filter: {}, invalid: ["q"] });
 	});
 
-	test("takes a search of one line separator as no search", () => {
-		expect(read("q=%E2%80%A8")).toEqual({
+	test.each([
+		["takes a search of one line separator as no search", "q=%E2%80%A8"],
+		["an empty value counts as absent", "type=&cat=&q=&from=&to="],
+		[
+			"names are case-sensitive: Type is not type",
+			"Type=expense&CAT=food&Q=swiggy",
+		],
+	])("%s", (_name, search) => {
+		expect(read(search)).toEqual({
 			filter: {},
 			list: DEFAULT_LIST,
 			invalid: [],
@@ -519,22 +526,6 @@ describe("reading a URL, edge cases", () => {
 		expect(read("type=&type=").invalid).toEqual(["type"]);
 		expect(read("type=expense&type=").invalid).toEqual(["type"]);
 		expect(read("q=&q=").invalid).toEqual(["q"]);
-	});
-
-	test("an empty value counts as absent", () => {
-		expect(read("type=&cat=&q=&from=&to=")).toEqual({
-			filter: {},
-			list: DEFAULT_LIST,
-			invalid: [],
-		});
-	});
-
-	test("names are case-sensitive: Type is not type", () => {
-		expect(read("Type=expense&CAT=food&Q=swiggy")).toEqual({
-			filter: {},
-			list: DEFAULT_LIST,
-			invalid: [],
-		});
 	});
 
 	test("values are case-sensitive: Expense and FOOD are invalid", () => {

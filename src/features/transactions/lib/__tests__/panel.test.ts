@@ -336,58 +336,50 @@ describe("historyTitle and historyLine (BR-F03-72)", () => {
 		expect(historyTitle("Swiggy", 3)).toBe("Swiggy in the last 3 months");
 	});
 
-	// AC-F03-57
-	test("#24, Swiggy: 4 rows, their Out and the usual day", () => {
-		expect(
-			historyLine(
-				{ count: 4, inMinor: 0, outMinor: 329000, usualDay: 3 },
-				"expense",
-				IN,
-			),
-		).toBe("4 Transactions · ₹3,290.00 · usually around the 3rd");
-	});
-
-	// AC-F03-57
-	test("#13, Acme Corp: income shows In, in India's grouping", () => {
-		expect(
-			historyLine(
-				{ count: 2, inMinor: 17000000, outMinor: 0, usualDay: 1 },
-				"income",
-				IN,
-			),
-		).toBe("2 Transactions · ₹1,70,000.00 · usually around the 1st");
-	});
-
-	// AC-F03-57
-	test("#11, Studio Nine: one row has no usual day", () => {
-		expect(
-			historyLine(
-				{ count: 1, inMinor: 1200000, outMinor: 0, usualDay: null },
-				"income",
-				IN,
-			),
-		).toBe("1 Transaction · ₹12,000.00");
-	});
-
-	// AC-F03-57
-	test("#16, Netflix: the charge's Out and the 5th", () => {
-		expect(
-			historyLine(
-				{ count: 2, inMinor: 0, outMinor: 129800, usualDay: 5 },
-				"expense",
-				IN,
-			),
-		).toBe("2 Transactions · ₹1,298.00 · usually around the 5th");
-	});
-
-	test("a refund row shows Out too, here below zero", () => {
-		expect(
-			historyLine(
-				{ count: 2, inMinor: 0, outMinor: -150000, usualDay: null },
-				"refund",
-				IN,
-			),
-		).toBe("2 Transactions · −₹1,500.00");
+	test.each<
+		[
+			string,
+			Parameters<typeof historyLine>[0],
+			Parameters<typeof historyLine>[1],
+			string,
+		]
+	>([
+		// AC-F03-57
+		[
+			"#24, Swiggy: 4 rows, their Out and the usual day",
+			{ count: 4, inMinor: 0, outMinor: 329000, usualDay: 3 },
+			"expense",
+			"4 Transactions · ₹3,290.00 · usually around the 3rd",
+		],
+		// AC-F03-57
+		[
+			"#13, Acme Corp: income shows In, in India's grouping",
+			{ count: 2, inMinor: 17000000, outMinor: 0, usualDay: 1 },
+			"income",
+			"2 Transactions · ₹1,70,000.00 · usually around the 1st",
+		],
+		// AC-F03-57
+		[
+			"#11, Studio Nine: one row has no usual day",
+			{ count: 1, inMinor: 1200000, outMinor: 0, usualDay: null },
+			"income",
+			"1 Transaction · ₹12,000.00",
+		],
+		// AC-F03-57
+		[
+			"#16, Netflix: the charge's Out and the 5th",
+			{ count: 2, inMinor: 0, outMinor: 129800, usualDay: 5 },
+			"expense",
+			"2 Transactions · ₹1,298.00 · usually around the 5th",
+		],
+		[
+			"a refund row shows Out too, here below zero",
+			{ count: 2, inMinor: 0, outMinor: -150000, usualDay: null },
+			"refund",
+			"2 Transactions · −₹1,500.00",
+		],
+	])("%s", (_name, history, type, expected) => {
+		expect(historyLine(history, type, IN)).toBe(expected);
 	});
 
 	test("no rows leave the box out", () => {

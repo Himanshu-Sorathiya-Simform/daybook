@@ -556,85 +556,77 @@ describe("what Undo sends after a change (BR-F05-34)", () => {
 		});
 	});
 
-	// AC-F05-53
-	test("Resume now puts the pause back with its stored start", () => {
-		const paused = subscriptionItem("netflix", {
-			pause: { from: "2026-10-05", until: "2027-01-05" },
-		});
-		expect(
-			body(
-				{ pause: { from: "2026-10-05", until: "2026-11-02" } },
-				{ kind: "resumeNow", before: paused },
-			),
-		).toEqual({ pause: { from: "2026-10-05", until: "2027-01-05" } });
+	const PAUSED = subscriptionItem("netflix", {
+		pause: { from: "2026-10-05", until: "2027-01-05" },
 	});
-
-	test("Resume now before the pause started puts the pause back too", () => {
-		const coming = subscriptionItem("netflix", {
-			pause: { from: "2026-11-05", until: "2027-01-05" },
-		});
-		expect(body({ pause: null }, { kind: "resumeNow", before: coming })).toEqual(
+	test.each<
+		[
+			string,
+			Partial<SubscriptionEditInput>,
+			Parameters<typeof body>[1],
+			Partial<SubscriptionEditInput> | null,
+		]
+	>([
+		// AC-F05-53
+		[
+			"Resume now puts the pause back with its stored start",
+			{ pause: { from: "2026-10-05", until: "2026-11-02" } },
+			{ kind: "resumeNow", before: PAUSED },
+			{ pause: { from: "2026-10-05", until: "2027-01-05" } },
+		],
+		[
+			"Resume now before the pause started puts the pause back too",
+			{ pause: null },
 			{
-				pause: { from: "2026-11-05", until: "2027-01-05" },
+				kind: "resumeNow",
+				before: subscriptionItem("netflix", {
+					pause: { from: "2026-11-05", until: "2027-01-05" },
+				}),
 			},
-		);
-	});
-
-	test("a new pause is undone by clearing it", () => {
-		expect(
-			body(
-				{ pause: { from: "2026-11-05", until: "2027-01-05" } },
-				{ kind: "pause" },
-			),
-		).toEqual({ pause: null });
-	});
-
-	test("a pause over by now is not put back: it cannot be set again, and clearing keeps its dates unpaid", () => {
-		const over = subscriptionItem("netflix", {
-			pause: { from: "2026-08-05", until: "2026-10-05" },
-		});
-		expect(
-			body(
-				{ pause: { from: "2026-11-05", until: "2027-01-05" } },
-				{ kind: "pause", before: over },
-			),
-		).toEqual({ pause: null });
-	});
-
-	test("a pause that ends today is over", () => {
-		const endsToday = subscriptionItem("netflix", {
-			pause: { from: "2026-10-05", until: F.today },
-		});
-		expect(
-			body(
-				{ pause: { from: "2026-11-05", until: "2027-01-05" } },
-				{ kind: "pause", before: endsToday },
-			),
-		).toEqual({ pause: null });
-	});
-
-	test("a changed pause goes back to the earlier one that is still to come", () => {
-		const paused = subscriptionItem("netflix", {
-			pause: { from: "2026-10-05", until: "2027-01-05" },
-		});
-		expect(
-			body(
-				{ pause: { from: "2026-10-05", until: "2027-03-05" } },
-				{ kind: "pause", before: paused },
-			),
-		).toEqual({ pause: { from: "2026-10-05", until: "2027-01-05" } });
-	});
-
-	test("a pause sent with the stored one is no change", () => {
-		const paused = subscriptionItem("netflix", {
-			pause: { from: "2026-10-05", until: "2027-01-05" },
-		});
-		expect(
-			body(
-				{ pause: { from: "2026-10-05", until: "2027-01-05" } },
-				{ kind: "pause", before: paused },
-			),
-		).toBeNull();
+			{ pause: { from: "2026-11-05", until: "2027-01-05" } },
+		],
+		[
+			"a new pause is undone by clearing it",
+			{ pause: { from: "2026-11-05", until: "2027-01-05" } },
+			{ kind: "pause" },
+			{ pause: null },
+		],
+		[
+			"a pause over by now is not put back: it cannot be set again, and clearing keeps its dates unpaid",
+			{ pause: { from: "2026-11-05", until: "2027-01-05" } },
+			{
+				kind: "pause",
+				before: subscriptionItem("netflix", {
+					pause: { from: "2026-08-05", until: "2026-10-05" },
+				}),
+			},
+			{ pause: null },
+		],
+		[
+			"a pause that ends today is over",
+			{ pause: { from: "2026-11-05", until: "2027-01-05" } },
+			{
+				kind: "pause",
+				before: subscriptionItem("netflix", {
+					pause: { from: "2026-10-05", until: F.today },
+				}),
+			},
+			{ pause: null },
+		],
+		[
+			"a changed pause goes back to the earlier one that is still to come",
+			{ pause: { from: "2026-10-05", until: "2027-03-05" } },
+			{ kind: "pause", before: PAUSED },
+			{ pause: { from: "2026-10-05", until: "2027-01-05" } },
+		],
+		[
+			"a pause sent with the stored one is no change",
+			{ pause: { from: "2026-10-05", until: "2027-01-05" } },
+			{ kind: "pause", before: PAUSED },
+			null,
+		],
+	])("%s", (_name, sent, over, expected) => {
+		expect(body(sent, over)).toEqual(expected);
 	});
 });
 

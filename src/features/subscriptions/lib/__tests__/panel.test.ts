@@ -1116,23 +1116,13 @@ describe("expectedLines: how many lines the skeleton holds (BR-F05-40)", () => {
 		});
 	});
 
-	test("an ended Subscription has none to come", () => {
-		expect(expectedLines(item({ status: "ended", chargeCount: 3 }))).toEqual({
-			count: 3,
-			toggle: false,
-		});
-	});
-
-	test("an ended one with no charge has no line at all", () => {
-		expect(expectedLines(item({ status: "ended", chargeCount: 0 }))).toEqual({
-			count: 0,
-			toggle: false,
-		});
-	});
-
-	test("one that has not started has only the two to come", () => {
-		expect(expectedLines(item({ status: "upcoming", chargeCount: 0 }))).toEqual({
-			count: 2,
+	test.each<[string, "ended" | "upcoming", number, number]>([
+		["an ended Subscription has none to come", "ended", 3, 3],
+		["an ended one with no charge has no line at all", "ended", 0, 0],
+		["one that has not started has only the two to come", "upcoming", 0, 2],
+	])("%s", (_name, status, chargeCount, count) => {
+		expect(expectedLines(item({ status, chargeCount }))).toEqual({
+			count,
 			toggle: false,
 		});
 	});

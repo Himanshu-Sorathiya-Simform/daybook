@@ -101,26 +101,21 @@ describe("the choices (BR-F05-43)", () => {
 		]);
 	});
 
-	test("a count is disabled when no date follows on or before the end date", () => {
-		const ending = subscriptionItem("netflix", {
-			status: "ending",
-			endDate: "2026-12-31",
-		});
-		expect(flags(ending)).toEqual([
-			["n1", false],
-			["n2", true],
-			["n3", true],
-			["date", false],
-		]);
-	});
-
-	test("a count is disabled when its date falls past the limit", () => {
-		const yearly = subscriptionItem("netflix", {
-			cadence: { unit: "month", every: 12 },
-			startDate: "2026-11-05",
-			chargesFrom: "2026-11-05",
-		});
-		expect(flags(yearly)).toEqual([
+	test.each<[string, ReturnType<typeof subscriptionItem>]>([
+		[
+			"a count is disabled when no date follows on or before the end date",
+			subscriptionItem("netflix", { status: "ending", endDate: "2026-12-31" }),
+		],
+		[
+			"a count is disabled when its date falls past the limit",
+			subscriptionItem("netflix", {
+				cadence: { unit: "month", every: 12 },
+				startDate: "2026-11-05",
+				chargesFrom: "2026-11-05",
+			}),
+		],
+	])("%s", (_name, limited) => {
+		expect(flags(limited)).toEqual([
 			["n1", false],
 			["n2", true],
 			["n3", true],
@@ -142,28 +137,13 @@ describe("what it opens with (BR-F05-43)", () => {
 		expect(pauseStart(NETFLIX, TODAY).choice).toBe("n2");
 	});
 
-	test("2 charges when 2 can be had and 3 cannot", () => {
-		const ending = subscriptionItem("netflix", {
-			status: "ending",
-			endDate: "2027-01-31",
-		});
-		expect(pauseStart(ending, TODAY).choice).toBe("n2");
-	});
-
-	test("the next charge when 2 cannot be had", () => {
-		const ending = subscriptionItem("netflix", {
-			status: "ending",
-			endDate: "2026-12-31",
-		});
-		expect(pauseStart(ending, TODAY).choice).toBe("n1");
-	});
-
-	test("a date when no count can be had", () => {
-		const ending = subscriptionItem("netflix", {
-			status: "ending",
-			endDate: "2026-11-30",
-		});
-		expect(pauseStart(ending, TODAY).choice).toBe("date");
+	test.each<[string, string, string]>([
+		["2 charges when 2 can be had and 3 cannot", "2027-01-31", "n2"],
+		["the next charge when 2 cannot be had", "2026-12-31", "n1"],
+		["a date when no count can be had", "2026-11-30", "date"],
+	])("%s", (_name, endDate, choice) => {
+		const ending = subscriptionItem("netflix", { status: "ending", endDate });
+		expect(pauseStart(ending, TODAY).choice).toBe(choice);
 	});
 
 	test("the date starts 2 months after the first pausable date", () => {

@@ -195,55 +195,49 @@ describe("readWriteError: the entry window (BR-F03-08, D-499)", () => {
 	const outOfWindow = (text: string, details: Record<string, unknown>) =>
 		http(422, "date_out_of_window", { fields: { occurredOn: text }, details });
 
-	test("a create keeps the server's message", () => {
-		const error = outOfWindow("Choose today or one of the 10 days before.", {
-			firstOn: "2026-10-23",
-			lastOn: "2026-11-02",
-		});
-		expect(readWriteError(error, CREATE)).toEqual({
-			kind: "fields",
-			fields: { occurredOn: "Choose today or one of the 10 days before." },
-			message: null,
-		});
-	});
-
-	// F03 section 5, entry window
-	test("an edit names the row's own window from the details", () => {
-		const error = outOfWindow(
+	test.each<
+		[
+			string,
+			string,
+			Record<string, unknown>,
+			Parameters<typeof readWriteError>[1],
+			string,
+		]
+	>([
+		[
+			"a create keeps the server's message",
+			"Choose today or one of the 10 days before.",
+			{ firstOn: "2026-10-23", lastOn: "2026-11-02" },
+			CREATE,
+			"Choose today or one of the 10 days before.",
+		],
+		// F03 section 5, entry window
+		[
+			"an edit names the row's own window from the details",
 			"Choose a date in this Transaction's entry window.",
-			{
-				firstOn: "2026-10-06",
-				lastOn: "2026-10-16",
-			},
-		);
-		expect(readWriteError(error, EDIT)).toEqual({
+			{ firstOn: "2026-10-06", lastOn: "2026-10-16" },
+			EDIT,
+			"Choose a date from 6 Oct to 16 Oct.",
+		],
+		[
+			"a window in another year names the year",
+			"x",
+			{ firstOn: "2025-12-27", lastOn: "2026-01-06" },
+			{ ...EDIT, today: "2026-03-01" },
+			"Choose a date from 27 Dec 2025 to 6 Jan.",
+		],
+		[
+			"day order follows the date locale",
+			"x",
+			{ firstOn: "2026-10-06", lastOn: "2026-10-16" },
+			{ ...EDIT, dateLocale: "en-US" },
+			"Choose a date from Oct 6 to Oct 16.",
+		],
+	])("%s", (_name, text, details, context, expected) => {
+		expect(readWriteError(outOfWindow(text, details), context)).toEqual({
 			kind: "fields",
-			fields: { occurredOn: "Choose a date from 6 Oct to 16 Oct." },
+			fields: { occurredOn: expected },
 			message: null,
-		});
-	});
-
-	test("a window in another year names the year", () => {
-		const error = outOfWindow("x", {
-			firstOn: "2025-12-27",
-			lastOn: "2026-01-06",
-		});
-		expect(
-			readWriteError(error, { ...EDIT, today: "2026-03-01" }),
-		).toMatchObject({
-			fields: { occurredOn: "Choose a date from 27 Dec 2025 to 6 Jan." },
-		});
-	});
-
-	test("day order follows the date locale", () => {
-		const error = outOfWindow("x", {
-			firstOn: "2026-10-06",
-			lastOn: "2026-10-16",
-		});
-		expect(
-			readWriteError(error, { ...EDIT, dateLocale: "en-US" }),
-		).toMatchObject({
-			fields: { occurredOn: "Choose a date from Oct 6 to Oct 16." },
 		});
 	});
 

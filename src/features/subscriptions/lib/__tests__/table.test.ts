@@ -400,21 +400,6 @@ describe("sortTableRows (BR-F05-39)", () => {
 		expect(order(close, "perYear", "desc")).toEqual(["Zed", "Alpha"]);
 	});
 
-	test("by Name, in lower case by code unit", () => {
-		expect(order(rows(), "name", "asc")).toEqual([
-			"Amazon Prime",
-			"Cult Gym",
-			"Netflix",
-			"Sunrise Apartments",
-		]);
-		expect(order(rows(), "name", "desc")).toEqual([
-			"Sunrise Apartments",
-			"Netflix",
-			"Cult Gym",
-			"Amazon Prime",
-		]);
-	});
-
 	test("a name's case never changes its place", () => {
 		const mixed = tableRows(
 			list([extra("Zebra"), extra("apple"), extra("Banana")]),
@@ -423,64 +408,40 @@ describe("sortTableRows (BR-F05-39)", () => {
 		expect(order(mixed, "name", "asc")).toEqual(["apple", "Banana", "Zebra"]);
 	});
 
-	test("by Category, by its label, with a tie kept in name order whichever the direction", () => {
-		expect(order(rows(), "category", "asc")).toEqual([
-			"Amazon Prime",
-			"Netflix",
-			"Cult Gym",
-			"Sunrise Apartments",
-		]);
-		expect(order(rows(), "category", "desc")).toEqual([
-			"Sunrise Apartments",
-			"Cult Gym",
-			"Amazon Prime",
-			"Netflix",
-		]);
-	});
-
-	test("by Price, the amount whatever the cadence", () => {
-		expect(order(rows(), "price", "desc")).toEqual([
-			"Sunrise Apartments",
-			"Cult Gym",
-			"Amazon Prime",
-			"Netflix",
-		]);
-		expect(order(rows(), "price", "asc")).toEqual([
-			"Netflix",
-			"Amazon Prime",
-			"Cult Gym",
-			"Sunrise Apartments",
-		]);
-	});
-
-	test("by Per year", () => {
-		expect(order(rows(), "perYear", "desc")).toEqual([
-			"Sunrise Apartments",
-			"Cult Gym",
-			"Netflix",
-			"Amazon Prime",
-		]);
-		expect(order(rows(), "perYear", "asc")).toEqual([
-			"Amazon Prime",
-			"Netflix",
-			"Cult Gym",
-			"Sunrise Apartments",
-		]);
-	});
-
-	test("by Next due, soonest first", () => {
-		expect(order(rows(), "nextDue", "asc")).toEqual([
-			"Netflix",
-			"Cult Gym",
-			"Sunrise Apartments",
-			"Amazon Prime",
-		]);
-		expect(order(rows(), "nextDue", "desc")).toEqual([
-			"Amazon Prime",
-			"Sunrise Apartments",
-			"Cult Gym",
-			"Netflix",
-		]);
+	test.each<[string, Parameters<typeof order>[1], string[], string[]]>([
+		[
+			"by Name, in lower case by code unit",
+			"name",
+			["Amazon Prime", "Cult Gym", "Netflix", "Sunrise Apartments"],
+			["Sunrise Apartments", "Netflix", "Cult Gym", "Amazon Prime"],
+		],
+		[
+			"by Category, by its label, with a tie kept in name order whichever the direction",
+			"category",
+			["Amazon Prime", "Netflix", "Cult Gym", "Sunrise Apartments"],
+			["Sunrise Apartments", "Cult Gym", "Amazon Prime", "Netflix"],
+		],
+		[
+			"by Price, the amount whatever the cadence",
+			"price",
+			["Netflix", "Amazon Prime", "Cult Gym", "Sunrise Apartments"],
+			["Sunrise Apartments", "Cult Gym", "Amazon Prime", "Netflix"],
+		],
+		[
+			"by Per year",
+			"perYear",
+			["Amazon Prime", "Netflix", "Cult Gym", "Sunrise Apartments"],
+			["Sunrise Apartments", "Cult Gym", "Netflix", "Amazon Prime"],
+		],
+		[
+			"by Next due, soonest first",
+			"nextDue",
+			["Netflix", "Cult Gym", "Sunrise Apartments", "Amazon Prime"],
+			["Amazon Prime", "Sunrise Apartments", "Cult Gym", "Netflix"],
+		],
+	])("%s", (_name, key, asc, desc) => {
+		expect(order(rows(), key, "asc")).toEqual(asc);
+		expect(order(rows(), key, "desc")).toEqual(desc);
 	});
 
 	test("by Next due compares dates, not their words", () => {

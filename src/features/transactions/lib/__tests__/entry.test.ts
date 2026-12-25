@@ -175,12 +175,25 @@ describe("calendarBounds (BR-F03-08, BR-F03-11, D-238)", () => {
 		});
 	});
 
-	test("an edit's calendar is the row's own window when the stored date is inside it", () => {
+	test.each([
+		[
+			"an edit's calendar is the row's own window when the stored date is inside it",
+			"2026-10-10",
+			{ minDate: "2026-10-06", maxDate: "2026-10-16" },
+		],
+		[
+			"a stored date a day before the window widens the start",
+			"2026-10-05",
+			{ minDate: "2026-10-05", maxDate: "2026-10-16" },
+		],
+		[
+			"a stored date a day after the window widens the end",
+			"2026-10-17",
+			{ minDate: "2026-10-06", maxDate: "2026-10-17" },
+		],
+	])("%s", (_name, storedOn, expected) => {
 		const window = { firstOn: "2026-10-06", lastOn: "2026-10-16" };
-		expect(calendarBounds("2026-10-10", window, "2026-11-02")).toEqual({
-			minDate: "2026-10-06",
-			maxDate: "2026-10-16",
-		});
+		expect(calendarBounds(storedOn, window, "2026-11-02")).toEqual(expected);
 	});
 
 	test("the window's own ends count as inside it", () => {
@@ -192,22 +205,6 @@ describe("calendarBounds (BR-F03-08, BR-F03-11, D-238)", () => {
 		expect(calendarBounds("2026-10-16", window, "2026-11-02")).toEqual({
 			minDate: "2026-10-06",
 			maxDate: "2026-10-16",
-		});
-	});
-
-	test("a stored date a day before the window widens the start", () => {
-		const window = { firstOn: "2026-10-06", lastOn: "2026-10-16" };
-		expect(calendarBounds("2026-10-05", window, "2026-11-02")).toEqual({
-			minDate: "2026-10-05",
-			maxDate: "2026-10-16",
-		});
-	});
-
-	test("a stored date a day after the window widens the end", () => {
-		const window = { firstOn: "2026-10-06", lastOn: "2026-10-16" };
-		expect(calendarBounds("2026-10-17", window, "2026-11-02")).toEqual({
-			minDate: "2026-10-06",
-			maxDate: "2026-10-17",
 		});
 	});
 

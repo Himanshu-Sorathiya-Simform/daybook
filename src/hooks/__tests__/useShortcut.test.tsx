@@ -76,22 +76,18 @@ describe("useShortcut (D-171)", () => {
 describe("shortcutLabel (BR-F03-48)", () => {
 	afterEach(() => vi.restoreAllMocks());
 
-	test("names Mod as Ctrl, with the key as a word, outside macOS", () => {
-		vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+	test.each([
+		[
+			"names Mod as Ctrl, with the key as a word, outside macOS",
+			"Linux x86_64",
+			"Ctrl Enter",
+		],
+		["on Windows too", "Win32", "Ctrl Enter"],
+		["names Mod as ⌘ on macOS", "MacIntel", "⌘ Enter"],
+	])("%s", (_name, platform, label) => {
+		vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
 
-		expect(shortcutLabel("Mod+Enter")).toBe("Ctrl Enter");
-	});
-
-	test("on Windows too", () => {
-		vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
-
-		expect(shortcutLabel("Mod+Enter")).toBe("Ctrl Enter");
-	});
-
-	test("names Mod as ⌘ on macOS", () => {
-		vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
-
-		expect(shortcutLabel("Mod+Enter")).toBe("⌘ Enter");
+		expect(shortcutLabel("Mod+Enter")).toBe(label);
 	});
 
 	test("a single key reads as itself", () => {
