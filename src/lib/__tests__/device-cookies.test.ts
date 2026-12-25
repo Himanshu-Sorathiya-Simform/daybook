@@ -4,6 +4,7 @@ import {
 	choiceOf,
 	dashboardViewOf,
 	DEVICE_COOKIE_MAX_AGE,
+	isShortcutsOn,
 	isWideValue,
 	DASHBOARD_VIEW_COOKIE,
 	WIDE_COOKIE,
@@ -124,5 +125,14 @@ describe("writeDeviceCookie", () => {
 		writeDeviceCookie("daybook_test", "list");
 		expect(document.cookie).toContain("daybook_test=list");
 		expect(document.cookie).not.toContain("daybook_test=table");
+	});
+});
+
+describe("isShortcutsOn (D-672)", () => {
+	test("single keys are on unless the device turned them off", () => {
+		expect(isShortcutsOn(undefined)).toBe(true);
+		expect(isShortcutsOn("on")).toBe(true);
+		expect(isShortcutsOn("nonsense")).toBe(true);
+		expect(isShortcutsOn("off")).toBe(false);
 	});
 });

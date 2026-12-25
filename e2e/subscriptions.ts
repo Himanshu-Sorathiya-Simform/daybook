@@ -8,7 +8,8 @@ import {
 	test,
 } from "@playwright/test";
 
-import { formatDayHeader, formatShortDate } from "@/lib/date-format";
+import { dayWithWeekday } from "@/features/subscriptions/lib/labels";
+import { formatShortDate } from "@/lib/date-format";
 import { shiftDays, shiftMonths, todayIn } from "@/lib/time";
 import { insertProfile } from "../seed/load-golden";
 import { open, signUpByApi } from "./data";
@@ -28,9 +29,14 @@ export const today = () => todayIn(TIMEZONE, new Date());
 export const short = (date: string) =>
 	formatShortDate(date, { ...FORMATS, today: today() });
 
-/** A date with its weekday, as "Thu, 5 Nov". */
+/** A date as a row and a notice write it: "Thu, 5 Nov" this year, "5 Nov 2027" in another. */
 export const withWeekday = (date: string) =>
-	formatDayHeader(date, { ...FORMATS, today: today() });
+	dayWithWeekday(date, {
+		...FORMATS,
+		currency: "INR",
+		numberLocale: "en-IN",
+		today: today(),
+	});
 
 /** A due date `days` ahead, moved on to a day of the month that every month has, so that a
  * monthly schedule started two months earlier lands on it exactly. */

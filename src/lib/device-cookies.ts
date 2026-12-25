@@ -39,3 +39,9 @@ export function writeDeviceCookie(name: string, value: string): void {
 	const secure = window.location.protocol === "https:" ? "; Secure" : "";
 	document.cookie = `${name}=${value}; Max-Age=${DEVICE_COOKIE_MAX_AGE}; Path=/; SameSite=Lax${secure}`;
 }
+
+/** The cookie that keeps whether this device's single-key shortcuts are on (D-672). */
+export const SHORTCUTS_COOKIE = "daybook_shortcuts";
+
+/** Whether a cookie value leaves the single-key shortcuts on: only `off` turns them off. */
+export const isShortcutsOn = (value: string | undefined): boolean => value !== "off";

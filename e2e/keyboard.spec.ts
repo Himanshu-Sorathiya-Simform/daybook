@@ -44,7 +44,7 @@ test("sign up, onboard, use the shell, log out and log in with the keyboard alon
 	const start = page.getByRole("button", { name: "Start using Daybook" });
 	await tabTo(page, start);
 	await page.keyboard.press("Enter");
-	await expect(page).toHaveURL("/transactions");
+	await expect(page).toHaveURL("/dashboard");
 
 	// The skip link leads past the navigation.
 	await page.keyboard.press("Tab");
@@ -67,6 +67,10 @@ test("sign up, onboard, use the shell, log out and log in with the keyboard alon
 	const menuButton = page.getByRole("button", { name: "Account menu" });
 	await tabTo(page, menuButton, 25);
 	await page.keyboard.press("Enter");
+	await expect(
+		page.getByRole("menuitem", { name: "Keyboard shortcuts" }),
+	).toBeFocused();
+	await page.keyboard.press("ArrowDown");
 	await expect(page.getByRole("menuitem", { name: "Log out" })).toBeFocused();
 	await page.keyboard.press("Enter");
 	await expect(page).toHaveURL("/login");
@@ -76,7 +80,7 @@ test("sign up, onboard, use the shell, log out and log in with the keyboard alon
 	await tabTo(page, page.getByLabel("Password", { exact: true }));
 	await page.keyboard.type(account.password);
 	await page.keyboard.press("Enter");
-	await expect(page).toHaveURL("/transactions");
+	await expect(page).toHaveURL("/dashboard");
 });
 
 test.describe("phone", () => {
@@ -90,7 +94,7 @@ test.describe("phone", () => {
 		await page.getByLabel("Password", { exact: true }).fill(account.password);
 		await page.getByRole("button", { name: "Create account" }).click();
 		await page.getByRole("button", { name: "Start using Daybook" }).click();
-		await expect(page).toHaveURL("/transactions");
+		await expect(page).toHaveURL("/dashboard");
 
 		const more = page.getByRole("button", { name: "More" });
 		await page.locator("body").focus();
