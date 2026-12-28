@@ -87,7 +87,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     - what the Goal accepts (BR-F06-11; F03, BR-F03-13);
     - progress can never go below zero (F03, BR-F03-14; D-223);
     - a demo Transaction cannot move to a non-demo Goal (D-237).
-- **BR-F06-41** **An opening amount** (D-684). `POST /api/goals` may carry `opening: { id, amountMinor, occurredAt, occurredOn }`, a first contribution written in the same transaction as the Goal. It is an ordinary contribution under F03's rules: its id, dates and entry window are checked with the Goal's `createdAt` as its recording time. It must not exceed the target: 422 on `opening.amountMinor`. An `opening.id` already in use is 409 `id_conflict`, and the Goal is not created. A create answered from an existing id writes no opening amount.
+- **BR-F06-41** **An opening amount** (D-684). `POST /api/goals` may carry `opening: { id, amountMinor, occurredAt, occurredOn }`, a first contribution written in the same transaction as the Goal. It is an ordinary contribution under F03's rules: its id, dates and entry window are checked with the Goal's `createdAt` as its recording time. It must not exceed the target: 422 on `opening.amountMinor`. An `opening.id` already in use is 409 `id_conflict`, and the Goal is not created. A create answered from an existing id writes no opening amount; it answers with the one already written, when it is on that Goal, so the create can still be undone (BR-F06-32).
 
 **States (D-98)**
 
@@ -123,7 +123,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
 - **BR-F06-43** **Money in a state change** (D-679). Complete and Archive ask what happens to the money in the Goal, and do it in the same transaction as the change.
 
     - **`money` is one of:** `{ kind: "keep" }`, which moves nothing and is what an absent `money` means; or `{ kind: "take-out", withdrawalId, amountMinor, currency, occurredAt, occurredOn, createdAt, to }`, with `to` as in BR-F06-25.
-    - **All of it or none:** `amountMinor` must equal the Goal's confirmed progress under the lock. If another device moved money meanwhile, the request is refused with 422 `validation_failed` on `money.amountMinor` and `details: { progressMinor }`, and nothing changes, so the user never confirms one figure and gets another. A Goal with nothing in it accepts only `keep`.
+    - **All of it or none:** `amountMinor` must equal the Goal's confirmed progress under the lock. If another device moved money meanwhile, the request is refused with 422 `validation_failed` on `money.amountMinor` and `details: { progressMinor }`, and nothing changes, so the user never confirms one figure and gets another. A Goal with nothing in it accepts only `keep`: the same refusal, with "There is no money to move."
     - **A locked Goal** may send it with Archive (D-678). Its money can go to unallocated, to an expense, or to an editable Goal.
     - **Reopen** takes no `money`: 422 `validation_failed` on `money`.
     - **The defaults** are the dialogs', not the API's: Complete starts on keeping it, Archive on returning it (BR-F06-28).

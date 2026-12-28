@@ -127,3 +127,43 @@ export async function holdingGoal<T>(
 		holder.release();
 	}
 }
+
+/** Holds `userId`'s limit lock, starts `run`, waits until `waiters` connections are blocked on it,
+ * lets it go, and returns what `run` answered. Requests started together have then all passed
+ * their first read before any of them writes. */
+export async function holdingLimit<T>(
+	owner: Client,
+	userId: string,
+	waiters: number,
+	run: () => Promise<T>,
+): Promise<T> {
+	const key = `${userId}:goals.active.max`;
+	const holder = await runtimePool().connect();
+	try {
+		await holder.query("BEGIN");
+		await holder.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+			key,
+		]);
+		const pending = run();
+		pending.catch(() => {});
+		let waiting = 0;
+		for (let attempt = 0; attempt < 100 && waiting < waiters; attempt++) {
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			const { rows } = await owner.query<{ waiting: number }>(
+				`SELECT count(*)::int AS waiting FROM pg_locks,
+				   LATERAL (SELECT hashtextextended($1, 0) AS lock_key) AS k
+				 WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1
+				   AND classid = ((lock_key >> 32) & 4294967295)::oid
+				   AND objid = (lock_key & 4294967295)::oid`,
+				[key],
+			);
+			waiting = rows[0]!.waiting;
+		}
+		expect(waiting).toBe(waiters);
+		await holder.query("COMMIT");
+		return await pending;
+	} finally {
+		await holder.query("ROLLBACK").catch(() => {});
+		holder.release();
+	}
+}

@@ -5,6 +5,7 @@ import { DatabaseError } from "pg";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
+	refuseIssues,
 	ApiError,
 	databaseErrorOf,
 	describeDatabaseError,
@@ -45,6 +46,7 @@ describe("ERRORS", () => {
 		["date_out_of_window", 422],
 		["limit_reached", 422],
 		["goal_read_only", 422],
+		["goal_not_reached", 422],
 		["budget_exists", 409],
 		["rate_limited", 429],
 		["internal", 500],
@@ -53,8 +55,8 @@ describe("ERRORS", () => {
 		expect(ERRORS[code].status).toBe(status);
 	});
 
-	test("holds exactly the twenty codes of P2, section 8, F03's date_out_of_window, limit_reached and goal_read_only, and F04's budget_exists", () => {
-		expect(Object.keys(ERRORS)).toHaveLength(24);
+	test("holds exactly the twenty codes of P2, section 8, F03's date_out_of_window, limit_reached and goal_read_only, F04's budget_exists and F06's goal_not_reached", () => {
+		expect(Object.keys(ERRORS)).toHaveLength(25);
 	});
 
 	// F04 section 11's error code.
@@ -65,6 +67,12 @@ describe("ERRORS", () => {
 	});
 
 	// F03 and F06: each refusal says more; this is what a caller that gives no message shows.
+	test("goal_not_reached has F06's message", () => {
+		expect(ERRORS.goal_not_reached.message).toBe(
+			"This Goal hasn't reached its target.",
+		);
+	});
+
 	test("goal_read_only has a general message", () => {
 		expect(ERRORS.goal_read_only.message).toBe(
 			"This Goal can't be changed right now.",
@@ -527,5 +535,25 @@ describe("toApiError (BR-P2-24)", () => {
 		const answer = JSON.stringify(envelope(toApiError(wrapped), "r"));
 		expect(answer).not.toContain("Swiggy");
 		expect(answer).not.toContain("insert into");
+	});
+});
+
+describe("refuseIssues", () => {
+	test("does nothing without issues", () => {
+		expect(() => refuseIssues([])).not.toThrow();
+	});
+
+	test("one message per field, the first one, under its dotted path", () => {
+		const issues = [
+			{ path: ["money", "to", "goalId"], message: "First" },
+			{ path: ["money", "to", "goalId"], message: "Second" },
+			{ path: ["id"], message: "Other" },
+		];
+		expect(() => refuseIssues(issues)).toThrow(
+			expect.objectContaining({
+				code: "validation_failed",
+				fields: { "money.to.goalId": "First", id: "Other" },
+			}),
+		);
 	});
 });

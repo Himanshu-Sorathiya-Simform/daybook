@@ -12,7 +12,8 @@ import { TRANSACTION_MESSAGES } from "@/lib/transactions/schemas";
 import { ApiError } from "../../api/errors";
 import type { ProfiledContext } from "../context";
 import type { Tx } from "../with-user";
-import { goalLimit, type LockedGoal, lockGoals } from "./lock";
+import { goalLimit } from "./limit";
+import { type LockedGoal, lockGoals } from "./lock";
 
 /** Step 5 of F03 section 11's check order: the Goals a Transaction's write touches, locked, then
  * their state and floor (BR-F03-13, BR-F03-14). Every refusal here is judged under the locks. */
@@ -24,6 +25,17 @@ type GoalRow = Pick<Transaction, "type" | "amountMinor"> & { goalId: string };
 const effectOf = ({ type, amountMinor }: GoalRow) =>
 	type === "goal_contribution" ? amountMinor : -amountMinor;
 
+/** 422 `goal_read_only` with what the client needs to say why (BR-F06-11). */
+export function readOnlyRefusal(
+	{ id: goalId, state, locked }: Pick<LockedGoal, "id" | "state" | "locked">,
+	message: string,
+): ApiError {
+	return new ApiError("goal_read_only", {
+		message,
+		details: { goalId, state, locked },
+	});
+}
+
 /** 422 `goal_read_only` unless the Goal takes `write` (BR-F06-11). */
 export function requireAccepts(
 	ctx: ProfiledContext,
@@ -31,18 +43,18 @@ export function requireAccepts(
 	write: GoalWrite,
 ): void {
 	const message = writeRefusal(goal, write, goalLimit(ctx));
-	if (message === null) return;
-	const { id: goalId, state, locked } = goal;
-	throw new ApiError("goal_read_only", {
-		message,
-		details: { goalId, state, locked },
-	});
+	if (message !== null) throw readOnlyRefusal(goal, message);
 }
 
+/** Where a request holds the row's Goal and amount: a Transaction's own fields, or deeper, such as
+ * `money.to.goalId`. */
+type RowPaths = { goalId: string; amountMinor: string };
+const OWN_PATHS: RowPaths = { goalId: "goalId", amountMinor: "amountMinor" };
+
 /** The refusal of a `goalId` that is not one of the user's Goals (BR-F03-13). */
-const goalMissing = () =>
+const goalMissing = (path = OWN_PATHS.goalId) =>
 	new ApiError("parent_missing", {
-		fields: { goalId: TRANSACTION_MESSAGES.goalRequired },
+		fields: { [path]: TRANSACTION_MESSAGES.goalRequired },
 	});
 
 /**
@@ -54,6 +66,7 @@ function requireFloor(
 	ctx: ProfiledContext,
 	goal: LockedGoal,
 	row: GoalRow | null,
+	path = OWN_PATHS.amountMinor,
 ): void {
 	const { name, progressMinor: restMinor } = goal;
 	if (restMinor + (row ? effectOf(row) : 0) >= 0) return;
@@ -65,7 +78,7 @@ function requireFloor(
 				formatMoney(restMinor, currency, numberLocaleOf(country)),
 			)
 		:	belowZeroMessage(name);
-	throw new ApiError("validation_failed", { fields: { amountMinor: message } });
+	throw new ApiError("validation_failed", { fields: { [path]: message } });
 }
 
 /** Locks a new Goal Transaction's Goal. The caller reads the id again before `judgeNewRow`, so a
@@ -80,15 +93,16 @@ export function judgeNewRow(
 	ctx: ProfiledContext,
 	goals: ReadonlyMap<string, LockedGoal>,
 	row: GoalRow,
+	at: RowPaths = OWN_PATHS,
 ): void {
 	const goal = goals.get(row.goalId);
-	if (!goal) throw goalMissing();
+	if (!goal) throw goalMissing(at.goalId);
 	requireAccepts(
 		ctx,
 		goal,
 		row.type === "goal_contribution" ? "contribution" : "withdrawal",
 	);
-	requireFloor(ctx, goal, row);
+	requireFloor(ctx, goal, row, at.amountMinor);
 }
 
 /**

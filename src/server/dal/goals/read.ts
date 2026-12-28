@@ -14,7 +14,7 @@ import type { ProfiledContext, RequestContext } from "../context";
 import { rollup } from "../transactions/rollup";
 import { iso } from "../transactions/row";
 import type { Tx } from "../with-user";
-import { goalLimit } from "./lock";
+import { goalLimit } from "./limit";
 import { goalsSql, readGoals, type ReadGoal } from "./row";
 
 /** When the user last chose their editable Goals, or null (BR-F06-13): one row, their own. */
@@ -40,6 +40,8 @@ function locksOf(
 			needsChoice: needsChoice({
 				lockedCount,
 				goalsChosenAt,
+				// TODO(F12): the plan record's `lapseSeenAt`. Until then, a user who has chosen
+				// once is not asked again after a second lapse of Premium.
 				lapseSeenAt: null,
 			}),
 		},
@@ -134,6 +136,17 @@ export async function goalProgress(
 		lastAddedOn: item.lastAddedOn,
 		transactionCount: item.transactionCount,
 	}));
+}
+
+/** One of the user's Goals as the API's item, or `null`. RLS hides other users' Goals. It reads
+ * every Goal, since which of them a lapse locks depends on all of them (BR-F06-12). */
+export async function getGoalItem(
+	tx: Tx,
+	ctx: ProfiledContext,
+	id: string,
+): Promise<GoalItem | null> {
+	const goals = await goalProgress(tx, ctx);
+	return goals.find((goal) => goal.id === id) ?? null;
 }
 
 /** `GET /api/goals` (F06 section 11): every Goal whole, in the page's order, and the summary

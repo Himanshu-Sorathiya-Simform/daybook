@@ -1,17 +1,18 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { lockedGoalIds } from "@/lib/goals/locks";
+import type { CurrencyCode } from "@/lib/currency";
+import type { GoalItem } from "@/lib/goals/answers";
+import { GOAL_MESSAGES } from "@/lib/goals/messages";
 import type { GoalRecord } from "@/lib/goals/model";
 import { safeInt } from "../../db/safe-int";
-import type { RequestContext } from "../context";
+import { ApiError } from "../../api/errors";
+import type { ProfiledContext, RequestContext } from "../context";
 import { iso } from "../transactions/row";
 import { TO_GOALS } from "../transactions/totals";
 import type { Tx } from "../with-user";
-
-/** How many Goals may be active, or `null` for any number (P4): 3 on Free. */
-export function goalLimit(ctx: Pick<RequestContext, "capabilities">): number | null {
-	return ctx.capabilities["goals.active.max"].limit ?? null;
-}
+import { goalLimit } from "./limit";
+import { goalProgress } from "./read";
 
 /** A Goal as a write judges it, under its lock. */
 export type LockedGoal = Pick<GoalRecord, "id" | "name" | "state" | "demo"> & {
@@ -21,6 +22,18 @@ export type LockedGoal = Pick<GoalRecord, "id" | "name" | "state" | "demo"> & {
 	 * `lockGoals` was told to leave out. */
 	progressMinor: number;
 };
+
+/** The ids, once each, as one `uuid[]` parameter. */
+const idList = (ids: readonly string[]) =>
+	sql`${sql.param([...new Set(ids)])}::uuid[]`;
+
+/** Locks the named Goals `FOR UPDATE` in id order (SRV-7), and answers how many the user has. */
+async function lockGoalRows(tx: Tx, ids: readonly string[]): Promise<number> {
+	const { rows } = await tx.execute(
+		sql`SELECT id FROM app.goals WHERE id = ANY(${idList(ids)}) ORDER BY id FOR UPDATE`,
+	);
+	return rows.length;
+}
 
 /**
  * Locks the named Goals `FOR UPDATE` in id order, then reads their state, lock and progress
@@ -43,11 +56,8 @@ export async function lockGoals(
 	ids: readonly string[],
 	{ without }: { without?: string } = {},
 ): Promise<ReadonlyMap<string, LockedGoal>> {
-	const named = sql`${sql.param([...new Set(ids)])}::uuid[]`;
-	const held = await tx.execute(
-		sql`SELECT id FROM app.goals WHERE id = ANY(${named}) ORDER BY id FOR UPDATE`,
-	);
-	if (held.rows.length === 0) return new Map();
+	const named = idList(ids);
+	if ((await lockGoalRows(tx, ids)) === 0) return new Map();
 
 	const others = without === undefined ? sql`true` : sql`id <> ${without}::uuid`;
 	const { rows } = await tx.execute<
@@ -85,4 +95,45 @@ export async function lockGoals(
 				],
 		),
 	);
+}
+
+/** 404 for a Goal the user does not have. */
+export const goalNotFound = () =>
+	new ApiError("not_found", { message: GOAL_MESSAGES.notFound });
+
+/**
+ * Locks a Goal for a change or a delete, with the others the request touches, in id order (SRV-7),
+ * then reads them whole: 404 when the user does not have `id`. One of the others that is missing
+ * is left out of `goals`, for the caller to judge. As in `lockGoals`, the read comes after the
+ * lock, so it shows what the writers before this one left.
+ */
+export async function lockGoalItem(
+	tx: Tx,
+	ctx: ProfiledContext,
+	id: string,
+	others: readonly string[] = [],
+): Promise<{ goal: GoalItem; goals: ReadonlyMap<string, GoalItem> }> {
+	const ids = [id, ...others];
+	await lockGoalRows(tx, ids);
+	const all = await goalProgress(tx, ctx);
+	const goals = new Map(
+		all.filter((goal) => ids.includes(goal.id)).map((goal) => [goal.id, goal]),
+	);
+	const goal = goals.get(id);
+	if (!goal) throw goalNotFound();
+	return { goal, goals };
+}
+
+/** 409 `version_conflict` with the Goal as it is in `details.current`, unless it is still at
+ * `version` (BR-P2-21, D-687). The caller holds its lock. */
+export function requireVersion(
+	goal: GoalItem,
+	version: number,
+	currency: CurrencyCode,
+): void {
+	if (goal.version === version) return;
+	throw new ApiError("version_conflict", {
+		message: GOAL_MESSAGES.conflict,
+		details: { current: { ...goal, currency } },
+	});
 }

@@ -11,7 +11,8 @@ import {
 	uuidV7At,
 } from "../../transactions/__tests__/helpers";
 import { withUser } from "../../with-user";
-import { goalLimit, lockGoals } from "../lock";
+import { goalLimit } from "../limit";
+import { lockGoals } from "../lock";
 import {
 	addGoal,
 	addMoney,

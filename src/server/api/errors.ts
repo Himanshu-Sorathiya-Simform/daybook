@@ -3,6 +3,7 @@ import { getTableColumns } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { DatabaseError } from "pg";
 import type { z } from "zod";
+import type { FieldIssue } from "@/lib/subscriptions/rules";
 import { ALL_TABLES } from "../db/schema";
 
 /** The error codes P2 defines for every route (API-9, P2 section 8). A feature spec adds its
@@ -76,6 +77,11 @@ export const ERRORS = {
 	goal_read_only: {
 		status: 422,
 		message: "This Goal can't be changed right now.",
+	},
+	// F06: completing a Goal below its target (BR-F06-07).
+	goal_not_reached: {
+		status: 422,
+		message: "This Goal hasn't reached its target.",
 	},
 	// F04: a second Budget for an expense category (BR-F04-01, D-246).
 	budget_exists: {
@@ -177,6 +183,15 @@ export function fromZodError(error: z.ZodError): ApiError {
 		fields[field] ??= issue.message;
 	}
 	return new ApiError("validation_failed", { fields, cause: error });
+}
+
+/** Answers 422 `validation_failed` when there are `issues`: one message per field, the first one
+ * found, under its dotted path. */
+export function refuseIssues(issues: readonly FieldIssue[]): void {
+	if (issues.length === 0) return;
+	const fields: Record<string, string> = {};
+	for (const issue of issues) fields[issue.path.join(".")] ??= issue.message;
+	throw new ApiError("validation_failed", { fields });
 }
 
 /** The Postgres error behind `error`, unwrapping Drizzle's `DrizzleQueryError`, whose own
