@@ -25,7 +25,7 @@ One system answers "may this user use this?" for every gated feature. The server
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | The registry; code naming; the three kinds (premium, flag, limit); resolution order; server checks and refusals; race-safe limit checks; the capabilities block of `/api/me`; client `useCan` and `<Gate>`; the locked card; the per-user override script; Stripe lookup-key mapping | Codes for Stretch features, added when M8 starts (D-200) | Roles; an admin page; a hosted flag service; A/B experiments and analytics; flags that change on a schedule |
 
-**Milestones (D-505).** Until F12 writes entitlements in M4, premium codes resolve `premium_required` and limits their Free value. Until P1 in M5, there is no override table or script (BR-P4-14), so flags resolve from the default, the rollout and the kill switch. `/api/me` answers F12's no-plan-record block for `plan`, and `{ "lockedCount": 0, "needsChoice": false }` for `goals` after onboarding until F06.
+**Milestones (D-505).** Until F12 writes entitlements in M4, premium codes resolve `premium_required` and limits their Free value. Until P1 in M5, there is no override table or script (BR-P4-14), so flags resolve from the default, the rollout and the kill switch. `/api/me` answers F12's no-plan-record block for `plan`.
 
 ## 3. Concepts and fields
 

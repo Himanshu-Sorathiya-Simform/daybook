@@ -11,7 +11,7 @@ Scope chips and typed prefixes narrow the search. Results come from the server, 
 | Milestone  | M6. Learn results arrive with F14 (M7)                                                                                                                                                                                                                                  |
 | Plan       | Free and Premium. Field operators (`amount:>500`) are Stretch (`search.operators`)                                                                                                                                                                                      |
 | Depends on | [F03](F03-transactions.md) (search expression, list order, the `q` filter), [F05](F05-subscriptions.md), [F06](F06-goals.md), F14 (Learn, M7), [P1](../platform/P1-offline-and-pwa.md) (offline, the queue), [F02](F02-onboarding-profile-settings.md) (theme, formats) |
-| Decisions  | D-47, D-48, D-133 to D-136, D-344 to D-347, D-372, D-385, D-386, D-580                                                                                                                                                                                                  |
+| Decisions  | D-47, D-48, D-133 to D-136, D-344 to D-347, D-372, D-385, D-386, D-580, D-687                                                                                                                                                                                           |
 
 ## 1. User stories
 
@@ -97,7 +97,7 @@ Scope chips and typed prefixes narrow the search. Results come from the server, 
     | ------------ | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
     | Transaction  | Payee (or the Goal's name for Goal rows), the category chip, the day in F02's format, and the signed amount (D-231) | `/transactions?txn=<id>`                                                     |
     | Subscription | Name, cadence and amount, and the next due date                                                                     | `/subscriptions?open=<id>`, which selects it and shows it in the panel (F05) |
-    | Goal         | Name and progress percent                                                                                           | `/goals/<id>`                                                                |
+    | Goal         | Name and progress percent                                                                                           | `/goals?open=<id>`                                                           |
     | Learn        | Title and kind                                                                                                      | `/learn/<slug>`                                                              |
     | Action       | Its label, with the shortcut where one exists                                                                       | Runs it                                                                      |
 
@@ -184,7 +184,7 @@ BR-F13-15: actions and navigation only. The palette saves nothing, and the searc
 
 - **F03:** shares the search expression, numeric rule and list order. See all uses its `q` filter.
 - **F05:** `/subscriptions?open=<id>` selects that Subscription and shows it in the panel (D-593); an unknown id selects nothing.
-- **F06:** `/goals/<id>`. The Add Goal action follows F06's cap.
+- **F06:** `/goals?open=<id>` selects that Goal and shows it in the panel (D-687); an unknown id selects nothing. The Add Goal action follows F06's cap.
 - **F14 (M7):** supplies Learn search and `/learn?q=`.
 - **F02:** the theme actions. **P1:** the waiting-to-sync note and offline behavior.
 - **Root 4:** the header search button.

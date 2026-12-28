@@ -185,6 +185,15 @@ October shopping is 4,500.00 spent minus the 1,500.00 refund.
 | Emergency fund | 10,000.00 (#3, #14) | 0.00           | 10,000.00 | 10.0%   | none (no target date) |
 | Vacation       | 6,000.00 (#9, #22)  | 1,000.00 (#23) | 5,000.00  | 16.7%   | 6,250.00              |
 
+**Pace** (F06, BR-F06-33 and BR-F06-34)
+
+| Goal           | Pace                                                  | Projected month | This month's share | Status   |
+| -------------- | ----------------------------------------------------- | --------------- | ------------------ | -------- |
+| Vacation       | 2,500.00 (3,000.00 in September, 2,000.00 in October) | 2027-09         | 5,000.00           | `behind` |
+| Emergency fund | 5,000.00 (5,000.00 in each month)                     | 2028-05         | none               | `noDate` |
+
+- **Order:** Vacation, then Emergency fund.
+- **Summary:** saved in Goals 15,000.00; everything saved 104,363.00; To Goals 0.00 in November and 7,000.00 in October. Averages of the 2 full months, September and October: kept 61,391.50, spent 29,608.50.
 - The required monthly amount is 25,000.00 remaining over the 4 calendar months after November through March 2027 (December, January, February, March), rounded up (MON-7). It comes out exact.
 - A new contribution above 89,363.00 (all-time unallocated) shows the over-saving warning. A contribution of exactly 89,363.00 does not.
 

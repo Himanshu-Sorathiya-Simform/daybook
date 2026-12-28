@@ -167,7 +167,6 @@ This spec owns the mechanisms: the service worker, the saved query cache, the wr
     | Budgets                                               | The current month                                                                | F04     |
     | Subscriptions and upcoming renewals                   | Always                                                                           | F05     |
     | Goals list                                            | Always                                                                           | F06     |
-    | Goal details                                          | The 20 most recently viewed                                                      | F06     |
     | Investments summary and series                        | The last viewed range                                                            | F07     |
     | Investment holdings                                   | Always                                                                           | F07     |
     | Learn's latest posts (from M7), `['learn', 'latest']` | Always                                                                           | F14     |
@@ -183,7 +182,7 @@ This spec owns the mechanisms: the service worker, the saved query cache, the wr
 
 **The write queue (OFF-5, D-321)**
 
-- **BR-P1-13** **Every finance write goes through the queue,** online or offline: Transactions, Budgets, Subscriptions and Goals, including Goal contributions, withdrawals and states, and the editable choice (OFF-4).
+- **BR-P1-13** **Every finance write goes through the queue,** online or offline: Transactions, Budgets, Subscriptions and Goals, including Goal contributions, withdrawals, take-outs, share outs, states and their Undo, and the editable choice (OFF-4).
     - **Online:** the runner sends it at once.
     - **Offline:** it waits.
     - **The screen:** shows the change as pending either way (BR-P1-22).
@@ -194,7 +193,7 @@ This spec owns the mechanisms: the service worker, the saved query cache, the wr
     - the next `seq`, `status: pending`, `attempts: 0` and `sentAt: null`;
     - a new idempotency key;
     - `baseVersion` and `before`, from the row shown on screen;
-    - `dependsOn`, which lists every queued create the body names: a Goal for a contribution or withdrawal, or Goals for the editable choice;
+    - `dependsOn`, which lists every queued create the body names: a Goal for a contribution, withdrawal or take-out, both Goals for a move between two, or Goals for a share out, an Undo or the editable choice;
     - `holdUntil`, when the feature asks for a delay (BR-P1-16).
 
     It then tells every tab (BR-P1-32) and starts the runner.
