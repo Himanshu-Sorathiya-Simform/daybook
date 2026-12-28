@@ -128,6 +128,35 @@ export function formatMoneyWhole(
 	return (minor < 0 && whole !== BigInt(0) ? MINUS : "") + text;
 }
 
+function checkDivision(numerator: number, denominator: number) {
+	if (!Number.isSafeInteger(numerator) || !Number.isSafeInteger(denominator))
+		throw new RangeError("An amount is divided from two whole numbers.");
+	if (denominator <= 0)
+		throw new RangeError("An amount is divided by a number above zero.");
+}
+
+/** `numerator ÷ denominator` rounded up to a whole minor unit (MON-7), from integers alone:
+ * 1,000,000 ÷ 3 is 333,334 and −7 ÷ 2 is −3. The remainder is taken first, so the division
+ * itself is exact. */
+export function divideUp(numerator: number, denominator: number): number {
+	checkDivision(numerator, denominator);
+	const rest = numerator % denominator;
+	const down = (numerator - rest) / denominator;
+	return rest > 0 ? down + 1 : down;
+}
+
+/** `numerator ÷ denominator` rounded half away from zero (MON-7), from integers alone: 5 ÷ 2
+ * is 3 and −5 ÷ 2 is −3. */
+export function divideHalfAway(numerator: number, denominator: number): number {
+	checkDivision(numerator, denominator);
+	const magnitude = Math.abs(numerator);
+	const rest = magnitude % denominator;
+	const down = (magnitude - rest) / denominator;
+	const rounded = rest >= denominator - rest ? down + 1 : down;
+	// A result that rounds to zero is 0, never −0.
+	return numerator < 0 && rounded !== 0 ? -rounded : rounded;
+}
+
 /**
  * `numerator ÷ denominator` in tenths of a percent, from two integers, rounded half away from
  * zero once (MON-7, MON-8): 239850 of 300000 is 800, and −1 of 3 is −333. The denominator is

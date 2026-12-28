@@ -255,7 +255,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     - A locked Goal reads "Locked. Its Transactions can't change." instead.
     - A month is named "March", and "March 2028" when it is 12 or more months away and in another year.
 
-- **BR-F06-35** **Order** (D-688). Active Goals run: `reached`, then `passed`, then by target date, nearest first, then those without one; ties by `createdAt`, then `id`. Completed Goals run by `completedAt` and archived ones by `archivedAt`, newest first, then `id`. The server returns the list in this order, active, completed, archived, and the dashboard's widget uses it too (F08, BR-F08-13).
+- **BR-F06-35** **Order** (D-688). Active Goals run: `reached`, then `passed`, then the rest. Within each, the nearest target date comes first and those without one last; ties by `createdAt`, then `id`. Completed Goals run by `completedAt` and archived ones by `archivedAt`, newest first, then `id`. The server returns the list in this order, active, completed, archived, and the dashboard's widget uses it too (F08, BR-F08-13).
 - **BR-F06-36** **The summary** of `GET /api/goals`, over confirmed Transactions (D-683):
     - `activeCount` and `limit`; `lockedCount` and `needsChoice` (BR-F06-15);
     - `savedMinor`: Σ progress of every Goal, whatever its state; `unallocatedAllTimeMinor`; and `netSavingsAllTimeMinor`, their sum, "Everything you've saved";
