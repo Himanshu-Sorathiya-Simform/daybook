@@ -111,7 +111,7 @@ These names are fixed. "Subscription" always means a recurring bill the user tra
     - A Premium badge or an Upgrade link.
     - The user menu.
 - Global banners: offline (with "as of" time), update available, payment failed (past due), session expired, Premium lapse with Goals to choose.
-- Until its feature is built, a header control or the bottom bar's Add item is absent, and a navigation item opens a placeholder page; the user menu holds the name, the email and Log out until the settings pages exist (D-504). A placeholder page says "<Name> is coming soon." (D-514).
+- Until its feature is built, a header control or the bottom bar's Add item is absent, and a navigation item opens a placeholder page; the user menu holds the name, the email, Keyboard shortcuts and Log out until the settings pages exist (D-504, D-676). A placeholder page says "<Name> is coming soon." (D-514).
 
 ## 5. Global flows
 
@@ -708,6 +708,13 @@ The core codes are below. The full registry, including the codes added for Stret
 - **NFR-4** Core flows meet WCAG 2.2 AA. Core flows are: sign-up, login, onboarding, dashboard, the Transactions list, Transaction entry, search, Budgets, Subscriptions, Goals and billing.
 - **NFR-5** Every chart has a "View as table" alternative. The infinite list has a visible Load more button. The palette follows the combobox pattern.
 - **NFR-6** Playwright runs axe on each core page. No serious or critical violations are allowed.
+- **NFR-13** Keyboard shortcuts:
+    - While a modal dialog is open, only the shortcuts inside it act (D-671). A drawer that shows a selection is not such a dialog: the page's keys act on it.
+    - A key that writes, stops or deletes acts once however long it is held (D-673).
+    - A control that a shortcut runs names it in `aria-keyshortcuts` while the shortcut can act (D-674).
+    - A device can turn off the single-key shortcuts, the sequences included (D-672, WCAG 2.1.4). Keys with Ctrl, Cmd or Alt, and Enter, Escape, the arrows, Delete and Backspace stay. Hints and key caps then name no letter.
+    - `G` then `D`, `T`, `B` or `S` opens Dashboard, Transactions, Budgets or Subscriptions (D-675).
+    - `?`, and "Keyboard shortcuts" in the user menu, open the list of the shown page's shortcuts with the single-key switch (D-676).
 
 ### 11.3 Browsers and devices
 

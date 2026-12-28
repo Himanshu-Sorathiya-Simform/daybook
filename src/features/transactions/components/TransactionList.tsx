@@ -170,6 +170,7 @@ export function TransactionList({
 		target: gridElement,
 		capture: true,
 		enabled: selectedId !== null && onOpen !== undefined,
+		meta: { name: "Open the selected Transaction", group: "Transactions" },
 	});
 	useHotkey("Escape", () => onSelect(null), {
 		target: gridElement,

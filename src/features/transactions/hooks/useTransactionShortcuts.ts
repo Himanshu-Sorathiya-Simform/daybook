@@ -1,5 +1,7 @@
 import { useHotkey } from "@tanstack/react-hotkeys";
 
+import { DELETE_KEYS } from "@/lib/shortcut-keys";
+
 export type TransactionShortcutsOptions = {
 	/** A row is selected and no dialog or drawer holds the keys: E, D and Delete act on it. */
 	actionable: boolean;
@@ -24,13 +26,24 @@ export function useTransactionShortcuts({
 	onRemove,
 	onClear,
 }: TransactionShortcutsOptions) {
-	useHotkey("E", onEdit, { enabled: actionable });
-	useHotkey("D", onDuplicate, { enabled: actionable });
-	useHotkey("Delete", onRemove, { enabled: actionable });
-	useHotkey("Backspace", onRemove, { enabled: actionable });
+	useHotkey("E", onEdit, {
+		enabled: actionable,
+		meta: { name: "Edit the selected Transaction", group: "Transactions" },
+	});
+	useHotkey("D", onDuplicate, {
+		enabled: actionable,
+		meta: { name: "Duplicate it", group: "Transactions" },
+	});
+	// A held key deletes one row, not one for each repeat (D-673).
+	useHotkey(DELETE_KEYS, onRemove, {
+		enabled: actionable,
+		requireReset: true,
+		meta: { name: "Delete it", group: "Transactions" },
+	});
 	useHotkey("Escape", onClear, {
 		enabled: canClear,
 		ignoreInputs: true,
 		ignoreDefaultPrevented: true,
+		meta: { name: "Clear the selection", group: "Transactions" },
 	});
 }

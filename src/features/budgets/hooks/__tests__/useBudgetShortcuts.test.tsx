@@ -55,6 +55,15 @@ describe("useBudgetShortcuts (BR-F04-32, D-573)", () => {
 		},
 	);
 
+	test.each(["s", "Delete", "Backspace"])(
+		"a held %s acts once (D-673)",
+		async (key) => {
+			const { user, onStop, onDelete } = setup();
+			await user.keyboard(`{${key}>3/}`);
+			expect(onStop.mock.calls.length + onDelete.mock.calls.length).toBe(1);
+		},
+	);
+
 	test("Escape clears the selection", async () => {
 		const { user, onClear } = setup();
 		await user.keyboard("{Escape}");

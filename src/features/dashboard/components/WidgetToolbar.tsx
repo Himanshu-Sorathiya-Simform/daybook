@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { ToggleButton as AriaToggleButton } from "react-aria-components";
-import { useHotkey } from "@tanstack/react-hotkeys";
+import { useFormatForAria, useHotkey } from "@tanstack/react-hotkeys";
 
 import { IconButton } from "@/components/actions/IconButton";
 import { cn } from "@/lib/cn";
@@ -62,13 +62,16 @@ export function WidgetToolbar({
 	const attach = useCallback((element: HTMLElement | null) => {
 		setBox(element?.closest<HTMLElement>("[data-widget]") ?? null);
 	}, []);
+	const formatForAria = useFormatForAria();
 	useHotkey("Alt+ArrowUp", () => onMove(-1), {
 		target: box,
 		enabled: canMoveEarlier && !isDisabled,
+		meta: { name: "Move the widget earlier", group: "Dashboard" },
 	});
 	useHotkey("Alt+ArrowDown", () => onMove(1), {
 		target: box,
 		enabled: canMoveLater && !isDisabled,
+		meta: { name: "Move the widget later", group: "Dashboard" },
 	});
 
 	return (
@@ -104,6 +107,7 @@ export function WidgetToolbar({
 				variant="plain"
 				size="sm"
 				isDisabled={!canMoveEarlier || isDisabled}
+				keyShortcuts={formatForAria("Alt+ArrowUp")}
 				onPress={() => onMove(-1)}
 			/>
 			<IconButton
@@ -112,6 +116,7 @@ export function WidgetToolbar({
 				variant="plain"
 				size="sm"
 				isDisabled={!canMoveLater || isDisabled}
+				keyShortcuts={formatForAria("Alt+ArrowDown")}
 				onPress={() => onMove(1)}
 			/>
 			<IconButton

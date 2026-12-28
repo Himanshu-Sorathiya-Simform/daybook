@@ -1,3 +1,4 @@
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -521,5 +522,66 @@ describe("phone layout", () => {
 			screen.getByLabelText("Payee").closest(".overflow-y-auto"),
 		).toBeInTheDocument();
 		expect(dialog).toHaveClass("min-h-0");
+	});
+});
+
+describe("Dialog and page shortcuts (D-671)", () => {
+	function Inside({ onInside }: { onInside: () => void }) {
+		useHotkey("K", onInside);
+		return <button type="button">Keep</button>;
+	}
+	function Page({
+		onPage,
+		onInside,
+	}: {
+		onPage: () => void;
+		onInside: () => void;
+	}) {
+		const [isOpen, setOpen] = useState(false);
+		useHotkey("N", onPage);
+		return (
+			<>
+				<button
+					type="button"
+					onClick={() => setOpen(true)}
+				>
+					Open
+				</button>
+				<Dialog
+					title="Delete Budget"
+					isOpen={isOpen}
+					onOpenChange={setOpen}
+				>
+					<Inside onInside={onInside} />
+				</Dialog>
+			</>
+		);
+	}
+
+	test("rests the page's keys while open, keeps its own, and gives them back", async () => {
+		const onPage = vi.fn();
+		const onInside = vi.fn();
+		const user = userEvent.setup();
+		render(
+			<Page
+				onPage={onPage}
+				onInside={onInside}
+			/>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Open" }));
+		screen.getByRole("button", { name: "Keep" }).focus();
+		await user.keyboard("nk");
+
+		expect(onPage).not.toHaveBeenCalled();
+		expect(onInside).toHaveBeenCalledTimes(1);
+
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		await user.keyboard("n");
+
+		expect(onPage).toHaveBeenCalledTimes(1);
 	});
 });

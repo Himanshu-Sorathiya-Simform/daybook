@@ -67,6 +67,23 @@ describe("useSubscriptionShortcuts (BR-F05-45, D-630)", () => {
 		);
 	});
 
+	test.each(["s", "p", "c", "Delete", "Backspace"])(
+		"a held %s acts once (D-673)",
+		async (key) => {
+			const { user, onAction } = setup();
+			await user.keyboard(`{${key}>3/}`);
+			expect(onAction).toHaveBeenCalledOnce();
+		},
+	);
+
+	test("a held R acts once (D-673)", async () => {
+		const { user, onAction } = setup(
+			subscriptionItem("netflix", { status: "paused" }),
+		);
+		await user.keyboard("{r>3/}");
+		expect(onAction).toHaveBeenCalledOnce();
+	});
+
 	test("R acts where the menu offers a resume, and does nothing where it offers none", async () => {
 		const paused = setup(subscriptionItem("netflix", { status: "paused" }));
 		await paused.user.keyboard("r");

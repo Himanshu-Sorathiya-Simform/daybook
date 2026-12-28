@@ -1,5 +1,7 @@
 import { useHotkey } from "@tanstack/react-hotkeys";
 
+import { DELETE_KEYS } from "@/lib/shortcut-keys";
+
 import { type MenuAction, shortcutAction, type ShortcutKey } from "../lib/menu";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 
@@ -30,23 +32,47 @@ export function useSubscriptionShortcuts({
 	onClear,
 }: SubscriptionShortcutsOptions) {
 	const active = item !== null && !covered;
-	useHotkey("E", () => item && onEdit(item.id), { enabled: active });
+	useHotkey("E", () => item && onEdit(item.id), {
+		enabled: active,
+		meta: { name: "Edit the selected Subscription", group: "Subscriptions" },
+	});
 	const keyed = (key: ShortcutKey) =>
 		active && shortcutAction(key, item, locale) !== null;
 	const press = (key: ShortcutKey) => () => {
 		const action = item && shortcutAction(key, item, locale);
 		if (item && action) onAction(action, item.id);
 	};
-	useHotkey("S", press("S"), { enabled: keyed("S") });
-	useHotkey("P", press("P"), { enabled: keyed("P") });
-	useHotkey("R", press("R"), { enabled: keyed("R") });
-	useHotkey("C", press("C"), { enabled: keyed("C") });
-	useHotkey("Delete", press("Delete"), { enabled: keyed("Delete") });
-	useHotkey("Backspace", press("Delete"), { enabled: keyed("Delete") });
+	// A held key acts once: Skip has no dialog to stop the repeats (D-673).
+	useHotkey("S", press("S"), {
+		enabled: keyed("S"),
+		requireReset: true,
+		meta: { name: "Skip the next charge", group: "Subscriptions" },
+	});
+	useHotkey("P", press("P"), {
+		enabled: keyed("P"),
+		requireReset: true,
+		meta: { name: "Pause or change the pause", group: "Subscriptions" },
+	});
+	useHotkey("R", press("R"), {
+		enabled: keyed("R"),
+		requireReset: true,
+		meta: { name: "Resume or keep it going", group: "Subscriptions" },
+	});
+	useHotkey("C", press("C"), {
+		enabled: keyed("C"),
+		requireReset: true,
+		meta: { name: "Cancel or change the end date", group: "Subscriptions" },
+	});
+	useHotkey(DELETE_KEYS, press("Delete"), {
+		enabled: keyed("Delete"),
+		requireReset: true,
+		meta: { name: "Delete it", group: "Subscriptions" },
+	});
 	useHotkey("Escape", onClear, {
 		enabled: active,
 		// Escape in a text field, a menu or a dialog belongs to them.
 		ignoreInputs: true,
 		ignoreDefaultPrevented: true,
+		meta: { name: "Clear the selection", group: "Subscriptions" },
 	});
 }

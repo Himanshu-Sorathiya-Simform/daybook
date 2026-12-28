@@ -1,7 +1,9 @@
 "use client";
 
+import { useFormatForAria, useSuspendCharacterKeys } from "@tanstack/react-hotkeys";
 import { X } from "lucide-react";
 
+import { DELETE_KEYS } from "@/lib/shortcut-keys";
 import { Button } from "@/components/actions/Button";
 import { IconButton } from "@/components/actions/IconButton";
 import { Avatar } from "@/components/data/Avatar";
@@ -13,7 +15,7 @@ import { isGoalType } from "@/lib/transactions/model";
 import { usePayeeHistory } from "../hooks/usePayeeHistory";
 import { type LabelLocale, signedMinor } from "@/lib/transactions/labels";
 import {
-	DETAIL_HINT,
+	detailHint,
 	detailRows,
 	detailTitle,
 	historyLine,
@@ -55,6 +57,8 @@ export function PanelDetail({
 	onDelete,
 	className,
 }: Readonly<PanelDetailProps>) {
+	const formatForAria = useFormatForAria();
+	const [singleKeysOff] = useSuspendCharacterKeys();
 	const goal = isGoalType(row.type);
 	const history = usePayeeHistory(goal ? null : row.payee);
 	const line =
@@ -148,6 +152,7 @@ export function PanelDetail({
 					<div className="flex items-center gap-2">
 						<Button
 							onPress={onEdit}
+							keyShortcuts={formatForAria("E")}
 							className="flex-1 justify-center"
 						>
 							Edit
@@ -155,11 +160,13 @@ export function PanelDetail({
 						<Button
 							variant="secondary"
 							onPress={onDuplicate}
+							keyShortcuts={formatForAria("D")}
 						>
 							Duplicate
 						</Button>
 						<Button
 							variant="danger"
+							keyShortcuts={formatForAria(DELETE_KEYS)}
 							onPress={(event) =>
 								onDelete(event.pointerType === "keyboard")
 							}
@@ -167,7 +174,9 @@ export function PanelDetail({
 							Delete
 						</Button>
 					</div>
-					<p className="text-caption text-ink-3">{DETAIL_HINT}</p>
+					<p className="text-caption text-ink-3">
+						{detailHint(!singleKeysOff)}
+					</p>
 				</>
 			)}
 		</div>

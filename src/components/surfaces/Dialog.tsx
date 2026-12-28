@@ -1,7 +1,8 @@
 "use client";
 
+import { HotkeysProvider } from "@tanstack/react-hotkeys";
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import {
 	Dialog as AriaDialog,
 	Heading as AriaHeading,
@@ -42,6 +43,9 @@ const sizes = {
  * A modal dialog: a centred panel near the top on desktop, a bottom sheet below 768px. React
  * Aria traps focus inside, closes on Escape, locks page scroll, and puts focus back on the button
  * that opened it. Only the body scrolls; the title row and the footer stay.
+ *
+ * While it is open the page's keyboard shortcuts rest (D-671): its content is an exclusive
+ * hotkey scope, so only the shortcuts registered inside it fire.
  */
 export function Dialog({
 	title,
@@ -55,6 +59,8 @@ export function Dialog({
 	isPending = false,
 	className,
 }: Readonly<DialogProps>) {
+	// One name per dialog, so one opened over another takes the keys from it.
+	const scope = `dialog-${useId()}`;
 	return (
 		<AriaModalOverlay
 			isOpen={isOpen}
@@ -76,39 +82,44 @@ export function Dialog({
 					className,
 				)}
 			>
-				<AriaDialog
-					role={role}
-					className="flex min-h-0 flex-1 flex-col outline-none"
+				<HotkeysProvider
+					scope={scope}
+					exclusive
 				>
-					<div
-						aria-hidden="true"
-						className="bg-line-strong mx-auto mt-2 h-1 w-9 shrink-0 rounded-sm md:hidden"
-					/>
-					<div className="flex shrink-0 items-center px-5.5 pt-4.5 pb-1.5">
-						<AriaHeading
-							slot="title"
-							className="text-heading text-ink flex-1"
-						>
-							{title}
-						</AriaHeading>
-						<IconButton
-							slot="close"
-							icon={X}
-							label="Close"
-							isDisabled={isPending}
-							variant="plain"
-							size="sm"
+					<AriaDialog
+						role={role}
+						className="flex min-h-0 flex-1 flex-col outline-none"
+					>
+						<div
+							aria-hidden="true"
+							className="bg-line-strong mx-auto mt-2 h-1 w-9 shrink-0 rounded-sm md:hidden"
 						/>
-					</div>
-					<div className="flex min-w-0 flex-col gap-3.5 overflow-x-hidden overflow-y-auto px-5.5 pt-2.5 pb-4.5">
-						{children}
-					</div>
-					{footer && (
-						<div className="border-line flex shrink-0 items-center gap-2 border-t px-5.5 py-3.5">
-							{footer}
+						<div className="flex shrink-0 items-center px-5.5 pt-4.5 pb-1.5">
+							<AriaHeading
+								slot="title"
+								className="text-heading text-ink flex-1"
+							>
+								{title}
+							</AriaHeading>
+							<IconButton
+								slot="close"
+								icon={X}
+								label="Close"
+								isDisabled={isPending}
+								variant="plain"
+								size="sm"
+							/>
 						</div>
-					)}
-				</AriaDialog>
+						<div className="flex min-w-0 flex-col gap-3.5 overflow-x-hidden overflow-y-auto px-5.5 pt-2.5 pb-4.5">
+							{children}
+						</div>
+						{footer && (
+							<div className="border-line flex shrink-0 items-center gap-2 border-t px-5.5 py-3.5">
+								{footer}
+							</div>
+						)}
+					</AriaDialog>
+				</HotkeysProvider>
 			</AriaModal>
 		</AriaModalOverlay>
 	);

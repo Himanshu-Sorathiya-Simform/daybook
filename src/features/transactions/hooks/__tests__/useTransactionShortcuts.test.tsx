@@ -49,6 +49,15 @@ describe("useTransactionShortcuts (BR-F03-73)", () => {
 		expect(onRemove).toHaveBeenCalledOnce();
 	});
 
+	test.each(["Delete", "Backspace"])(
+		"a held %s deletes once (D-673)",
+		async (key) => {
+			const { user, onRemove } = setup();
+			await user.keyboard(`{${key}>3/}`);
+			expect(onRemove).toHaveBeenCalledOnce();
+		},
+	);
+
 	test("Escape clears the selection", async () => {
 		const { user, onClear } = setup();
 		await user.keyboard("{Escape}");

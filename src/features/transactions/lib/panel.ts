@@ -32,8 +32,10 @@ export const PANEL_TEXT = {
 } as const;
 
 /** The panel's hint under a selected row's actions (BR-F03-72). */
-export const DETAIL_HINT =
-	"E to edit · D to duplicate · Delete to delete · Esc to close";
+export const detailHint = (letters: boolean): string =>
+	letters ?
+		"E to edit · D to duplicate · Delete to delete · Esc to close"
+	:	"Delete to delete · Esc to close";
 
 /** The selected row as the page knows it: from the loaded pages at once, or on its way from
  * `GET /api/transactions/[id]` (BR-F03-53). */

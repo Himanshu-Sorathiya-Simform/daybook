@@ -432,6 +432,7 @@ A queued change therefore never reaches back past a change applied before it, an
     - E opens Edit for the selected Subscription;
     - on the selected Subscription, each as the row menu's item of that name does and only while the menu offers it (D-630): S skips the next charge ("S to skip"); P opens Pause, or Change pause for a paused one ("P to pause", "P to change pause"); R opens Resume for an ended one, ends the pause of a paused one ("R to resume", "R to resume now") and opens Resume for an ending one ("R to keep going"); C opens Cancel, or Change end date for an ending one ("C to cancel", "C to change end"); Delete or Backspace open the Delete confirmation ("Delete to delete");
     - N opens a new Transaction (F03).
+    - A held S, P, R, C, Delete or Backspace acts once, and with single keys off the hint names no letter (NFR-13).
 
     Selecting a selected row again clears the selection in the docked panel.
 

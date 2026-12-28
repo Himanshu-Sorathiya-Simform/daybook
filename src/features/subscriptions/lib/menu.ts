@@ -1,4 +1,6 @@
+import { DELETE_KEYS } from "@/lib/shortcut-keys";
 import { pauseLimit } from "@/lib/subscriptions/rules";
+import type { Hotkey } from "@tanstack/react-hotkeys";
 import { type Formats, shortDate } from "./labels";
 import type { SubscriptionItem } from "./types";
 
@@ -122,6 +124,15 @@ export function shortcutAction(
 	const offered = rowMenu(item, f).map((entry) => entry.action);
 	const keyed = KEYED.find((each) => each.key === key);
 	return offered.find((action) => keyed && action in keyed.actions) ?? null;
+}
+
+/** The keys that run a menu item on the selection, or `undefined` for one with no key. */
+export function keysFor(
+	action: MenuAction,
+): Hotkey | typeof DELETE_KEYS | undefined {
+	if (action === "edit") return "E";
+	const key = KEYED.find((each) => action in each.actions)?.key;
+	return key === "Delete" ? DELETE_KEYS : key;
 }
 
 /** The hints of the keys that act on `item`, in the order S, P, R, C, Delete: "S to skip",

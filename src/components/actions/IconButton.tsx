@@ -8,6 +8,7 @@ import {
 
 import { Tooltip, type TooltipProps } from "@/components/navigation/Tooltip";
 import { cn } from "@/lib/cn";
+import { keyShortcutsProps } from "./keyShortcutsProps";
 
 export type IconButtonProps = Omit<
 	AriaButtonProps,
@@ -23,6 +24,8 @@ export type IconButtonProps = Omit<
 	/** Where the tooltip sits; it opens below by default. */
 	tooltipPlacement?: TooltipProps["placement"];
 	className?: string;
+	/** `aria-keyshortcuts`, from `useFormatForAria`, which gives none while the key rests. */
+	keyShortcuts?: string | undefined;
 };
 
 const variants = {
@@ -46,6 +49,7 @@ export function IconButton({
 	className,
 	isDisabled = false,
 	type = "button",
+	keyShortcuts,
 	onPress,
 	onPressStart,
 	onPressEnd,
@@ -76,6 +80,7 @@ export function IconButton({
 			<AriaButton
 				{...rest}
 				{...ariaProps}
+				{...keyShortcutsProps(keyShortcuts)}
 				type={isDisabled ? "button" : type}
 				aria-label={label}
 				className={cn(
