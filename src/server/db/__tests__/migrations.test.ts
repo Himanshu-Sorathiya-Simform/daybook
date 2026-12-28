@@ -225,3 +225,76 @@ describe("0009_dashboard_views, the hand-written parts", () => {
 		}
 	});
 });
+
+describe("0010_goals, the hand-written parts", () => {
+	const sql = readFileSync(join(MIGRATIONS, "0010_goals.sql"), "utf8");
+	const statements = sql.split("--> statement-breakpoint");
+	const statement = (text: string) =>
+		statements.findIndex((candidate) => candidate.includes(text));
+
+	test("has RLS enabled and forced, the two policies and the two grants", () => {
+		for (const text of [
+			'ALTER TABLE "app"."goals" ENABLE ROW LEVEL SECURITY',
+			'ALTER TABLE "app"."goals" FORCE ROW LEVEL SECURITY',
+			'CREATE POLICY owner_isolation ON "app"."goals" FOR ALL TO daybook_runtime',
+			'CREATE POLICY system_access ON "app"."goals" FOR ALL TO daybook_system',
+			'GRANT SELECT, INSERT, UPDATE, DELETE ON "app"."goals" TO daybook_runtime',
+			'GRANT SELECT, INSERT, UPDATE, DELETE ON "app"."goals" TO daybook_system',
+		])
+			expect(statement(text), text).toBeGreaterThan(-1);
+		expect(sql).not.toMatch(/GRANT ALL|TO PUBLIC|BYPASSRLS|SECURITY DEFINER/i);
+	});
+
+	test("the policies carry the same expressions as the first private table's", () => {
+		const policies = (name: string, table: string) =>
+			readFileSync(join(MIGRATIONS, name), "utf8")
+				.split("--> statement-breakpoint")
+				.filter((each) =>
+					new RegExp(`CREATE POLICY \\w+ ON "app"."${table}"`).test(each),
+				)
+				.map((each) =>
+					each
+						.slice(each.indexOf("CREATE POLICY"))
+						.replaceAll(`"${table}"`, "<table>")
+						.replace(/\s+/g, " ")
+						.trim(),
+				);
+		const expected = policies("0008_subscriptions.sql", "subscriptions");
+		expect(expected).toHaveLength(2);
+		expect(policies("0010_goals.sql", "goals")).toEqual(expected);
+	});
+
+	// The key's target must exist first, and the columns before the checks that name them.
+	test("runs in an order Postgres accepts", () => {
+		const key = statement('ADD CONSTRAINT "transactions_goal_fk"');
+		const column = statement('ADD COLUMN "goal_id"');
+		expect(statement('CREATE TABLE "app"."goals"')).toBeLessThan(key);
+		expect(column).toBeGreaterThan(-1);
+		expect(column).toBeLessThan(key);
+		expect(column).toBeLessThan(
+			statement('ADD CONSTRAINT "transactions_type_fields"'),
+		);
+		expect(statement('DROP CONSTRAINT "transactions_type_values"')).toBeLessThan(
+			statement('ADD CONSTRAINT "transactions_type_values"'),
+		);
+	});
+
+	// BR-F06-20: a silent SET NULL would leave a Goal row without its Goal.
+	test("the Goal key has no delete action", () => {
+		expect(statements[statement('"transactions_goal_fk"')]).toContain(
+			"ON DELETE no action",
+		);
+	});
+
+	test("every statement is split by a breakpoint, so none runs two statements at once", () => {
+		for (const candidate of statements) {
+			const code = candidate
+				.split("\n")
+				.filter((line) => !line.trim().startsWith("--"))
+				.join("\n");
+			expect(
+				code.split(";").filter((part) => part.trim() !== ""),
+			).toHaveLength(code.trim() === "" ? 0 : 1);
+		}
+	});
+});

@@ -109,20 +109,20 @@ async function refusal(
 
 const CHECK = "23514";
 const FOREIGN_KEY = "23503";
-const NOT_NULL = "23502";
 
-// D-465: at M1 the table holds income, expense and refund; Goal rows arrive with F06.
-const M1_ROWS = GOLDEN_ALL.filter((row) => row.goalId === null);
+// The incomes, expenses and refunds. Goal rows need their Goals first, so
+// goals.integration.test.ts covers them (D-690).
+const PLAIN_ROWS = GOLDEN_ALL.filter((row) => row.goalId === null);
 
 describe("the golden rows", () => {
 	// AC-F03-27: at M1, the charges load as unlinked rows with source subscription.
 	test("every golden income, expense and refund row inserts as its owner", async () => {
-		expect(M1_ROWS.map((row) => row.golden)).toEqual([
+		expect(PLAIN_ROWS.map((row) => row.golden)).toEqual([
 			1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 24, 25,
 			26, 27,
 		]);
 		const count = await asUser(async (client) => {
-			for (const row of M1_ROWS) await insert(client, rowOf(row, user));
+			for (const row of PLAIN_ROWS) await insert(client, rowOf(row, user));
 			const result = await client.query<{ count: string }>(
 				"SELECT count(*) FROM app.transactions",
 			);
@@ -131,14 +131,14 @@ describe("the golden rows", () => {
 		expect(count).toBe(22);
 	});
 
-	test("a Goal row is refused until Goals exist (D-465)", async () => {
+	test("a Goal row is refused without its Goal (D-690)", async () => {
 		expect(await refusal(rowOf(goldenRow(3), user))).toEqual({
-			code: NOT_NULL,
-			constraint: null,
+			code: CHECK,
+			constraint: "transactions_type_fields",
 		});
 		expect(await refusal(valid({ type: "goal_contribution" }))).toEqual({
 			code: CHECK,
-			constraint: "transactions_type_values",
+			constraint: "transactions_type_fields",
 		});
 	});
 });
@@ -323,15 +323,15 @@ describe("backstop constraints (D-467)", () => {
 				await refusal(valid({ description: null, note: null })),
 			).toBeNull();
 			expect(await refusal(valid({ payee: null }))).toEqual({
-				code: NOT_NULL,
-				constraint: null,
+				code: CHECK,
+				constraint: "transactions_type_fields",
 			});
 		});
 	});
 });
 
 describe("indexes (D-468)", () => {
-	test("only the two order indexes and the charge key exist, besides the primary key", async () => {
+	test("only the two order indexes, the Goal index and the charge key exist, besides the primary key", async () => {
 		const result = await owner.query<{ indexname: string; indexdef: string }>(
 			`SELECT indexname, indexdef FROM pg_indexes
 			 WHERE schemaname = 'app' AND tablename = 'transactions' ORDER BY indexname`,
@@ -342,6 +342,7 @@ describe("indexes (D-468)", () => {
 		expect(Object.keys(indexes)).toEqual([
 			"transactions_amount_order_idx",
 			"transactions_date_order_idx",
+			"transactions_goal_idx",
 			"transactions_pkey",
 			"transactions_subscription_due_key",
 		]);
@@ -368,7 +369,7 @@ describe("indexes (D-468)", () => {
 	// golden check D: q=swiggy selects #4, #24, #25 and #26 (BR-F03-35).
 	test("ILIKE through the search expression finds golden check D", async () => {
 		const found = await asUser(async (client) => {
-			for (const row of M1_ROWS) await insert(client, rowOf(row, user));
+			for (const row of PLAIN_ROWS) await insert(client, rowOf(row, user));
 			const result = await client.query<{ id: string }>(
 				`SELECT id FROM app.transactions
 				 WHERE (coalesce(payee, '') || E'\\x1f' || coalesce(description, '') || E'\\x1f' || coalesce(note, ''))

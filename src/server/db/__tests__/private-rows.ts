@@ -75,6 +75,19 @@ export const PRIVATE_ROWS: { [K in PrivateTable]: (userId: string) => Row } = {
 		subscription_id: subscriptionIdOf(userId),
 		due_on: "2026-10-10",
 	}),
+	// The golden Vacation Goal (F06 section 3).
+	goals: (userId) => ({
+		id: randomUUID(),
+		user_id: userId,
+		created_at: GOLDEN_NOW,
+		updated_at: GOLDEN_NOW,
+		name: "Vacation",
+		target_minor: 3000000,
+		target_date: "2027-03-31",
+		icon: "plane",
+		color: "teal",
+		version: 1,
+	}),
 	// golden #24: Swiggy, 640.00 food, 22:15 on 19 October.
 	transactions: (userId) => ({
 		id: randomUUID(),
