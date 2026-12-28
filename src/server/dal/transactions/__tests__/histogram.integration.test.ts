@@ -10,7 +10,7 @@ import type { Tx } from "../../with-user";
 import { amountHistogram } from "../histogram";
 import { addExpense, asUser, goldenContext } from "./helpers";
 
-/** `amountHistogram` (BR-F03-60, D-476) on golden's 22 M1 rows, through the runtime role and
+/** `amountHistogram` (BR-F03-60, D-476) on golden's rows, through the runtime role and
  * RLS. The edge rules themselves are unit-tested in histogram.test.ts. */
 
 let owner: Client;
@@ -84,12 +84,12 @@ test("a filter selecting only #24 gives edges 630.00 and 800.00 with counts 1", 
 });
 
 // golden: the amounts run from 380.00 (#25) to 85,000.00 (#2 and #13).
-test("all 22 rows fit the full series: 315.00 to 1,00,000.00, every row counted", async () => {
+test("all 27 rows fit the full series: 315.00 to 1,00,000.00, every row counted", async () => {
 	const { result } = await histogram({});
 	expect(result.edges[0]).toBe(31500);
 	expect(result.edges.at(-1)).toBe(10000000);
 	expect(result.counts).toHaveLength(25);
-	expect(result.counts.reduce((sum, count) => sum + count, 0)).toBe(22);
+	expect(result.counts.reduce((sum, count) => sum + count, 0)).toBe(27);
 	// The last bucket, 80,000.00 to 1,00,000.00, holds the two salaries.
 	expect(result.counts.at(-1)).toBe(2);
 });

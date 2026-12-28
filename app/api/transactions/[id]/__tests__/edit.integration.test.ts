@@ -105,6 +105,7 @@ test("answers 200 with the edited row and the profile currency, as GET then read
 			occurredOn: "2026-11-02",
 			category: "food",
 			goalId: null,
+			goal: null,
 			payee: "Chai Point Café",
 			description: null,
 			note: "With Asha",

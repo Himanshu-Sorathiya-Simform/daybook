@@ -112,7 +112,7 @@ test.describe("the filter controls (BR-F03-39)", () => {
 
 		await page.getByRole("button", { name: "Remove Income" }).click();
 		await expect(page).toHaveURL(/\/transactions$/);
-		await expect(list(page).locator('[role="row"][data-key]')).toHaveCount(22);
+		await expect(list(page).locator('[role="row"][data-key]')).toHaveCount(27);
 	});
 
 	// Golden check C, built from the controls.
@@ -188,14 +188,14 @@ test.describe("the filter controls (BR-F03-39)", () => {
 		await page.getByRole("button", { name: "Clear all" }).click();
 
 		await expect(page).toHaveURL(/\/transactions$/);
-		await expect(list(page).locator('[role="row"][data-key]')).toHaveCount(22);
+		await expect(list(page).locator('[role="row"][data-key]')).toHaveCount(27);
 		await page.goBack();
 		await expect(page).toHaveURL(/q=swiggy$/);
 	});
 });
 
 test.describe("group and sort (BR-F03-39, BR-F03-55)", () => {
-	// AC-F03-35 at M1: check A by category, heaviest first.
+	// AC-F03-35: check A by category, heaviest first.
 	test("check A by category puts the groups in section 5's order", async ({
 		page,
 	}) => {
@@ -205,8 +205,10 @@ test.describe("group and sort (BR-F03-39, BR-F03-55)", () => {
 			/^Salary/,
 			/^Housing/,
 			/^Food/,
+			/^Emergency fund \(Goal\)/,
 			/^Shopping/,
 			/^Entertainment/,
+			/^Vacation \(Goal\)/,
 			/^Transportation/,
 		]);
 	});
@@ -250,7 +252,7 @@ test.describe("links with invalid filters (BR-F03-34, FIL-5)", () => {
 
 	test("an empty cat is no filter, and no notice", async ({ page }) => {
 		await userWithGolden(page, "/transactions?cat=");
-		await expect(list(page).locator('[role="row"][data-key]')).toHaveCount(22);
+		await expect(list(page).locator('[role="row"][data-key]')).toHaveCount(27);
 		await expect(
 			page.getByText(
 				"Some filters in this link weren't valid and were removed.",
@@ -273,7 +275,7 @@ test.describe("history (AC-F03-69, D-547)", () => {
 
 		await page.goBack();
 		await expect(page).toHaveURL(/\/transactions$/);
-		await expect(list(page).locator('[role="row"][data-key]')).toHaveCount(22);
+		await expect(list(page).locator('[role="row"][data-key]')).toHaveCount(27);
 		await page.goForward();
 		await expect(page).toHaveURL(/\?type=expense,refund$/);
 		await expect(list(page).locator('[role="row"][data-key]')).toHaveCount(19);

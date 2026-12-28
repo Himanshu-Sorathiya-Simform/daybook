@@ -58,7 +58,7 @@ export async function signUpByApi(
 }
 
 /**
- * A new user holding golden's profile, its 22 M1 Transactions (D-471) and its four Budgets, on
+ * A new user holding golden's profile, its 27 Transactions, its two Goals (D-471) and its four Budgets, on
  * `/transactions` at `path`. The rows go straight into the database, since their September and
  * October dates lie outside the API's 10-day window. Golden's figures hold on any day for
  * filters with explicit dates (checks A to E, G and H), for all-time counts and for the Budgets

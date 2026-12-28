@@ -3,10 +3,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { requestIdOf, queuePending } from "../api/checks";
+import { serverEnv } from "../env";
 import { PATH_HEADER } from "../security/proxy";
 import { runDailyPassIfDue } from "../system/daily-pass";
 import { noteCatchUp, runCatchUpIfDue } from "./catch-up";
 import {
+	readCapabilities,
 	readClock,
 	readProfile,
 	type RequestContext,
@@ -32,6 +34,7 @@ export async function prepareRead(
 		profile: null,
 		now,
 		today: null,
+		capabilities: readCapabilities(user.id, serverEnv().flagSwitches),
 		pricesUpdated,
 	};
 }

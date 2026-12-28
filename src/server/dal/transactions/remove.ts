@@ -6,6 +6,7 @@ import type { TransactionDeleteBody } from "@/lib/transactions/schemas";
 import { ApiError } from "../../api/errors";
 import type { ProfiledContext } from "../context";
 import { lockCurrency } from "../currency";
+import { checkGoalDelete } from "../goals/checks";
 import { lockAndRead, lockSubscriptionRow } from "../subscriptions/lock";
 import { writeTombstone } from "../subscriptions/tombstone";
 import type { Tx } from "../with-user";
@@ -52,13 +53,15 @@ async function tombstoneForGoneCharge(
  * 1. An id that is not a UUID is 404 before any statement (D-479).
  * 2. The profile lock (step 3, BR-F03-05), then an unlocked read of the row, to learn its
  *    Subscription (the handler's first read).
- * 3. A row with no link, or with a link its Subscription no longer holds, is deleted at its
+ * 3. A Goal Transaction's Goal is locked and must take the change, and not end below zero without
+ *    it (step 5, BR-F03-13, BR-F03-14).
+ * 4. A row with no link, or with a link its Subscription no longer holds, is deleted at its
  *    version with no tombstone (BR-F03-17). A linked charge first locks its Subscription
  *    `FOR UPDATE` (step 6), so catch-up and a Subscription change cannot interleave; it is
  *    deleted (7), and its due date is tombstoned (8) in the same transaction.
- * 4. A Subscription deleted meanwhile is found when step 6 locks it: the charge is read again.
+ * 5. A Subscription deleted meanwhile is found when step 6 locks it: the charge is read again.
  *    Now unlinked, it is deleted without a tombstone; gone too, the delete counts as done.
- * 5. A delete that matches nothing gets 409 with the current row and the locked currency
+ * 6. A delete that matches nothing gets 409 with the current row and the locked currency
  *    (D-493), or 404 (BR-F03-25). A row that is missing at the first read gets 404, unless the
  *    body's hint writes its tombstone (see `tombstoneForGoneCharge`).
  */
@@ -82,6 +85,9 @@ export async function deleteTransaction(
 		}
 		throw new ApiError("not_found");
 	}
+
+	if (stored.goalId !== null)
+		await checkGoalDelete(tx, ctx, { id, goalId: stored.goalId });
 
 	const subscriptionId = stored.subscriptionId;
 	if (subscriptionId === null || stored.dueOn === null) {

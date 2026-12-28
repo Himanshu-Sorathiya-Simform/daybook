@@ -9,7 +9,7 @@ import {
 } from "../../../../../seed/golden";
 import { runtimePool } from "../../../db/pools";
 import * as schema from "../../../db/schema";
-import type { Profile, ProfiledContext } from "../../context";
+import { type Profile, type ProfiledContext, readCapabilities } from "../../context";
 import type { Tx } from "../../with-user";
 
 /** The golden request context (TST-3) for `userId`: India, 2 November 2026 at 12:00 local. */
@@ -30,6 +30,7 @@ export function goldenContext(
 		},
 		now: new Date(GOLDEN_NOW),
 		today: GOLDEN_TODAY,
+		capabilities: readCapabilities(userId, {}),
 		pricesUpdated: false,
 	};
 }

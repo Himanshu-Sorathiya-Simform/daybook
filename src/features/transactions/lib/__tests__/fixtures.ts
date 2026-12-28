@@ -17,6 +17,7 @@ export function row(overrides: Partial<TransactionAnswer> = {}): TransactionAnsw
 		occurredOn: "2026-10-19",
 		category: "food",
 		goalId: null,
+		goal: null,
 		payee: "Swiggy",
 		description: null,
 		note: null,

@@ -44,6 +44,7 @@ describe("ERRORS", () => {
 		["currency_mismatch", 422],
 		["date_out_of_window", 422],
 		["limit_reached", 422],
+		["goal_read_only", 422],
 		["budget_exists", 409],
 		["rate_limited", 429],
 		["internal", 500],
@@ -52,14 +53,21 @@ describe("ERRORS", () => {
 		expect(ERRORS[code].status).toBe(status);
 	});
 
-	test("holds exactly the twenty codes of P2, section 8, F03's date_out_of_window and limit_reached, and F04's budget_exists", () => {
-		expect(Object.keys(ERRORS)).toHaveLength(23);
+	test("holds exactly the twenty codes of P2, section 8, F03's date_out_of_window, limit_reached and goal_read_only, and F04's budget_exists", () => {
+		expect(Object.keys(ERRORS)).toHaveLength(24);
 	});
 
 	// F04 section 11's error code.
 	test("budget_exists reads as F04 says", () => {
 		expect(ERRORS.budget_exists.message).toBe(
 			"A Budget for this category already exists.",
+		);
+	});
+
+	// F03 and F06: each refusal says more; this is what a caller that gives no message shows.
+	test("goal_read_only has a general message", () => {
+		expect(ERRORS.goal_read_only.message).toBe(
+			"This Goal can't be changed right now.",
 		);
 	});
 

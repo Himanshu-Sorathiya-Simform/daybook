@@ -705,9 +705,9 @@ describe("the lazy step (BR-F05-05, JOB-1, AC-F05-03)", () => {
 
 	// AC-F05-03: the first golden request on 2 November creates row 27 only.
 	test("the first check of the day creates row 27 and nothing else, once", async () => {
-		expect(await count(before.userId)).toBe(21);
+		expect(await count(before.userId)).toBe(26);
 		await runCatchUpIfDue(asRun(before.userId), new Date(GOLDEN_NOW));
-		expect(await count(before.userId)).toBe(22);
+		expect(await count(before.userId)).toBe(27);
 		const { rows } = await owner.query(
 			`SELECT due_on::text, occurred_at, amount_minor::text, category, payee, source, edited, demo,
 				subscription_id
@@ -736,7 +736,7 @@ describe("the lazy step (BR-F05-05, JOB-1, AC-F05-03)", () => {
 		// Running the check again today does nothing more.
 		resetCatchUpNote();
 		await runCatchUpIfDue(asRun(before.userId), new Date(GOLDEN_NOW));
-		expect(await count(before.userId)).toBe(22);
+		expect(await count(before.userId)).toBe(27);
 	});
 });
 
@@ -753,7 +753,7 @@ describe("the boot catch-up (BR-F05-06, AC-F05-03)", () => {
 			"SELECT count(*)::int AS n FROM app.transactions WHERE user_id = $1",
 			[before.userId],
 		);
-		expect(rows[0]).toEqual({ n: 22 });
+		expect(rows[0]).toEqual({ n: 27 });
 		const profile = await owner.query(
 			"SELECT last_catch_up_on::text FROM app.profile WHERE user_id = $1",
 			[before.userId],
@@ -811,6 +811,6 @@ describe("the boot catch-up (BR-F05-06, AC-F05-03)", () => {
 			"SELECT count(*)::int AS n FROM app.transactions WHERE user_id = $1",
 			[before.userId],
 		);
-		expect(rows[0]).toEqual({ n: 22 });
+		expect(rows[0]).toEqual({ n: 27 });
 	}, 60_000);
 });

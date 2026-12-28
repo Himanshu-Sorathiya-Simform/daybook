@@ -12,7 +12,7 @@ import { signedInUser } from "@/server/auth/__tests__/sessions";
 import { GET } from "../route";
 
 /** `GET /api/transactions/summary` (BR-F03-41, BR-F03-58) through the route wrapper, a real session and the
- * golden clock, on golden's M1 rows. */
+ * golden clock, on golden's rows. */
 
 let owner: Client;
 let golden: LoadedGolden & { cookie: string };
@@ -38,7 +38,7 @@ const get = (query: string, cookie: string | null = golden.cookie) =>
 
 const CHECK_B = "from=2026-10-01&to=2026-10-31&cat=food";
 
-// AC-F03-39, through HTTP. At M1 check A's To Goals is 0: the Goal rows are not loaded.
+// AC-F03-39, through HTTP.
 test("check A with by=category,payee gives section 5's span and breakdowns", async () => {
 	const { status, body } = await get(
 		"from=2026-10-01&to=2026-10-31&by=category,payee",
@@ -46,10 +46,10 @@ test("check A with by=category,payee gives section 5's span and breakdowns", asy
 	expect(status).toBe(200);
 	expect(body).toMatchObject({
 		data: {
-			count: 11,
+			count: 14,
 			incomeMinor: 8500000,
 			spendingMinor: 3116800,
-			toGoalsMinor: 0,
+			toGoalsMinor: 700000,
 			currency: "INR",
 			firstOn: "2026-10-01",
 			lastOn: "2026-10-31",
@@ -75,10 +75,10 @@ test("without by, the answer has neither breakdown", async () => {
 	const { body } = await get("from=2026-10-01&to=2026-10-31");
 	expect(body).toEqual({
 		data: {
-			count: 11,
+			count: 14,
 			incomeMinor: 8500000,
 			spendingMinor: 3116800,
-			toGoalsMinor: 0,
+			toGoalsMinor: 700000,
 			currency: "INR",
 			firstOn: "2026-10-01",
 			lastOn: "2026-10-31",

@@ -2,7 +2,6 @@ import { addHours, subHours } from "date-fns";
 import { z } from "zod";
 
 import { formatAmountInput } from "@/lib/amount";
-import type { CategoryKey } from "@/lib/categories";
 import { CURRENCY_EXPONENTS, maxMinor, type CurrencyCode } from "@/lib/currency";
 import { isUuidV7 } from "@/lib/ids";
 import { optionalTextSchema } from "@/lib/text";
@@ -14,34 +13,8 @@ import {
 	TYPE_GROUPS,
 	categoriesFor,
 	isGoalType,
-	type Source,
 	type TxnType,
 } from "./model";
-
-/** A Transaction as the API returns it (F03 section 3). From M2, Goal rows add `goal` and
- * linked charges add `subscription`, so the list needs no extra lookups. */
-export type Transaction = {
-	id: string;
-	type: TxnType;
-	amountMinor: number;
-	occurredAt: string;
-	occurredOn: string;
-	category: CategoryKey | null;
-	goalId: string | null;
-	payee: string | null;
-	description: string | null;
-	note: string | null;
-	source: Source;
-	demo: boolean;
-	subscriptionId: string | null;
-	dueOn: string | null;
-	edited: boolean;
-	version: number;
-	createdAt: string;
-	updatedAt: string;
-	goal?: { id: string; name: string; icon: string; color: string };
-	subscription?: { id: string; name: string };
-};
 
 /** F03 section 8's messages, and the API-only ones a client sees only when it breaks a rule. */
 export const TRANSACTION_MESSAGES = {

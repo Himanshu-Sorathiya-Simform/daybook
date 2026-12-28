@@ -15,7 +15,7 @@ import type { GroupTotal } from "@/lib/transactions/answers";
 import { GET } from "../route";
 
 /** `GET /api/transactions` (F03 section 11) through the route wrapper, a real session and the
- * golden clock, on golden's M1 rows. */
+ * golden clock, on golden's rows. */
 
 type Page = {
 	items: Transaction[];
@@ -63,9 +63,10 @@ const numbers = (page: Page) => page.items.map((item) => golden.golden(item.id))
 const errorOf = (body: unknown) =>
 	(body as { error: { code: string; details: Record<string, unknown> } }).error;
 
-// golden: Transactions list checks, the order checks, for golden's 22 M1 rows.
+// golden: Transactions list checks, the order checks, for golden's 27 rows.
 const NEWEST_FIRST = [
-	26, 27, 25, 24, 21, 20, 19, 18, 17, 16, 15, 13, 12, 11, 10, 8, 7, 6, 5, 4, 2, 1,
+	26, 27, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7,
+	6, 5, 4, 3, 2, 1,
 ];
 
 describe("a page", () => {
@@ -126,8 +127,10 @@ describe("a page", () => {
 			"salary",
 			"housing",
 			"food",
+			`goal:${golden.goal("emergencyFund")}`,
 			"shopping",
 			"entertainment",
+			`goal:${golden.goal("vacation")}`,
 			"transportation",
 		]);
 		expect(page.order).toMatch(/^[0-9a-f]{16}$/);
@@ -227,13 +230,13 @@ describe("refusals", () => {
 });
 
 describe("isolation (SEC-2)", () => {
-	test("each user sees only their own 22 rows", async () => {
+	test("each user sees only their own 27 rows", async () => {
 		const mine = pageOf((await list("")).body).items.map((item) => item.id);
 		const theirs = pageOf((await list("", other.cookie)).body).items.map(
 			(item) => item.id,
 		);
-		expect(mine).toHaveLength(22);
-		expect(theirs).toHaveLength(22);
+		expect(mine).toHaveLength(27);
+		expect(theirs).toHaveLength(27);
 		expect(mine.filter((id) => theirs.includes(id))).toEqual([]);
 	});
 
@@ -310,9 +313,9 @@ describe("the query's edges", () => {
 			expect(errorOf(answer.body).details).toEqual({ params: ["limit"] });
 	});
 
-	test("limit=100 answers all 22 rows on one page with no cursor", async () => {
+	test("limit=100 answers all 27 rows on one page with no cursor", async () => {
 		const page = pageOf((await list("limit=100")).body);
-		expect(page.items).toHaveLength(22);
+		expect(page.items).toHaveLength(27);
 		expect(page.nextCursor).toBeNull();
 	});
 
@@ -353,7 +356,28 @@ describe("the query's edges", () => {
 		}
 	});
 
-	// D-470: no user has a Goal before M2, so a Goal filter matches nothing: it is valid.
+	// golden: Goals; Vacation holds #9, #22 and #23.
+	test("goal selects a Goal's Transactions, each with its Goal", async () => {
+		const answer = await list(`goal=${golden.goal("vacation")}`);
+		expect(answer.status).toBe(200);
+		const { items } = pageOf(answer.body);
+		expect(items.map((item) => golden.golden(item.id))).toEqual([23, 22, 9]);
+		for (const item of items) {
+			expect(item).toMatchObject({
+				goalId: golden.goal("vacation"),
+				goal: {
+					id: golden.goal("vacation"),
+					name: "Vacation",
+					icon: "plane",
+					color: "teal",
+				},
+				category: null,
+				payee: null,
+			});
+		}
+	});
+
+	// An id no Goal of the user has is still a valid filter.
 	test.each([
 		["an uppercase UUID", "0199A000-0000-7000-8001-00000000ABCD"],
 		["the nil UUID", "00000000-0000-0000-0000-000000000000"],

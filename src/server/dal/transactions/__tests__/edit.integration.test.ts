@@ -109,6 +109,7 @@ describe("an edit", () => {
 			occurredOn: "2026-10-19",
 			category: "food",
 			goalId: null,
+			goal: null,
 			payee: "Swiggy Instamart",
 			description: null,
 			note: null,

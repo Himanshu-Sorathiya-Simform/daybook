@@ -80,10 +80,8 @@ describe("golden October (F08 section 5)", () => {
 				incomeMinor: 8500000,
 				outMinor: OCTOBER_OUT,
 				netMinor: 5383200,
-				// The loaded golden user holds no Goal rows until F06 (D-471): the dataset's
-				// To Goals 7,000.00 and unallocated 46,832.00 follow then.
-				toGoalsMinor: 0,
-				unallocatedMinor: 5383200,
+				toGoalsMinor: 700000,
+				unallocatedMinor: 4683200,
 				rateTenths: 633,
 				previous: {
 					incomeMinor: 9700000,
@@ -222,7 +220,7 @@ describe("golden October (F08 section 5)", () => {
 		]);
 	});
 
-	// Without the Goal rows #22 and #23 (D-471), the 8 newest are #25, #24, #21 to #16.
+	// golden: the 8 newest of October are #25 to #18; Goal rows spend nothing.
 	test("Recent Transactions: the 8 newest rows the table holds, with their days' totals", async () => {
 		const { result } = await month(golden, "2026-10");
 		expect(
@@ -230,24 +228,24 @@ describe("golden October (F08 section 5)", () => {
 		).toEqual([
 			["expense", 38000],
 			["expense", 64000],
+			["goal_withdrawal", 100000],
+			["goal_contribution", 300000],
 			["expense", 290000],
 			["expense", 149900],
 			["expense", 180000],
 			["refund", 150000],
-			["expense", 450000],
-			["expense", 64900],
 		]);
 		expect(
 			result.recent.groups.map((group) => [group.key, group.outMinor]),
 		).toEqual([
 			["2026-10-31", 38000],
 			["2026-10-19", 64000],
+			["2026-10-18", 0],
+			["2026-10-15", 0],
 			["2026-10-14", 290000],
 			["2026-10-12", 149900],
 			["2026-10-11", 180000],
 			["2026-10-09", -150000],
-			["2026-10-07", 450000],
-			["2026-10-05", 64900],
 		]);
 	});
 

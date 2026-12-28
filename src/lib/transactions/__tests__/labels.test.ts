@@ -22,6 +22,7 @@ function row(overrides: Partial<Transaction> = {}): Transaction {
 		occurredOn: "2026-10-19",
 		category: "food",
 		goalId: null,
+		goal: null,
 		payee: "Swiggy",
 		description: null,
 		note: null,
@@ -291,6 +292,9 @@ describe("rowWhen (BR-F03-31, TIME-6)", () => {
 	});
 });
 
+/** The key of a Goal's group (BR-F03-55). */
+const GOAL_KEY = "goal:0192f0c4-7a1e-7c3b-9d2a-00000000000a";
+
 describe("groupLabel (BR-F03-55, BR-F03-56)", () => {
 	test.each([
 		["salary", "Salary"],
@@ -319,22 +323,36 @@ describe("groupLabel (BR-F03-55, BR-F03-56)", () => {
 		[
 			"a Goal group under payee grouping reads the Goal's name with (Goal)",
 			"payee",
-			"goal:abc",
+			GOAL_KEY,
 			"Emergency fund",
 			"Emergency fund (Goal)",
 		],
 		[
 			"a Goal group whose name is missing still says it is a Goal",
 			"category",
-			"goal:abc",
+			GOAL_KEY,
 			null,
 			" (Goal)",
+		],
+		[
+			"a payee that only starts like a Goal key stays a payee",
+			"payee",
+			"goal: new car",
+			"Goal: new car",
+			"Goal: new car",
+		],
+		[
+			"a payee holding a Goal key among other text stays a payee",
+			"payee",
+			`${GOAL_KEY} x`,
+			"Odd payee",
+			"Odd payee",
 		],
 		[
 			"a day group is never read as a Goal group",
 			"day",
 			"2026-11-02",
-			"goal:x",
+			GOAL_KEY,
 			"Today",
 		],
 	] as const)("%s", (_name, grouping, key, label, expected) => {

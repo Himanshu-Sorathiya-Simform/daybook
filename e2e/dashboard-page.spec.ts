@@ -119,7 +119,7 @@ test("October's summary shows golden's figures and each figure opens its Transac
 	}
 	await expect(
 		page.getByRole("link", {
-			name: /^To Goals ₹0\.00, open these Transactions/,
+			name: /^To Goals ₹7,000\.00, open these Transactions/,
 		}),
 	).toHaveAttribute(
 		"href",

@@ -3,7 +3,6 @@ import { type ProfileBlock, profileBlock } from "@/lib/profile";
 import {
 	type ClientCapabilities,
 	clientCapabilities,
-	resolveCapabilities,
 } from "../capabilities/resolve";
 import type { ServerEnv } from "../env";
 import type { RequestContext } from "./context";
@@ -45,23 +44,15 @@ export type Me = {
 };
 
 /** Builds `/api/me` for the request's user from its context, which already holds the
- * profile. Until F12 there are no entitlements to read, and until M5 no overrides (D-505). */
-export function readMe(
-	ctx: RequestContext,
-	env: Pick<ServerEnv, "BUILD_ID" | "flagSwitches">,
-): Me {
-	const capabilities = resolveCapabilities({
-		userId: ctx.user.id,
-		entitlements: new Set(),
-		switches: env.flagSwitches,
-	});
+ * profile and the capabilities. */
+export function readMe(ctx: RequestContext, env: Pick<ServerEnv, "BUILD_ID">): Me {
 	const { id, email, name } = ctx.user;
 	return {
 		user: { id, email, name },
 		profile: ctx.profile ? profileBlock(ctx.profile) : null,
 		plan: NO_PLAN,
 		goals: ctx.profile ? NO_GOALS_LOCK : null,
-		capabilities: clientCapabilities(capabilities),
+		capabilities: clientCapabilities(ctx.capabilities),
 		resolvedAt: ctx.now.toISOString(),
 		buildId: env.BUILD_ID,
 	};

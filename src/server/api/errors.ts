@@ -72,6 +72,11 @@ export const ERRORS = {
 		status: 422,
 		message: "You have 20 views. Delete one to save another.",
 	},
+	// F03: a write a locked, completed or archived Goal does not take (BR-F03-13).
+	goal_read_only: {
+		status: 422,
+		message: "This Goal can't be changed right now.",
+	},
 	// F04: a second Budget for an expense category (BR-F04-01, D-246).
 	budget_exists: {
 		status: 409,

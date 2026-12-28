@@ -970,7 +970,7 @@ None for the core. Goal Transactions are not capped; the Goals cap applies to Go
 2. Type rules.
 3. The profile lock; for a create, the id lookup, where an id the user already has answers 200 with its row (API-5, D-493); then the currency check (BR-F03-05).
 4. Dates: future, `occurredOn` fit, window.
-5. Goal lock, state and floor (BR-F03-13, BR-F03-14). A Goal that is missing when it is locked gives 422 `parent_missing`.
+5. Goal lock, state and floor (BR-F03-13, BR-F03-14). A Goal that is missing when it is locked gives 422 `parent_missing`. A create looks its id up again once it holds the lock, since a copy of the same create may have committed while it waited: that row is answered (API-5), and the state and floor are not judged.
 6. For a linked charge's delete, the Subscription lock (BR-F03-17).
 7. The write.
 8. The tombstone, for a linked charge's delete.

@@ -61,6 +61,7 @@ test("answers the row in the API's shape, with the profile's currency", async ()
 			occurredOn: "2026-10-14",
 			category: "food",
 			goalId: null,
+			goal: null,
 			payee: "BigBasket",
 			description: "Monthly groceries",
 			note: null,

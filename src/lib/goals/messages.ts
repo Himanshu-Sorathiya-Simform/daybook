@@ -16,6 +16,7 @@ export const GOAL_MESSAGES = {
 	color: "Choose a color.",
 	openingOverTarget: "Enter no more than the target.",
 	sameGoal: "Choose another Goal.",
+	demoGoalsOnly: "Demo Transactions can only move between demo Goals.",
 	noMoneyToMove: "There is no money to move.",
 	shareEmpty: "Choose at least one Goal.",
 	shareTooMany: `Choose at most ${MAX_ITEMS} Goals.`,
@@ -95,6 +96,11 @@ export function belowTargetMessage(name: string): string {
 /** "You can take out at most ₹5,000.00 from Vacation." */
 export function takeOutLimitMessage(name: string, amount: string): string {
 	return `You can take out at most ${amount} from ${name}.`;
+}
+
+/** "This would take Vacation below zero. Change or remove a withdrawal first." (F03 section 8) */
+export function belowZeroMessage(name: string): string {
+	return `This would take ${name} below zero. Change or remove a withdrawal first.`;
 }
 
 /** "Vacation now has ₹6,000.00 in it. Check the amount and try again." (BR-F06-43) */

@@ -14,7 +14,7 @@ test("offline, the cached list stays; search, other filters and saving wait for 
 	context,
 }) => {
 	await userWithGolden(page);
-	await expect(rows(page)).toHaveCount(22);
+	await expect(rows(page)).toHaveCount(27);
 	await context.setOffline(true);
 	try {
 		// The title says how old the figures are; the search box waits.
@@ -37,7 +37,7 @@ test("offline, the cached list stays; search, other filters and saving wait for 
 			page.getByText("You're offline. Filters need a connection."),
 		).toBeVisible();
 		await page.getByRole("button", { name: "Clear filters" }).click();
-		await expect(rows(page)).toHaveCount(22);
+		await expect(rows(page)).toHaveCount(27);
 
 		// The entry dialog opens, and its Save waits (M5 brings offline saves).
 		await page.keyboard.press("n");

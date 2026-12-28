@@ -1,20 +1,23 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import type { RequestContext } from "../context";
+import { readCapabilities, type RequestContext } from "../context";
 import { NO_GOALS_LOCK, NO_PLAN, readMe } from "../me";
 
 const NOW = new Date("2026-11-02T06:30:00.000Z");
 
+const USER_ID = "0192f0c4-0000-7000-8000-000000000001";
+
 const base: RequestContext = {
 	requestId: "0192f0c4-0000-7000-8000-00000000000a",
 	user: {
-		id: "0192f0c4-0000-7000-8000-000000000001",
+		id: USER_ID,
 		email: "golden@daybook.test",
 		name: "Golden",
 	},
 	profile: null,
 	now: NOW,
 	today: null,
+	capabilities: readCapabilities(USER_ID, {}),
 	pricesUpdated: false,
 };
 
@@ -30,7 +33,13 @@ const golden: RequestContext = {
 	today: "2026-11-02",
 };
 
-const env = { BUILD_ID: "2026-11-01.3", flagSwitches: {} };
+const env = { BUILD_ID: "2026-11-01.3" };
+
+/** The golden context with some flags switched off or on (`FLAG_*`). */
+const switched = (switches: Parameters<typeof readCapabilities>[1]) => ({
+	...golden,
+	capabilities: readCapabilities(USER_ID, switches),
+});
 
 describe("readMe (BR-F02-25, BR-P4-11)", () => {
 	test("before onboarding, profile and goals are null", () => {
@@ -82,10 +91,7 @@ describe("readMe (BR-F02-25, BR-P4-11)", () => {
 	});
 
 	test("a kill switch shows as feature_off", () => {
-		const me = readMe(golden, {
-			...env,
-			flagSwitches: { "offline.writes": "off" },
-		});
+		const me = readMe(switched({ "offline.writes": "off" }), env);
 		expect(me.capabilities["offline.writes"]).toEqual({
 			allowed: false,
 			reason: "feature_off",
@@ -98,10 +104,7 @@ describe("readMe (BR-F02-25, BR-P4-11)", () => {
 
 	// AC-P4-07
 	test("a hidden flag's kill switch never reaches the answer", () => {
-		const me = readMe(golden, {
-			...env,
-			flagSwitches: { "insights.detector.outlier": "off" },
-		});
+		const me = readMe(switched({ "insights.detector.outlier": "off" }), env);
 		expect(Object.keys(me.capabilities)).not.toContain(
 			"insights.detector.outlier",
 		);

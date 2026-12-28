@@ -6,13 +6,13 @@ import { createUser } from "../../src/server/db/__tests__/private-rows";
 import {
 	GOLDEN_ALL,
 	GOLDEN_BUDGETS,
+	GOLDEN_GOALS,
 	GOLDEN_NOW,
 	GOLDEN_SKIPS,
 	GOLDEN_SUBSCRIPTIONS,
 	goldenRow,
 } from "../golden";
 import {
-	GOLDEN_M1_ROWS,
 	loadGolden,
 	loadGoldenBudgets,
 	type LoadedBudget,
@@ -62,32 +62,25 @@ async function asUser<T extends Record<string, unknown>>(
 	}
 }
 
-const GOAL_ROWS = [3, 9, 14, 22, 23];
-
-describe("the M1 rows", () => {
-	test("are #1 to #27 without the five Goal rows: 22 rows", () => {
-		const expected = Array.from({ length: 27 }, (_, i) => i + 1).filter(
-			(n) => !GOAL_ROWS.includes(n),
-		);
-		expect(GOLDEN_M1_ROWS.map((row) => row.golden)).toEqual(expected);
-		expect(GOLDEN_M1_ROWS).toHaveLength(22);
-	});
-
-	test("include #27, which catch-up would create from F05 on", () => {
-		expect(GOLDEN_M1_ROWS).toContainEqual(goldenRow(27));
-	});
-});
+/** The id in the first load of the golden Goal `goalId`, or null. */
+function goalOf(goalId: string | null): string | null {
+	if (goalId === null) return null;
+	return first.goal(
+		goalId === GOLDEN_GOALS.vacation.id ? "vacation" : "emergencyFund",
+	);
+}
 
 describe("a load", () => {
-	test("writes all 22 rows for the user, field for field", async () => {
+	test("writes all 27 rows for the user, field for field", async () => {
 		const stored = await asUser<{
 			id: string;
 			type: string;
 			amount_minor: string;
 			occurred_at: Date;
 			occurred_on: string;
-			category: string;
-			payee: string;
+			category: string | null;
+			goal_id: string | null;
+			payee: string | null;
 			description: string | null;
 			note: string | null;
 			source: string;
@@ -97,11 +90,11 @@ describe("a load", () => {
 			updated_at: Date;
 		}>(
 			first.userId,
-			`SELECT id, type, amount_minor, occurred_at, occurred_on::text, category, payee,
+			`SELECT id, type, amount_minor, occurred_at, occurred_on::text, category, goal_id, payee,
 			        description, note, source, demo, version, created_at, updated_at
 			 FROM app.transactions ORDER BY occurred_on, occurred_at, id`,
 		);
-		expect(stored).toHaveLength(22);
+		expect(stored).toHaveLength(27);
 		for (const row of stored) {
 			const golden = goldenRow(first.golden(row.id));
 			expect({
@@ -110,6 +103,7 @@ describe("a load", () => {
 				occurredAt: row.occurred_at.toISOString(),
 				occurredOn: row.occurred_on,
 				category: row.category,
+				goalId: row.goal_id,
 				payee: row.payee,
 				description: row.description,
 				note: row.note,
@@ -124,6 +118,7 @@ describe("a load", () => {
 				occurredAt: new Date(golden.occurredAt).toISOString(),
 				occurredOn: golden.occurredOn,
 				category: golden.category,
+				goalId: goalOf(golden.goalId),
 				payee: golden.payee,
 				description: golden.description,
 				note: golden.note,
@@ -134,6 +129,53 @@ describe("a load", () => {
 				updatedAt: new Date(golden.updatedAt).toISOString(),
 			});
 		}
+	});
+
+	// golden: Setup, Goals, with their progress; the design's icons and colors.
+	test("writes both Goals, field for field, linked to their Transactions", async () => {
+		const goals = await asUser(
+			first.userId,
+			`SELECT g.id, g.name, g.target_minor::float8 AS target, g.target_date::text AS date,
+			        g.icon, g.color, g.state, g.completed_at, g.completed_minor, g.archived_at,
+			        g.keep_editable, g.demo, g.version, g.created_at, g.updated_at,
+			        (SELECT sum(CASE t.type WHEN 'goal_contribution' THEN t.amount_minor
+			           ELSE -t.amount_minor END)::float8 FROM app.transactions t
+			         WHERE t.goal_id = g.id) AS progress
+			 FROM app.goals g ORDER BY g.id`,
+		);
+		const common = {
+			state: "active",
+			completed_at: null,
+			completed_minor: null,
+			archived_at: null,
+			keep_editable: false,
+			demo: false,
+			version: 1,
+			created_at: new Date("2026-09-01T06:30:00.000Z"),
+			updated_at: new Date("2026-09-01T06:30:00.000Z"),
+		};
+		expect(goals).toEqual([
+			{
+				...common,
+				id: first.goal("emergencyFund"),
+				name: "Emergency fund",
+				target: 10000000,
+				date: null,
+				icon: "shield",
+				color: "blue",
+				progress: 1000000,
+			},
+			{
+				...common,
+				id: first.goal("vacation"),
+				name: "Vacation",
+				target: 3000000,
+				date: "2027-03-31",
+				icon: "plane",
+				color: "teal",
+				progress: 500000,
+			},
+		]);
 	});
 
 	// golden: Setup, the India profile.
@@ -157,7 +199,7 @@ describe("a load", () => {
 			second.userId,
 			"SELECT id FROM app.transactions",
 		);
-		expect(seen).toHaveLength(22);
+		expect(seen).toHaveLength(27);
 		const firstIds = new Set(first.rows.map((row) => row.id));
 		expect(seen.some((row) => firstIds.has(row.id))).toBe(false);
 	});
@@ -170,7 +212,7 @@ describe("ids", () => {
 	});
 
 	test("are UUIDv7s that keep the golden id order, which breaks ties in every list", () => {
-		const byGoldenId = [...GOLDEN_M1_ROWS]
+		const byGoldenId = [...GOLDEN_ALL]
 			.sort((a, b) => (a.id < b.id ? -1 : 1))
 			.map((row) => row.golden);
 		const byLoadedId = [...first.rows]
@@ -189,7 +231,7 @@ describe("ids", () => {
 		expect(first.rows.find((row) => row.golden === 26)?.id).toBe(first.id(26));
 	});
 
-	test.each(GOAL_ROWS)("refuse Goal row #%i, which M1 does not load", (n) => {
+	test.each([0, 28])("refuse row #%i, which the dataset does not have", (n) => {
 		expect(() => first.id(n)).toThrow(`Golden row #${n} is not loaded.`);
 	});
 
@@ -400,7 +442,7 @@ describe("the golden Subscriptions", () => {
 			`SELECT subscription_id, due_on::text, edited FROM app.transactions
 			 WHERE source = 'manual'`,
 		);
-		expect(manual).toHaveLength(15);
+		expect(manual).toHaveLength(20);
 		for (const row of manual)
 			expect(row).toEqual({
 				subscription_id: null,
@@ -512,14 +554,14 @@ describe("a load before catch-up (AC-F05-03)", () => {
 		]);
 	});
 
-	test("leaves out #27, the one row catch-up creates: 21 rows", async () => {
-		expect(before.rows).toHaveLength(21);
+	test("leaves out #27, the one row catch-up creates: 26 rows", async () => {
+		expect(before.rows).toHaveLength(26);
 		expect(before.rows.map((row) => row.golden)).not.toContain(27);
 		const stored = await asUser<{ id: string }>(
 			before.userId,
 			"SELECT id FROM app.transactions",
 		);
-		expect(stored).toHaveLength(21);
+		expect(stored).toHaveLength(26);
 		expect(() => before.id(27)).toThrow("Golden row #27 is not loaded.");
 	});
 
@@ -573,7 +615,7 @@ describe("a load before catch-up (AC-F05-03)", () => {
 	});
 
 	test("does not change the ordinary load", () => {
-		expect(first.rows).toHaveLength(22);
+		expect(first.rows).toHaveLength(27);
 		expect(first.id(27)).toBeDefined();
 	});
 });

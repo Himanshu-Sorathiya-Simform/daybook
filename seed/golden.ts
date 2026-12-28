@@ -1,6 +1,7 @@
 import type { BudgetRecord } from "@/lib/budgets/view";
 import type { CategoryKey } from "@/lib/categories";
 import type { CurrencyCode } from "@/lib/currency";
+import type { GoalRecord } from "@/lib/goals/model";
 import type { Source, TxnType } from "@/lib/transactions/model";
 
 // The golden dataset (docs/03-golden-dataset.md) as typed data, row for row (F15, BR-F15-26).
@@ -26,10 +27,45 @@ export const GOLDEN_PROFILE = {
 const id = (kind: string, n: number) =>
 	`0199a000-0000-7000-${kind}-${String(n).padStart(12, "0")}`;
 
+/** The golden Goals (docs/03-golden-dataset.md, Setup): both created on 1 September and still
+ * active. The dataset gives no time, icon or color, so they were created at noon, IST, with the
+ * design's icons and colors. */
 export const GOLDEN_GOALS = {
-	emergencyFund: { id: id("8001", 1), name: "Emergency fund" },
-	vacation: { id: id("8001", 2), name: "Vacation" },
-} as const;
+	emergencyFund: {
+		id: id("8001", 1),
+		name: "Emergency fund",
+		targetMinor: 10000000,
+		targetDate: null,
+		icon: "shield",
+		color: "blue",
+		state: "active",
+		completedAt: null,
+		completedMinor: null,
+		archivedAt: null,
+		keepEditable: false,
+		demo: false,
+		version: 1,
+		createdAt: "2026-09-01T06:30:00.000Z",
+		updatedAt: "2026-09-01T06:30:00.000Z",
+	},
+	vacation: {
+		id: id("8001", 2),
+		name: "Vacation",
+		targetMinor: 3000000,
+		targetDate: "2027-03-31",
+		icon: "plane",
+		color: "teal",
+		state: "active",
+		completedAt: null,
+		completedMinor: null,
+		archivedAt: null,
+		keepEditable: false,
+		demo: false,
+		version: 1,
+		createdAt: "2026-09-01T06:30:00.000Z",
+		updatedAt: "2026-09-01T06:30:00.000Z",
+	},
+} as const satisfies Record<string, GoalRecord>;
 
 /** A golden Subscription as the table stores it (F05 section 3). Each was created on its start
  * date without backfill, at the midnight of its first charge, so `chargesFrom` and

@@ -6,6 +6,7 @@ import {
 	alreadyInStateMessage,
 	belowTargetMessage,
 	chooseExactlyMessage,
+	belowZeroMessage,
 	createUndoBlockedMessage,
 	GOAL_MESSAGES,
 	goalLimitMessage,
@@ -32,6 +33,14 @@ test.each([
 	[GOAL_MESSAGES.color, "Choose a color."],
 	[GOAL_MESSAGES.openingOverTarget, "Enter no more than the target."],
 	[GOAL_MESSAGES.sameGoal, "Choose another Goal."],
+	[
+		GOAL_MESSAGES.demoGoalsOnly,
+		"Demo Transactions can only move between demo Goals.",
+	],
+	[
+		belowZeroMessage("Vacation"),
+		"This would take Vacation below zero. Change or remove a withdrawal first.",
+	],
 	[GOAL_MESSAGES.noMoneyToMove, "There is no money to move."],
 	[GOAL_MESSAGES.shareEmpty, "Choose at least one Goal."],
 	[GOAL_MESSAGES.shareTooMany, "Choose at most 50 Goals."],

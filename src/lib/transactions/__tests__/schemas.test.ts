@@ -17,8 +17,8 @@ import {
 	transactionEditSchema,
 	typeChangeAllowed,
 	typeRuleIssues,
-	type Transaction,
 } from "@/lib/transactions/schemas";
+import type { Transaction } from "@/lib/transactions/model";
 
 const ID = "0192f0c4-7a1e-7c3b-9d2a-5b8e1f0a1c01";
 
@@ -837,6 +837,6 @@ describe("occurredOnFits (BR-F03-10, D-220)", () => {
 });
 
 test("a golden row is a Transaction in the API's shape", () => {
-	const transaction: Transaction = goldenRow(16);
+	const transaction: Omit<Transaction, "goal" | "subscription"> = goldenRow(16);
 	expect(transaction.subscriptionId).not.toBeNull();
 });

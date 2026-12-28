@@ -100,6 +100,7 @@ describe("a create", () => {
 				occurredOn: "2026-11-02",
 				category: "food",
 				goalId: null,
+				goal: null,
 				payee: "Swiggy",
 				description: "Dinner",
 				note: "With Asha",
@@ -282,8 +283,8 @@ describe("a create", () => {
 		).toMatchObject({ code: "currency_mismatch" });
 	});
 
-	// D-483: no user has a Goal until F06.
-	test("a goalId gets 422 parent_missing on goalId", async () => {
+	// BR-F03-13; the Goal's own checks are in goals/__tests__/transactions.integration.test.ts.
+	test("a goalId that is no Goal of the user gets 422 parent_missing on goalId", async () => {
 		const input = body(NOW, {
 			type: "goal_contribution",
 			goalId: "0199a000-0000-7000-8001-000000000001",

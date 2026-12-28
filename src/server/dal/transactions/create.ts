@@ -9,6 +9,7 @@ import {
 import { ApiError } from "../../api/errors";
 import type { ProfiledContext } from "../context";
 import { lockCurrency, type WithCurrency } from "../currency";
+import { judgeNewRow, lockForCreate } from "../goals/checks";
 import type { Tx } from "../with-user";
 import { entryWindow, inWindow, pastSlack } from "./dates";
 import { getTransaction } from "./get";
@@ -53,8 +54,9 @@ function checkCreateDates(ctx: ProfiledContext, body: TransactionCreateBody): vo
  * Creates a Transaction with the client's id (BR-F03-20, BR-P2-20), in section 11's check order:
  * the schema has run (steps 1 and 2); then the profile lock (3) and the id lookup, so an id
  * the user already has answers that row unchanged, whatever has moved since (API-5, D-493);
- * then the currency (3), the dates (4) and the Goal (5: at M1 no user has one, so any `goalId`
- * is `parent_missing`, D-483); then the insert (7). Source is `manual`, `demo` false,
+ * then the currency (3), the dates (4) and, for a Goal Transaction, its Goal (5): the lock, the
+ * id once more, since a copy of this create may have committed while it waited, then the Goal's
+ * state and floor (BR-F03-13, BR-F03-14); then the insert (7). Source is `manual`, `demo` false,
  * `createdAt` the client's and `updatedAt` the request clock (BR-F03-19, D-485). An id that
  * is not the user's answers 409 `id_conflict`. Answers carry the locked currency.
  */
@@ -70,15 +72,18 @@ export async function createTransaction(
 	if (currency !== body.currency) throw new ApiError("currency_mismatch");
 	checkCreateDates(ctx, body);
 	if (body.goalId !== null) {
-		throw new ApiError("parent_missing", { fields: { goalId: M.goalRequired } });
+		const goals = await lockForCreate(tx, ctx, body.goalId);
+		const written = await getTransaction(tx, body.id);
+		if (written) return { row: { ...written, currency }, created: false };
+		judgeNewRow(ctx, goals, { ...body, goalId: body.goalId });
 	}
 
 	const { rows } = await tx.execute<{ row: RowJson }>(
 		sql`INSERT INTO app.transactions (id, user_id, created_at, updated_at, type, amount_minor,
-			occurred_at, occurred_on, category, payee, description, note, source, demo, version)
+			occurred_at, occurred_on, category, goal_id, payee, description, note, source, demo, version)
 		VALUES (${body.id}, ${ctx.user.id}, ${body.createdAt}, ${ctx.now.toISOString()}, ${body.type},
 			${body.amountMinor}, ${body.occurredAt}, ${body.occurredOn}, ${body.category},
-			${body.payee}, ${body.description}, ${body.note}, 'manual', false, 1)
+			${body.goalId}, ${body.payee}, ${body.description}, ${body.note}, 'manual', false, 1)
 		ON CONFLICT (id) DO NOTHING
 		RETURNING ${ROW_JSON} AS row`,
 	);

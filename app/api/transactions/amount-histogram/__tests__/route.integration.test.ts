@@ -12,7 +12,7 @@ import { signedInUser } from "@/server/auth/__tests__/sessions";
 import { GET } from "../route";
 
 /** `GET /api/transactions/amount-histogram` (BR-F03-60) through the route wrapper, a real session and the
- * golden clock, on golden's M1 rows. */
+ * golden clock, on golden's rows. */
 
 let owner: Client;
 let golden: LoadedGolden & { cookie: string };
