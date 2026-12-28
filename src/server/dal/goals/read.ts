@@ -138,15 +138,26 @@ export async function goalProgress(
 	}));
 }
 
-/** One of the user's Goals as the API's item, or `null`. RLS hides other users' Goals. It reads
- * every Goal, since which of them a lapse locks depends on all of them (BR-F06-12). */
+/** The named Goals of the user as the API's items, in the page's order. RLS hides other users'
+ * Goals. It reads every Goal, since which of them a lapse locks depends on all of them
+ * (BR-F06-12). */
+export async function getGoalItems(
+	tx: Tx,
+	ctx: ProfiledContext,
+	ids: readonly string[],
+): Promise<GoalItem[]> {
+	const goals = await goalProgress(tx, ctx);
+	return goals.filter((goal) => ids.includes(goal.id));
+}
+
+/** One of the user's Goals as the API's item, or `null`. */
 export async function getGoalItem(
 	tx: Tx,
 	ctx: ProfiledContext,
 	id: string,
 ): Promise<GoalItem | null> {
-	const goals = await goalProgress(tx, ctx);
-	return goals.find((goal) => goal.id === id) ?? null;
+	const [goal] = await getGoalItems(tx, ctx, [id]);
+	return goal ?? null;
 }
 
 /** `GET /api/goals` (F06 section 11): every Goal whole, in the page's order, and the summary

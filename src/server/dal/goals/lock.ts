@@ -101,12 +101,21 @@ export async function lockGoals(
 export const goalNotFound = () =>
 	new ApiError("not_found", { message: GOAL_MESSAGES.notFound });
 
-/**
- * Locks a Goal for a change or a delete, with the others the request touches, in id order (SRV-7),
- * then reads them whole: 404 when the user does not have `id`. One of the others that is missing
- * is left out of `goals`, for the caller to judge. As in `lockGoals`, the read comes after the
- * lock, so it shows what the writers before this one left.
- */
+/** Locks the named Goals in id order (SRV-7), then reads every Goal of the user whole, in the
+ * page's order. As in `lockGoals`, the read comes after the lock, so it shows what the writers
+ * before this one left. Only the named ones are safe to judge. */
+export async function lockAndReadGoals(
+	tx: Tx,
+	ctx: ProfiledContext,
+	ids: readonly string[],
+): Promise<GoalItem[]> {
+	await lockGoalRows(tx, ids);
+	return goalProgress(tx, ctx);
+}
+
+/** Locks a Goal for a change or a delete, with the others the request touches, and reads them:
+ * 404 when the user does not have `id`. One of the others that is missing is left out of `goals`,
+ * for the caller to judge. */
 export async function lockGoalItem(
 	tx: Tx,
 	ctx: ProfiledContext,
@@ -114,8 +123,7 @@ export async function lockGoalItem(
 	others: readonly string[] = [],
 ): Promise<{ goal: GoalItem; goals: ReadonlyMap<string, GoalItem> }> {
 	const ids = [id, ...others];
-	await lockGoalRows(tx, ids);
-	const all = await goalProgress(tx, ctx);
+	const all = await lockAndReadGoals(tx, ctx, ids);
 	const goals = new Map(
 		all.filter((goal) => ids.includes(goal.id)).map((goal) => [goal.id, goal]),
 	);

@@ -22,7 +22,10 @@ import { type LockedGoal, lockGoals } from "./lock";
 type GoalRow = Pick<Transaction, "type" | "amountMinor"> & { goalId: string };
 
 /** The row's part of its Goal's progress. */
-const effectOf = ({ type, amountMinor }: GoalRow) =>
+export const effectOf = ({
+	type,
+	amountMinor,
+}: Pick<Transaction, "type" | "amountMinor">) =>
 	type === "goal_contribution" ? amountMinor : -amountMinor;
 
 /** 422 `goal_read_only` with what the client needs to say why (BR-F06-11). */
@@ -52,9 +55,13 @@ type RowPaths = { goalId: string; amountMinor: string };
 const OWN_PATHS: RowPaths = { goalId: "goalId", amountMinor: "amountMinor" };
 
 /** The refusal of a `goalId` that is not one of the user's Goals (BR-F03-13). */
-const goalMissing = (path = OWN_PATHS.goalId) =>
+export const goalMissing = (
+	path = OWN_PATHS.goalId,
+	details: Record<string, unknown> = {},
+) =>
 	new ApiError("parent_missing", {
 		fields: { [path]: TRANSACTION_MESSAGES.goalRequired },
+		details,
 	});
 
 /**
