@@ -11,10 +11,16 @@ import {
 	addSubscription,
 	subscriptionRow,
 } from "../../subscriptions/__tests__/helpers";
+import {
+	addGoal,
+	addMoney,
+	ARCHIVED,
+	COMPLETED,
+} from "../../goals/__tests__/helpers";
 import { currencyEditable } from "../read";
 
-/** BR-F02-14: the currency is editable only while the user has no Transactions, no Budgets and
- * no Subscriptions. Subscriptions joined the check with their table (F05). */
+/** BR-F02-14: the currency is editable only while the user has no Transactions, Budgets,
+ * Subscriptions or Goals. */
 
 let owner: Client;
 const users: string[] = [];
@@ -87,5 +93,37 @@ describe("currencyEditable and Subscriptions", () => {
 		await addSubscription(owner, theirs);
 		expect(await editable(mine)).toBe(true);
 		expect(await editable(theirs)).toBe(false);
+	});
+});
+
+describe("currencyEditable and Goals", () => {
+	test.each([
+		["an active", {}],
+		["a completed", COMPLETED],
+		["an archived", ARCHIVED],
+		["a demo", { demo: true }],
+	])(
+		"%s Goal with no money locks it, and deleting it unlocks it",
+		async (_l, fields) => {
+			const userId = await profileUser("cur-goal");
+			const goal = await addGoal(owner, userId, fields);
+			expect(await editable(userId)).toBe(false);
+			await owner.query("DELETE FROM app.goals WHERE id = $1", [goal.id]);
+			expect(await editable(userId)).toBe(true);
+		},
+	);
+
+	test("a Goal still locks it once its Transactions are gone", async () => {
+		const userId = await profileUser("cur-goal-money");
+		const goal = await addGoal(owner, userId);
+		const money = await addMoney(owner, userId, goal.id, 500);
+		await owner.query("DELETE FROM app.transactions WHERE id = $1", [money]);
+		expect(await editable(userId)).toBe(false);
+	});
+
+	test("another user's Goal does not lock mine", async () => {
+		const mine = await profileUser("cur-goal-mine");
+		await addGoal(owner, await profileUser("cur-goal-theirs"));
+		expect(await editable(mine)).toBe(true);
 	});
 });

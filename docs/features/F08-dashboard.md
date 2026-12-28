@@ -653,6 +653,7 @@ Illustrative, `GET /api/dashboard?month=2026-10` on golden (shortened):
 			"name": "Vacation",
 			"progressMinor": 500000,
 			"targetMinor": 3000000,
+			"targetDate": "2027-03-31",
 			"percentTenths": 167,
 			"requiredMonthlyMinor": 625000,
 			"requiredStatus": "monthly",

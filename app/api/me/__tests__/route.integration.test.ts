@@ -11,6 +11,7 @@ import {
 } from "@/server/api/__tests__/endpoint";
 import { signedInUser } from "@/server/auth/__tests__/sessions";
 import { REGISTRY } from "@/server/capabilities/registry";
+import { addGoal } from "@/server/dal/goals/__tests__/helpers";
 import { NO_PLAN } from "@/server/dal/me";
 import { serverEnv } from "@/server/env";
 import { GET } from "../route";
@@ -99,6 +100,20 @@ describe("GET /api/me", () => {
 		expect(data["goals"]).toEqual({ lockedCount: 0, needsChoice: false });
 		expect(data["plan"]).toEqual(NO_PLAN);
 		expect(data["capabilities"]).toEqual(FREE_CAPABILITIES);
+	});
+
+	// BR-F06-15: two golden Goals and three more, with the Free limit of 3.
+	test("five active Goals: two locked and a choice wanted, until one is made", async () => {
+		const who = await goldenUser("me-lapsed");
+		for (let n = 0; n < 3; n++) await addGoal(owner, who.id);
+		const goals = async () =>
+			((await me(who)).body as { data: { goals: unknown } }).data.goals;
+		expect(await goals()).toEqual({ lockedCount: 2, needsChoice: true });
+		await owner.query(
+			"UPDATE app.profile SET goals_chosen_at = $2 WHERE user_id = $1",
+			[who.id, GOLDEN_NOW],
+		);
+		expect(await goals()).toEqual({ lockedCount: 2, needsChoice: false });
 	});
 
 	test("F12's no-plan block: not Premium, status none, every other field null, not a duplicate", () => {

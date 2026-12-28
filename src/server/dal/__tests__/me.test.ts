@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { readCapabilities, type RequestContext } from "../context";
-import { NO_GOALS_LOCK, NO_PLAN, readMe } from "../me";
+import { NO_PLAN, readMe } from "../me";
 
 const NOW = new Date("2026-11-02T06:30:00.000Z");
 
@@ -33,6 +33,7 @@ const golden: RequestContext = {
 	today: "2026-11-02",
 };
 
+const UNLOCKED = { lockedCount: 0, needsChoice: false };
 const env = { BUILD_ID: "2026-11-01.3" };
 
 /** The golden context with some flags switched off or on (`FLAG_*`). */
@@ -43,13 +44,13 @@ const switched = (switches: Parameters<typeof readCapabilities>[1]) => ({
 
 describe("readMe (BR-F02-25, BR-P4-11)", () => {
 	test("before onboarding, profile and goals are null", () => {
-		const me = readMe(base, env);
+		const me = readMe(base, env, null);
 		expect(me.profile).toBeNull();
 		expect(me.goals).toBeNull();
 	});
 
 	test("after onboarding, the profile block leaves out lastCatchUpOn", () => {
-		expect(readMe(golden, env).profile).toEqual({
+		expect(readMe(golden, env, UNLOCKED).profile).toEqual({
 			country: "IN",
 			currency: "INR",
 			timezone: "Asia/Kolkata",
@@ -59,17 +60,15 @@ describe("readMe (BR-F02-25, BR-P4-11)", () => {
 		});
 	});
 
-	test("after onboarding, goals is F06's stand-in until F06 (D-505)", () => {
-		expect(readMe(golden, env).goals).toEqual({
-			lockedCount: 0,
-			needsChoice: false,
-		});
-		expect(NO_GOALS_LOCK).toEqual({ lockedCount: 0, needsChoice: false });
+	test("goals is the lock it is given, as it is", () => {
+		const locks = { lockedCount: 2, needsChoice: true };
+		expect(readMe(golden, env, locks).goals).toEqual(locks);
+		expect(readMe(golden, env, UNLOCKED).goals).toEqual(UNLOCKED);
 	});
 
 	test("the plan is F12's no-plan block, with or without a profile (D-505)", () => {
-		expect(readMe(base, env).plan).toBe(NO_PLAN);
-		expect(readMe(golden, env).plan).toBe(NO_PLAN);
+		expect(readMe(base, env, null).plan).toBe(NO_PLAN);
+		expect(readMe(golden, env, UNLOCKED).plan).toBe(NO_PLAN);
 	});
 
 	test("copies only id, email and name from the user", () => {
@@ -77,7 +76,7 @@ describe("readMe (BR-F02-25, BR-P4-11)", () => {
 			...golden,
 			user: { ...golden.user, password: "never" } as RequestContext["user"],
 		};
-		expect(readMe(extra, env).user).toEqual({
+		expect(readMe(extra, env, UNLOCKED).user).toEqual({
 			id: golden.user.id,
 			email: "golden@daybook.test",
 			name: "Golden",
@@ -85,13 +84,13 @@ describe("readMe (BR-F02-25, BR-P4-11)", () => {
 	});
 
 	test("resolvedAt is the request clock in ISO 8601 UTC, and buildId the server's", () => {
-		const me = readMe(golden, env);
+		const me = readMe(golden, env, UNLOCKED);
 		expect(me.resolvedAt).toBe("2026-11-02T06:30:00.000Z");
 		expect(me.buildId).toBe("2026-11-01.3");
 	});
 
 	test("a kill switch shows as feature_off", () => {
-		const me = readMe(switched({ "offline.writes": "off" }), env);
+		const me = readMe(switched({ "offline.writes": "off" }), env, UNLOCKED);
 		expect(me.capabilities["offline.writes"]).toEqual({
 			allowed: false,
 			reason: "feature_off",
@@ -104,14 +103,18 @@ describe("readMe (BR-F02-25, BR-P4-11)", () => {
 
 	// AC-P4-07
 	test("a hidden flag's kill switch never reaches the answer", () => {
-		const me = readMe(switched({ "insights.detector.outlier": "off" }), env);
+		const me = readMe(
+			switched({ "insights.detector.outlier": "off" }),
+			env,
+			UNLOCKED,
+		);
 		expect(Object.keys(me.capabilities)).not.toContain(
 			"insights.detector.outlier",
 		);
 	});
 
 	test("no entitlements are read yet, so premium codes are refused and the limit is Free (D-505)", () => {
-		const { capabilities } = readMe(golden, env);
+		const { capabilities } = readMe(golden, env, UNLOCKED);
 		expect(capabilities["analytics.heatmap.view"]?.reason).toBe(
 			"premium_required",
 		);

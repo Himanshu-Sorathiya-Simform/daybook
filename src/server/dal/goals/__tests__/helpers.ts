@@ -48,24 +48,24 @@ export async function addGoal(
 	return goal;
 }
 
-/** Adds a contribution (a withdrawal when `amountMinor` is negative) to `goalId` on 1 November at
- * 12:00 IST, committed by the owner. Returns its id. */
+/** Adds a contribution (a withdrawal when `amountMinor` is negative) to `goalId` at
+ * 12:00 IST on 1 November, or on `on`, committed by the owner. Returns its id. */
 export async function addMoney(
 	owner: Client,
 	userId: string,
 	goalId: string,
 	amountMinor: number,
-	{ demo = false }: { demo?: boolean } = {},
+	{ demo = false, on = "2026-11-01" }: { demo?: boolean; on?: string } = {},
 ): Promise<string> {
 	const id = uuidV7At(GOLDEN_NOW);
-	const at = "2026-11-01T06:30:00.000Z";
+	const at = `${on}T06:30:00.000Z`;
 	await insertTransactions(owner, userId, [
 		{
 			id,
 			type: amountMinor < 0 ? "goal_withdrawal" : "goal_contribution",
 			amountMinor: Math.abs(amountMinor),
 			occurredAt: at,
-			occurredOn: "2026-11-01",
+			occurredOn: on,
 			category: null,
 			goalId,
 			payee: null,

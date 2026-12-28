@@ -79,7 +79,10 @@ describe("GET /api/dashboard", () => {
 			savings: { incomeMinor: 8500000, rateTenths: 633 },
 			budgets: { summary: { over: 2, atLimit: 1, near: 1 }, count: 4 },
 			subscriptions: { count: 4 },
-			goals: [],
+			goals: [
+				{ name: "Vacation", progressMinor: 500000, locked: false },
+				{ name: "Emergency fund", progressMinor: 1000000, locked: false },
+			],
 			investments: null,
 		});
 		expect(

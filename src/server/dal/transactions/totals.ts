@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { safeInt } from "../../db/safe-int";
 
 /** TXN-5's figures for a set of rows, as SQL aggregates. Each is `numeric`, never a float. */
@@ -11,9 +11,14 @@ export const SPENDING = sql.raw(
 	"coalesce(sum(CASE type WHEN 'expense' THEN amount_minor WHEN 'refund' THEN -amount_minor END), 0)",
 );
 /** To Goals: contributions minus withdrawals. */
-export const TO_GOALS = sql.raw(
-	"coalesce(sum(CASE type WHEN 'goal_contribution' THEN amount_minor WHEN 'goal_withdrawal' THEN -amount_minor END), 0)",
-);
+const TO_GOALS_SUM =
+	"sum(CASE type WHEN 'goal_contribution' THEN amount_minor WHEN 'goal_withdrawal' THEN -amount_minor END)";
+export const TO_GOALS = sql.raw(`coalesce(${TO_GOALS_SUM}, 0)`);
+
+/** To Goals of the rows dated `first` to `last`, both inclusive. */
+export const toGoalsWithin = (first: string, last: string): SQL =>
+	sql`coalesce(${sql.raw(TO_GOALS_SUM)}
+		FILTER (WHERE occurred_on BETWEEN ${first}::date AND ${last}::date), 0)`;
 
 /** A group's weight, which orders category and payee groups: In + |Out| + |To Goals|
  * (BR-F03-55). */

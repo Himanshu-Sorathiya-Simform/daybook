@@ -1,6 +1,7 @@
 import type { Month } from "@/lib/budgets/months";
 import type { BudgetState, ExpenseCategory } from "@/lib/budgets/model";
 import type { CurrencyCode } from "@/lib/currency";
+import type { GoalItem } from "@/lib/goals/answers";
 import type { GroupTotal } from "@/lib/transactions/answers";
 import type { Transaction } from "@/lib/transactions/model";
 import type { NextRenewal } from "@/lib/subscriptions/answers";
@@ -69,7 +70,7 @@ export type DashboardAnswer = {
 	categories: { category: string; outMinor: number }[];
 	/** The 12 months ending at `month`. */
 	incomeExpenses: { month: Month; incomeMinor: number; outMinor: number }[];
-	/** F06's Goal progress. Empty until F06 is built (D-640). */
+	/** The first 4 active Goals in the Goals page's order (BR-F08-13). */
 	goals: DashboardGoal[];
 	subscriptions: {
 		monthlyMinor: number;
@@ -83,16 +84,19 @@ export type DashboardAnswer = {
 	recent: { items: Transaction[]; groups: GroupTotal[] };
 };
 
-export type DashboardGoal = {
-	id: string;
-	name: string;
-	progressMinor: number;
-	targetMinor: number;
-	percentTenths: number;
-	requiredMonthlyMinor: number | null;
-	requiredStatus: string;
-	locked: boolean;
-};
+/** What the Goals widget shows of a Goal (BR-F08-13). */
+export type DashboardGoal = Pick<
+	GoalItem,
+	| "id"
+	| "name"
+	| "targetMinor"
+	| "targetDate"
+	| "progressMinor"
+	| "percentTenths"
+	| "requiredMonthlyMinor"
+	| "requiredStatus"
+	| "locked"
+>;
 
 export type DashboardInvestments = {
 	valueMinor: number;
