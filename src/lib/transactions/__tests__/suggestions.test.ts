@@ -8,7 +8,7 @@ import {
 	payeeQueryText,
 	RECENT_COUNT,
 } from "../suggestions";
-import { GOLDEN_PAYEES, named } from "./fixtures";
+import { GOLDEN_PAYEES, named } from "./payee-fixtures";
 
 const payees = (items: { payee: string }[]) => items.map((item) => item.payee);
 

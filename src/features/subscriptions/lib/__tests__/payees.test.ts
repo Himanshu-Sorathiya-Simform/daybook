@@ -1,17 +1,9 @@
-import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, test } from "vitest";
 
-import { QUERY_ROOTS } from "@/lib/api/query-keys";
+import { payeesOptions } from "@/lib/api/payees";
 import type { PayeeItem, PayeesAnswer } from "@/lib/transactions/answers";
-import {
-	MAX_CHOICES,
-	paidPayees,
-	PAYEES_KEY,
-	PAYEES_PATH,
-	payeeChoices,
-	payeesOptions,
-	RECENT_COUNT,
-} from "../payees";
+import { MAX_SUGGESTIONS, RECENT_COUNT } from "@/lib/transactions/suggestions";
+import { paidPayees, paidPayeesOptions, payeeChoices } from "../payees";
 
 const payee = (name: string, over: Partial<PayeeItem> = {}): PayeeItem => ({
 	payee: name,
@@ -38,26 +30,13 @@ const NAMES = [
 const LIST = NAMES.map((name) => payee(name));
 
 describe("the query (BR-F05-24, D-451)", () => {
-	test("shares the Transactions page's payee list key and path", () => {
-		expect(PAYEES_KEY).toEqual([QUERY_ROOTS.payees, "list"]);
-		expect(PAYEES_KEY).toEqual(["payees", "list"]);
-		expect(PAYEES_PATH).toBe("/api/payees");
-		expect(payeesOptions().queryKey).toEqual(["payees", "list"]);
-	});
-
-	test("goes stale after 5 minutes, as the other side's does", () => {
-		expect(payeesOptions().staleTime).toBe(5 * 60_000);
-	});
-
-	test("reads only the payees that have an expense", async () => {
-		const client = new QueryClient();
-		const answer: PayeesAnswer = {
-			items: [payee("Netflix"), payee("Salary", { lastExpense: null })],
-			currency: "INR",
-		};
-		client.setQueryData(PAYEES_KEY, answer);
-		const options = payeesOptions();
-		expect(options.select?.(answer)).toEqual([payee("Netflix")]);
+	test("is the shared payee list, so every dialog reads one cache entry", () => {
+		const { select, ...rest } = paidPayeesOptions();
+		const shared = payeesOptions();
+		expect(select).toBe(paidPayees);
+		expect(rest.queryKey).toEqual(["payees", "list"]);
+		expect(rest.queryKey).toEqual(shared.queryKey);
+		expect(rest.staleTime).toBe(shared.staleTime);
 	});
 });
 
@@ -118,8 +97,8 @@ describe("what the Name box lists (BR-F05-24, BR-F03-45)", () => {
 
 	test("at most 8 while typing", () => {
 		const many = Array.from({ length: 12 }, (_, at) => payee(`Shop ${at}`));
-		expect(payeeChoices(many, "shop")).toHaveLength(MAX_CHOICES);
-		expect(MAX_CHOICES).toBe(8);
+		expect(payeeChoices(many, "shop")).toHaveLength(MAX_SUGGESTIONS);
+		expect(MAX_SUGGESTIONS).toBe(8);
 	});
 
 	test("an empty list lists none, empty or typing", () => {

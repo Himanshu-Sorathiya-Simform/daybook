@@ -16,8 +16,8 @@ import {
 	GOLDEN_CATEGORIES,
 	GOLDEN_PAYEES,
 	named,
-} from "../../lib/__tests__/fixtures";
-import type { PayeeItem } from "../../lib/suggestions";
+} from "@/lib/transactions/__tests__/payee-fixtures";
+import type { PayeeItem } from "@/lib/transactions/answers";
 import { SEARCH_DELAY_MS, usePayeeSuggestions } from "../usePayeeSuggestions";
 import { ok, renderHookInApp, route } from "./helpers";
 

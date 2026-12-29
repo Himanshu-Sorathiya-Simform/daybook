@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { categoriesFor } from "@/lib/transactions/model";
 import type { EntryField, EntryType, EntryValues } from "../lib/entry";
-import type { PayeeItem } from "../lib/suggestions";
+import type { PayeeItem } from "@/lib/transactions/answers";
 
 export type EntryPayeeFillOptions = {
 	/** The type as it stands. */

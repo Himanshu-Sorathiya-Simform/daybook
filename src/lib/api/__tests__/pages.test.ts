@@ -1,12 +1,30 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
-import { ApiRequestError } from "@/lib/api/client";
+import { testNetwork } from "@/hooks/__tests__/helpers";
+import type { ListAnswer } from "@/lib/transactions/answers";
+import type { Transaction } from "@/lib/transactions/model";
+import { ApiRequestError } from "../client";
 import { MAX_PAGES, fetchEveryPage } from "../pages";
-import { charge, listPage } from "./fixtures";
-import { testNetwork } from "../../hooks/__tests__/helpers";
 
 const network = testNetwork();
+
+let next = 1;
+/** A row with its own id: the walk reads nothing else of it. */
+const charge = () => ({ id: `row-${next++}` }) as Transaction;
+
+/** One page of F03's list. */
+const listPage = (
+	items: Transaction[],
+	nextCursor: string | null = null,
+): ListAnswer => ({
+	items,
+	nextCursor,
+	prevCursor: null,
+	groups: [],
+	order: null,
+	currency: "INR",
+});
 
 const url = (path: string) => new URL(path, window.location.origin).toString();
 const ok = (data: unknown) => HttpResponse.json({ data });

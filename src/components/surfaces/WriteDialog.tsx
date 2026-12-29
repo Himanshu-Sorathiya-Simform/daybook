@@ -7,7 +7,6 @@ import { FormAlert } from "@/components/feedback/FormAlert";
 import { OfflineNote } from "@/components/feedback/OfflineNote";
 import { Dialog, type DialogProps } from "@/components/surfaces/Dialog";
 import { useOnline } from "@/hooks/useOnline";
-import { DIALOG_TEXT } from "../lib/dialog";
 
 export type WriteDialogProps = {
 	title: string;
@@ -25,12 +24,14 @@ export type WriteDialogProps = {
 	/** The write can go once online: the dialog has what it needs. */
 	isReady: boolean;
 	onConfirm: () => void;
+	/** The note above the fields while offline: "You are offline. Connect to save." */
+	offlineNote: string;
 	formRef?: Ref<HTMLFormElement>;
 	children: ReactNode;
 };
 
 /**
- * The frame of a Subscription dialog that sends one write: the title, a form named after it
+ * The frame of a dialog that sends one write: the title, a form named after it
  * whose Enter confirms, the offline note and the refusal's line above the fields, and a footer
  * with the dismiss button and the confirm button. Confirm waits until the dialog is ready and
  * online; before M5 a write is disabled offline.
@@ -47,6 +48,7 @@ export function WriteDialog({
 	confirmVariant = "primary",
 	isReady,
 	onConfirm,
+	offlineNote,
 	formRef,
 	children,
 }: Readonly<WriteDialogProps>) {
@@ -98,7 +100,7 @@ export function WriteDialog({
 					if (canSave) onConfirm();
 				}}
 			>
-				{!online && <OfflineNote>{DIALOG_TEXT.offline}</OfflineNote>}
+				{!online && <OfflineNote>{offlineNote}</OfflineNote>}
 				{failure && <FormAlert>{failure}</FormAlert>}
 				{children}
 			</form>

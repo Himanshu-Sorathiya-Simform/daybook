@@ -7,7 +7,7 @@ import {
 	type ListParams,
 	type TransactionFilter,
 } from "@/lib/transactions/url";
-import { payeeKeys, transactionKeys, viewKeys, withoutAmounts } from "../keys";
+import { transactionKeys, viewKeys, withoutAmounts } from "../keys";
 
 const DEFAULT_LIST: ListParams = { sort: "date", dir: "desc", group: "day" };
 const OCTOBER: TransactionFilter = { from: "2026-10-01", to: "2026-10-31" };
@@ -178,60 +178,6 @@ describe("transactionKeys (STATE-5)", () => {
 			transactionKeys.histogram({}),
 		].map(hashKey);
 		expect(new Set(hashes).size).toBe(hashes.length);
-	});
-});
-
-describe("payeeKeys", () => {
-	test("every key starts with the payees root", () => {
-		for (const key of [
-			payeeKeys.all,
-			payeeKeys.list(),
-			payeeKeys.search("swi"),
-			payeeKeys.history("Swiggy", 3),
-		]) {
-			expect(key[0]).toBe(QUERY_ROOTS.payees);
-		}
-	});
-
-	test("a search is keyed by its text lowered, as the server matches it", () => {
-		expect(payeeKeys.search("SWI")).toEqual(payeeKeys.search("swi"));
-		expect(payeeKeys.search("swi")).toEqual(["payees", "search", "swi"]);
-	});
-
-	test("lowering follows Postgres, so İ is i (D-497)", () => {
-		expect(payeeKeys.search("İstanbul")).toEqual([
-			"payees",
-			"search",
-			"istanbul",
-		]);
-	});
-
-	// AC-F03-43
-	test("Swiggy and swiggy share one history key", () => {
-		expect(payeeKeys.history("Swiggy", 3)).toEqual(
-			payeeKeys.history("swiggy", 3),
-		);
-	});
-
-	test("the history key holds its months", () => {
-		expect(payeeKeys.history("Swiggy", 3)).toEqual([
-			"payees",
-			"history",
-			"swiggy",
-			3,
-		]);
-		expect(hashKey(payeeKeys.history("Swiggy", 1))).not.toBe(
-			hashKey(payeeKeys.history("Swiggy", 3)),
-		);
-	});
-
-	test("the list, a search and a history never collide", () => {
-		const hashes = [
-			payeeKeys.list(),
-			payeeKeys.search("list"),
-			payeeKeys.history("list", 3),
-		].map(hashKey);
-		expect(new Set(hashes).size).toBe(3);
 	});
 });
 

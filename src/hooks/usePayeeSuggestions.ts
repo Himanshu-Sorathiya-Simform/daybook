@@ -3,17 +3,17 @@ import { useDebouncer } from "@tanstack/react-pacer";
 import { useEffect, useState } from "react";
 
 import { useOnline } from "@/hooks/useOnline";
+import { payeeSearchOptions } from "@/lib/api/payees";
 import { normalizeText } from "@/lib/text";
-import { payeeSearchOptions } from "../lib/queries";
+import type { PayeeItem } from "@/lib/transactions/answers";
 import {
 	deviceSuggestions,
 	hasExactPayee,
 	MAX_SUGGESTIONS,
 	mergeSuggestions,
-	type PayeeItem,
 	payeeQueryText,
 	RECENT_COUNT,
-} from "../lib/suggestions";
+} from "@/lib/transactions/suggestions";
 import { usePayees } from "./usePayees";
 
 /** The server search waits this long after typing stops (BR-F03-61, as FIL-4). */

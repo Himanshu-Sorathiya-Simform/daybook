@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import type { EntryType } from "../../lib/entry";
-import type { PayeeItem } from "../../lib/suggestions";
+import type { PayeeItem } from "@/lib/transactions/answers";
 import { useEntryPayeeFill } from "../useEntryPayeeFill";
 
 const SWIGGY: PayeeItem = {

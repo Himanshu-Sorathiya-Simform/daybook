@@ -1,6 +1,5 @@
 import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import { compareCodeUnits } from "@/lib/compare";
-import { lowercase } from "@/lib/text";
 import type { ListParams, TransactionFilter } from "@/lib/transactions/url";
 import type { Breakdown } from "./types";
 
@@ -13,7 +12,6 @@ export function withoutAmounts(filter: TransactionFilter): TransactionFilter {
 }
 
 const TRANSACTIONS = [QUERY_ROOTS.transactions] as const;
-const PAYEES = [QUERY_ROOTS.payees] as const;
 const VIEWS = [QUERY_ROOTS.transactionViews] as const;
 
 /**
@@ -39,16 +37,6 @@ export const transactionKeys = {
 	histogram: (filter: TransactionFilter) =>
 		[...TRANSACTIONS, "histogram", withoutAmounts(filter)] as const,
 	detail: (id: string) => [...TRANSACTIONS, "detail", id.toLowerCase()] as const,
-};
-
-/** The payees area's keys. Payee text is matched without case on the server (BR-F03-61,
- * BR-F03-62), so its keys hold it lowered as Postgres lowers it (D-497). */
-export const payeeKeys = {
-	all: PAYEES,
-	list: () => [...PAYEES, "list"] as const,
-	search: (q: string) => [...PAYEES, "search", lowercase(q)] as const,
-	history: (payee: string, months: number) =>
-		[...PAYEES, "history", lowercase(payee), months] as const,
 };
 
 /** The saved views area's keys (BR-F03-63). */

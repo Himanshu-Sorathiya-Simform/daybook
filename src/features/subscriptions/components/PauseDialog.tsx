@@ -5,8 +5,10 @@ import { useState } from "react";
 
 import { DatePicker } from "@/components/forms/DatePicker";
 import { ToggleChips } from "@/components/forms/ToggleChips";
+import { WriteDialog } from "@/components/surfaces/WriteDialog";
 import { formatDayHeader } from "@/lib/date-format";
 import { useEditWrite } from "../hooks/useEditWrite";
+import { DIALOG_TEXT } from "../lib/dialog";
 import { fieldsOf } from "../lib/conflict";
 import {
 	PAUSE_TEXT,
@@ -20,7 +22,6 @@ import {
 import type { Confirmed } from "../lib/notices";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 import { DialogConflict } from "./DialogConflict";
-import { WriteDialog } from "./WriteDialog";
 import { ChargesStrip } from "./ChargesStrip";
 
 export type PauseDialogProps = {
@@ -81,6 +82,7 @@ export function PauseDialog({
 	return (
 		<>
 			<WriteDialog
+				offlineNote={DIALOG_TEXT.offline}
 				title={PAUSE_TEXT.title(name)}
 				isOpen={isOpen}
 				onClose={onClose}

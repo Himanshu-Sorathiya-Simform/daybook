@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/actions/Button";
 import { AmountInput } from "@/components/forms/AmountInput";
 import { ChoiceGroup } from "@/components/forms/ChoiceGroup";
+import { WriteDialog } from "@/components/surfaces/WriteDialog";
 import { useFocusFirstInvalid } from "@/hooks/useFocusFirstInvalid";
 import { amountMessage, formatAmountInput, parseAmount } from "@/lib/amount";
 import { useSubscriptionCharges } from "../hooks/useSubscriptionCharges";
@@ -22,7 +23,6 @@ import { RESUME_TEXT, type ResumeChoice, resumeView } from "../lib/resume";
 import type { Confirmed } from "../lib/notices";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 import { DialogConflict } from "./DialogConflict";
-import { WriteDialog } from "./WriteDialog";
 import { ChargesRetry } from "./ChargesRetry";
 import { ChargesStrip } from "./ChargesStrip";
 
@@ -124,6 +124,7 @@ export function ResumeDialog({
 	return (
 		<>
 			<WriteDialog
+				offlineNote={DIALOG_TEXT.offline}
 				title={RESUME_TEXT.title(name)}
 				isOpen={isOpen}
 				onClose={onClose}

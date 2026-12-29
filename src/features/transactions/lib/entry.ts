@@ -8,6 +8,7 @@ import { uuidV7 } from "@/lib/ids";
 import { codePointLength, optionalTextSchema, textSchema } from "@/lib/text";
 import { shiftDays, todayIn } from "@/lib/time";
 import { categoriesFor, isGoalType } from "@/lib/transactions/model";
+import { PAYEE_MAX } from "@/lib/transactions/payees";
 import { localTime, toOccurred } from "@/lib/transactions/occurred";
 import {
 	TRANSACTION_MESSAGES,
@@ -76,7 +77,6 @@ export const ENTRY_TEXT = {
 		"You can choose today or one of the 10 days before. Arrow keys move, Enter picks.",
 	descriptionHint: "Shown under the payee in your list.",
 	noteHint: "Only shown in the details. Line breaks are fine.",
-	listHint: "Up and down to choose · Enter to select · Esc to close",
 	discardTitle: "Discard changes?",
 	discardBody: "What you've typed here won't be saved.",
 } as const;
@@ -298,10 +298,10 @@ export function categoryTiles(
 	return { tiles: [...top, ...extra], rest: rest.length - extra.length };
 }
 
-/** A field's running count (BR-F03-48): the payee's from 61 code points, the description's
- * from 91, the note's always. */
+/** A field's running count (BR-F03-48): the description's from 91 code points, the
+ * note's always. The payee's is `payeeCounter`. */
 export function counterOf(
-	field: "payee" | "description" | "note",
+	field: "description" | "note",
 	text: string,
 ): string | undefined {
 	const length = codePointLength(text);
@@ -310,13 +310,12 @@ export function counterOf(
 }
 
 const COUNTERS = {
-	payee: { max: 80, from: 61 },
 	description: { max: 120, from: 91 },
 	note: { max: 500, from: 0 },
 } as const;
 
 const payeeSchema = textSchema({
-	max: COUNTERS.payee.max,
+	max: PAYEE_MAX,
 	messages: { required: M.payeeRequired },
 });
 const descriptionSchema = optionalTextSchema({ max: COUNTERS.description.max });

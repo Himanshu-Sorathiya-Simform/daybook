@@ -405,12 +405,6 @@ describe("categoryTiles (BR-F03-75, D-550)", () => {
 });
 
 describe("counterOf (BR-F03-48)", () => {
-	test("the payee's shows from 61 characters", () => {
-		expect(counterOf("payee", "a".repeat(60))).toBeUndefined();
-		expect(counterOf("payee", "a".repeat(61))).toBe("61 / 80");
-		expect(counterOf("payee", "a".repeat(85))).toBe("85 / 80");
-	});
-
 	test("the description's shows from 91 characters", () => {
 		expect(counterOf("description", "a".repeat(90))).toBeUndefined();
 		expect(counterOf("description", "a".repeat(91))).toBe("91 / 120");
@@ -422,7 +416,8 @@ describe("counterOf (BR-F03-48)", () => {
 	});
 
 	test("counts code points, as the server does (D-230)", () => {
-		expect(counterOf("payee", `${"a".repeat(59)}😀😀`)).toBe("61 / 80");
+		expect(counterOf("description", `${"a".repeat(89)}😀😀`)).toBe("91 / 120");
+		expect(counterOf("note", "😀")).toBe("1 / 500");
 	});
 });
 
@@ -779,7 +774,6 @@ describe("ENTRY_TEXT (F03 section 8)", () => {
 				"You can choose today or one of the 10 days before. Arrow keys move, Enter picks.",
 			descriptionHint: "Shown under the payee in your list.",
 			noteHint: "Only shown in the details. Line breaks are fine.",
-			listHint: "Up and down to choose · Enter to select · Esc to close",
 			discardTitle: "Discard changes?",
 			discardBody: "What you've typed here won't be saved.",
 		});

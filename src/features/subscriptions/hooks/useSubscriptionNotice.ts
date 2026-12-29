@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
+import { useAtMidnight } from "@/hooks/useAtMidnight";
 import { useOnce } from "@/hooks/useOnce";
 import { uuidV7 } from "@/lib/ids";
 import type {
@@ -19,7 +20,6 @@ import {
 import {
 	type Confirmed,
 	confirmedNotice,
-	msUntilMidnight,
 	type UndoPlan,
 	type WriteKind,
 	type WriteNotice,
@@ -167,17 +167,10 @@ export function useSubscriptionNotice(
 		setConflictOf(null);
 	}
 
+	/** Ends the notice `id`, if it is still the one that shows. */
+	const clear = (id: number) => setNotice((was) => (was?.id === id ? null : was));
 	// The notice ends at midnight in the profile's zone (BR-F05-33).
-	const noticeId = notice?.id ?? null;
-	const { timezone } = locale;
-	useEffect(() => {
-		if (noticeId === null) return;
-		const timer = setTimeout(
-			() => setNotice((was) => (was?.id === noticeId ? null : was)),
-			msUntilMidnight(new Date(), timezone),
-		);
-		return () => clearTimeout(timer);
-	}, [noticeId, timezone]);
+	useAtMidnight(notice?.id ?? null, locale.timezone, clear);
 
 	const show = (next: WriteNotice) => {
 		counter.current += 1;
@@ -201,7 +194,6 @@ export function useSubscriptionNotice(
 		setNotice((was) =>
 			was?.id === id ? { ...was, undo: null, failure: message } : was,
 		);
-	const clear = (id: number) => setNotice((was) => (was?.id === id ? null : was));
 
 	/** Sends `request` against `version`: the notice's own, or after a conflict the saved one. */
 	const send = (request: ChangeRequest, version: number) => {

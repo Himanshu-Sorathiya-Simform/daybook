@@ -1,5 +1,14 @@
-import { lowercase } from "@/lib/text";
+import { codePointLength, lowercase } from "@/lib/text";
 import { shiftDays } from "@/lib/time";
+
+/** A payee is at most 80 code points (BR-F03-12), and so is a search for one (BR-F03-61). */
+export const PAYEE_MAX = 80;
+
+/** The payee field's running count, from 61 code points (BR-F03-48). */
+export function payeeCounter(text: string): string | undefined {
+	const length = codePointLength(text);
+	return length > 60 ? `${length} / ${PAYEE_MAX}` : undefined;
+}
 
 /** The payee list and its search cover this many days, today included (BR-F03-44, D-481). */
 export const PAYEE_WINDOW_DAYS = 365;

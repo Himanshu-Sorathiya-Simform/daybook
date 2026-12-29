@@ -1,8 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import type { OpenTarget } from "../../lib/deep-link";
-import { subscriptionItem } from "../../lib/__tests__/fixtures";
 import { useOpenParam } from "../useOpenParam";
 import { urlHarness } from "./helpers";
 
@@ -11,8 +9,13 @@ afterEach(() => {
 	window.history.replaceState(null, "", "/");
 });
 
-const netflix = subscriptionItem("netflix");
-const ended = subscriptionItem("cultGym", { status: "ended" });
+/** Two items of any page's list: the hook reads their `id` alone. */
+type Item = { id: string; name: string };
+const netflix: Item = {
+	id: "0192f0c4-7a1e-7c3b-9d2a-000000000001",
+	name: "Netflix",
+};
+const ended: Item = { id: "0192f0c4-7a1e-7c3b-9d2a-000000000002", name: "Cult Gym" };
 const items = [netflix, ended];
 
 /** Mounts the hook inside the URL seam; `late` is how the app hears history calls. */
@@ -22,7 +25,7 @@ function mount(
 	options: { late?: boolean; lag?: boolean } = {},
 ) {
 	const harness = urlHarness(search, "/subscriptions", options);
-	const onOpen = vi.fn<(target: OpenTarget | null) => void>();
+	const onOpen = vi.fn<(item: Item | null) => void>();
 	const view = renderHook(
 		({ list: current }: { list: typeof items | undefined }) =>
 			useOpenParam(current, onOpen),
@@ -35,23 +38,17 @@ function mount(
 }
 
 describe("useOpenParam (BR-F05-21, D-593)", () => {
-	test("selects the Subscription the link names and removes the parameter", async () => {
+	test("hands over the item the link names and removes the parameter", async () => {
 		const { onOpen, calls } = mount(`?open=${netflix.id}`);
-		expect(onOpen).toHaveBeenCalledExactlyOnceWith({
-			id: netflix.id,
-			ended: false,
-		});
+		expect(onOpen).toHaveBeenCalledExactlyOnceWith(netflix);
 		await vi.waitFor(() =>
 			expect(calls).toEqual([{ mode: "replace", href: "/subscriptions" }]),
 		);
 	});
 
-	test("an ended Subscription asks for its group to be opened", () => {
+	test("hands over the whole item, whichever it is", () => {
 		const { onOpen } = mount(`?open=${ended.id}`);
-		expect(onOpen).toHaveBeenCalledExactlyOnceWith({
-			id: ended.id,
-			ended: true,
-		});
+		expect(onOpen).toHaveBeenCalledExactlyOnceWith(ended);
 	});
 
 	test("an unknown id selects nothing, and the parameter is still removed", async () => {
@@ -89,10 +86,7 @@ describe("useOpenParam (BR-F05-21, D-593)", () => {
 		expect(onOpen).not.toHaveBeenCalled();
 		expect(calls).toEqual([]);
 		rerender({ list: items });
-		expect(onOpen).toHaveBeenCalledExactlyOnceWith({
-			id: netflix.id,
-			ended: false,
-		});
+		expect(onOpen).toHaveBeenCalledExactlyOnceWith(netflix);
 		await vi.waitFor(() => expect(calls).toHaveLength(1));
 	});
 
@@ -121,7 +115,7 @@ describe("useOpenParam (BR-F05-21, D-593)", () => {
 		expect(window.location.search).toBe("");
 	});
 
-	test("a second link to the same Subscription selects it again", async () => {
+	test("a second link to the same item opens it again", async () => {
 		const { onOpen, calls, rerender } = mount(`?open=${netflix.id}`);
 		await vi.waitFor(() => expect(calls).toHaveLength(1));
 		window.history.pushState(null, "", `/subscriptions?open=${netflix.id}`);
@@ -129,12 +123,12 @@ describe("useOpenParam (BR-F05-21, D-593)", () => {
 		await vi.waitFor(() => expect(onOpen).toHaveBeenCalledTimes(2));
 	});
 
-	test("a link to another Subscription after the first selects that one", async () => {
+	test("a link to another item after the first opens that one", async () => {
 		const { onOpen, rerender } = mount(`?open=${netflix.id}`);
 		window.history.pushState(null, "", `/subscriptions?open=${ended.id}`);
 		rerender({ list: items });
 		await vi.waitFor(() => expect(onOpen).toHaveBeenCalledTimes(2));
-		expect(onOpen).toHaveBeenLastCalledWith({ id: ended.id, ended: true });
+		expect(onOpen).toHaveBeenLastCalledWith(ended);
 	});
 
 	// Next's router takes a history call in a render later, so for one render the parameter is
@@ -155,5 +149,10 @@ describe("useOpenParam (BR-F05-21, D-593)", () => {
 		flush();
 		rerender({ list: items });
 		expect(onOpen).toHaveBeenCalledTimes(1);
+	});
+
+	test("an id matches exactly, not by case", () => {
+		const { onOpen } = mount(`?open=${netflix.id.toUpperCase()}`);
+		expect(onOpen).toHaveBeenCalledExactlyOnceWith(null);
 	});
 });

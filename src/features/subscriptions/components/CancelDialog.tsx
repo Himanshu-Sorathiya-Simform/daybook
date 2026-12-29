@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ChoiceGroup } from "@/components/forms/ChoiceGroup";
 import { DatePicker } from "@/components/forms/DatePicker";
+import { WriteDialog } from "@/components/surfaces/WriteDialog";
 import { formatDayHeader } from "@/lib/date-format";
 import { useSubscriptionCharges } from "../hooks/useSubscriptionCharges";
 import {
@@ -22,7 +23,6 @@ import { DIALOG_TEXT } from "../lib/dialog";
 import type { Confirmed } from "../lib/notices";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 import { DialogConflict } from "./DialogConflict";
-import { WriteDialog } from "./WriteDialog";
 import { ChargesRetry } from "./ChargesRetry";
 import { ChargesStrip } from "./ChargesStrip";
 
@@ -107,6 +107,7 @@ export function CancelDialog({
 	return (
 		<>
 			<WriteDialog
+				offlineNote={DIALOG_TEXT.offline}
 				title={CANCEL_TEXT.title(name)}
 				isOpen={isOpen}
 				onClose={onClose}

@@ -3,11 +3,12 @@ import { HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 
+import { payeeKeys } from "@/lib/api/payees";
 import { ApiRequestError } from "@/lib/api/client";
 import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import type { TransactionCreateInput } from "@/lib/transactions/schemas";
 import { row } from "../../lib/__tests__/fixtures";
-import { payeeKeys, transactionKeys, viewKeys } from "../../lib/keys";
+import { transactionKeys, viewKeys } from "../../lib/keys";
 import { useCreateTransaction } from "../useCreateTransaction";
 import { ok, refuse, renderHookInApp, route, settled, testClient } from "./helpers";
 

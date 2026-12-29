@@ -14,9 +14,9 @@ import { useOnline } from "@/hooks/useOnline";
 import type { RowArrows } from "@/hooks/useRowArrows";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { cn } from "@/lib/cn";
+import { useOpenParam } from "@/hooks/useOpenParam";
 import { asOfText } from "@/lib/date-format";
 import type { ExpenseCategory, MonthItem } from "@/lib/subscriptions/model";
-import { useOpenParam } from "../hooks/useOpenParam";
 import { useQuickWrites } from "../hooks/useQuickWrites";
 import {
 	type SubscriptionNotices,
@@ -26,7 +26,7 @@ import { useSubscriptionSelection } from "../hooks/useSubscriptionSelection";
 import { useSubscriptionShortcuts } from "../hooks/useSubscriptionShortcuts";
 import { useSubscriptions } from "../hooks/useSubscriptions";
 import { CALENDAR_TEXT } from "../lib/calendar";
-import { chargesHref, type OpenTarget } from "../lib/deep-link";
+import { chargesHref } from "../lib/deep-link";
 import type { DialogKind } from "../lib/dialog";
 import type { MenuAction } from "../lib/menu";
 import { PAGE_TEXT } from "../lib/messages";
@@ -138,12 +138,12 @@ export function SubscriptionsPage({
 		clearFilter,
 		markCharge,
 	} = useSubscriptionSelection(list);
-	useOpenParam(list?.items, (target: OpenTarget | null) => {
-		choose(target?.id ?? null);
+	useOpenParam(list?.items, (item) => {
+		choose(item?.id ?? null);
 		// A deep link shows its row, so a filter that would hide it goes.
-		if (target) clearFilter();
+		if (item) clearFilter();
 		// An ended Subscription is selected with its group open and showing every row.
-		if (target?.ended) {
+		if (item?.status === "ended") {
 			setEndedOpen(true);
 			setEndedAll(true);
 		}

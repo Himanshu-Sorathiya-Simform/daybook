@@ -4,6 +4,7 @@ import {
 	daysInRange,
 	isIsoDate,
 	monthsBefore,
+	msUntilMidnight,
 	shiftDays,
 	shiftMonths,
 	todayIn,
@@ -214,4 +215,55 @@ describe("weekdayIndex", () => {
 			expect(weekdayIndex("2026-11-05")).toBe(4);
 		},
 	);
+});
+
+describe("msUntilMidnight (BR-F05-33)", () => {
+	test("at the next midnight in the profile's zone", () => {
+		// 8:00 UTC is 13:30 in Kolkata, so 10.5 hours remain.
+		expect(
+			msUntilMidnight(new Date("2026-11-02T08:00:00Z"), "Asia/Kolkata"),
+		).toBe(10.5 * 3_600_000);
+	});
+
+	test("the zone decides which day it is", () => {
+		// 20:00 UTC on 2 November is already 3 November, 01:30, in Kolkata.
+		expect(
+			msUntilMidnight(new Date("2026-11-02T20:00:00Z"), "Asia/Kolkata"),
+		).toBe(22.5 * 3_600_000);
+		expect(msUntilMidnight(new Date("2026-11-02T20:00:00Z"), "UTC")).toBe(
+			4 * 3_600_000,
+		);
+	});
+
+	test("one second before midnight leaves one second", () => {
+		expect(
+			msUntilMidnight(new Date("2026-11-02T18:29:59Z"), "Asia/Kolkata"),
+		).toBe(1000);
+	});
+
+	test("exactly at midnight a whole day remains", () => {
+		expect(
+			msUntilMidnight(new Date("2026-11-02T18:30:00Z"), "Asia/Kolkata"),
+		).toBe(24 * 3_600_000);
+	});
+
+	test("a day with a clock change is 23 or 25 hours long", () => {
+		// New York leaves summer time at 2:00 on 1 November 2026.
+		expect(
+			msUntilMidnight(new Date("2026-11-01T04:00:00Z"), "America/New_York"),
+		).toBe(25 * 3_600_000);
+	});
+
+	test("a day that loses an hour is 23 hours long", () => {
+		// New York enters summer time at 2:00 on 8 March 2026.
+		expect(
+			msUntilMidnight(new Date("2026-03-08T05:00:00Z"), "America/New_York"),
+		).toBe(23 * 3_600_000);
+	});
+
+	test("the last day of the year leads to 1 January", () => {
+		expect(msUntilMidnight(new Date("2026-12-31T23:00:00Z"), "UTC")).toBe(
+			3_600_000,
+		);
+	});
 });

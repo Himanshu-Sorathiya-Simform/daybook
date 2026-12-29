@@ -6,14 +6,14 @@ import { StrictMode, useState } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/components/app/__tests__/helpers";
-import { ok, route } from "../../hooks/__tests__/helpers";
+import { ok, route } from "@/hooks/__tests__/helpers";
 import {
 	GOLDEN_CATEGORIES,
 	GOLDEN_PAYEES,
 	named,
-} from "../../lib/__tests__/fixtures";
-import { SEARCH_DELAY_MS } from "../../hooks/usePayeeSuggestions";
-import type { PayeeItem } from "../../lib/suggestions";
+} from "@/lib/transactions/__tests__/payee-fixtures";
+import { SEARCH_DELAY_MS } from "@/hooks/usePayeeSuggestions";
+import type { PayeeItem } from "@/lib/transactions/answers";
 import { PayeeField, type PayeeFieldProps } from "../PayeeField";
 
 const network = setupServer();

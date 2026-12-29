@@ -1,4 +1,5 @@
 import { ApiRequestError } from "@/lib/api/client";
+import { isHandled } from "@/lib/api/refusals";
 import { formatShortDate } from "@/lib/date-format";
 import { isIsoDate } from "@/lib/time";
 import { editWindowMessage, TRANSACTIONS_TEXT } from "./messages";
@@ -52,11 +53,6 @@ function currentRow<T extends { id: string; version: number }>(
 	return typeof row.id === "string" && typeof row.version === "number" ?
 			(row as T)
 		:	null;
-}
-
-/** The app already answers a 401 with the banner and `profile_required` with onboarding. */
-function isHandled(error: ApiRequestError): boolean {
-	return error.status === 401 || error.code === "profile_required";
 }
 
 /** An edit's window message from `details: { firstOn, lastOn }` (D-499), or `null` when the

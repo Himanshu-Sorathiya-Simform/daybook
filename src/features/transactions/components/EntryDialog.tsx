@@ -15,6 +15,8 @@ import { Segmented } from "@/components/forms/Segmented";
 import { TextInput } from "@/components/forms/TextInput";
 import { TimeField } from "@/components/forms/TimeField";
 import { Dialog } from "@/components/surfaces/Dialog";
+import { PayeeField } from "@/components/forms/PayeeField";
+import { usePayees } from "@/hooks/usePayees";
 import { useFocusFirstInvalid } from "@/hooks/useFocusFirstInvalid";
 import { useOnline } from "@/hooks/useOnline";
 import { shortcutLabel } from "@/lib/shortcut-label";
@@ -26,7 +28,6 @@ import { useEntrySave } from "../hooks/useEntrySave";
 import { useEntryWrite } from "../hooks/useEntryWrite";
 import { useDeleteDialogOpen } from "../hooks/useTransactionDeletes";
 import type { SaveKind } from "../hooks/useEntryDialog";
-import { usePayees } from "../hooks/usePayees";
 import {
 	calendarBounds,
 	categoryTiles,
@@ -55,7 +56,6 @@ import { ChargeNotice } from "./ChargeNotice";
 import { DiscardDialog } from "./DiscardDialog";
 import { EntryConflictDialog } from "./EntryConflictDialog";
 import { FixedDateTime } from "./FixedDateTime";
-import { PayeeField } from "./PayeeField";
 
 export type EntryDialogProps = {
 	/** A new Transaction (the default), or an edit or a duplicate of a row (BR-F03-48). */

@@ -1,11 +1,12 @@
 import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, test } from "vitest";
 
+import { payeeKeys } from "@/lib/api/payees";
 import { ME_KEY } from "@/lib/api/me";
 import { createQueryClient } from "@/lib/api/query-client";
 import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import type { ListParams } from "@/lib/transactions/url";
-import { payeeKeys, transactionKeys, viewKeys } from "../keys";
+import { transactionKeys, viewKeys } from "../keys";
 import {
 	dropView,
 	putView,

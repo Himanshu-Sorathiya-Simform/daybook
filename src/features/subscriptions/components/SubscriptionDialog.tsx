@@ -13,6 +13,7 @@ import { AmountInput } from "@/components/forms/AmountInput";
 import { CategoryTiles } from "@/components/forms/CategoryTiles";
 import { DatePicker } from "@/components/forms/DatePicker";
 import { TextInput } from "@/components/forms/TextInput";
+import { WriteDialog } from "@/components/surfaces/WriteDialog";
 import { useFocusFirstInvalid } from "@/hooks/useFocusFirstInvalid";
 import { formatAmountInput, parseAmount } from "@/lib/amount";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
@@ -46,7 +47,6 @@ import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 import { CadenceField } from "./CadenceField";
 import { ChargesRetry } from "./ChargesRetry";
 import { DialogConflict } from "./DialogConflict";
-import { WriteDialog } from "./WriteDialog";
 import { PastCharges } from "./PastCharges";
 import { PayeeField } from "./PayeeField";
 import { ScheduleLine } from "./ScheduleLine";
@@ -194,6 +194,7 @@ export function SubscriptionDialog({
 	return (
 		<>
 			<WriteDialog
+				offlineNote={DIALOG_TEXT.offline}
 				title={title}
 				isOpen={isOpen}
 				onClose={onClose}

@@ -2,7 +2,10 @@ import { waitFor } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 
-import { GOLDEN_CATEGORIES, GOLDEN_PAYEES } from "../../lib/__tests__/fixtures";
+import {
+	GOLDEN_CATEGORIES,
+	GOLDEN_PAYEES,
+} from "@/lib/transactions/__tests__/payee-fixtures";
 import { usePayees } from "../usePayees";
 import { ok, renderHookInApp, route } from "./helpers";
 

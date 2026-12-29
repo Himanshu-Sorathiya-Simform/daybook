@@ -1,7 +1,8 @@
 import { hashKey, type QueryClient } from "@tanstack/react-query";
 
+import { payeeKeys } from "@/lib/api/payees";
 import { QUERY_ROOTS } from "@/lib/api/query-keys";
-import { payeeKeys, transactionKeys, viewKeys } from "./keys";
+import { transactionKeys, viewKeys } from "./keys";
 import type { SavedView } from "@/lib/transactions/views";
 import type { TransactionAnswer, ViewAnswer, ViewsAnswer } from "./types";
 

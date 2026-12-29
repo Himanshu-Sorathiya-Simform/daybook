@@ -73,11 +73,6 @@ export function transactionPath(id: string): string {
 	return `/api/transactions/${encodeURIComponent(id)}`;
 }
 
-/** The payee suggestions, or a server search of them (BR-F03-44, BR-F03-61). */
-export function payeesPath(q?: string): string {
-	return withQuery("/api/payees", q === undefined ? undefined : param("q", q));
-}
-
 /** One payee's recent rows (BR-F03-62). The payee travels as a query parameter, so `/`, `?`,
  * `#` and `%` in it are safe (section 13). */
 export function payeeHistoryPath(payee: string, months: number): string {

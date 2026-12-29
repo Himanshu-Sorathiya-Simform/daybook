@@ -16,20 +16,33 @@ import {
 
 import { Avatar } from "@/components/data/Avatar";
 import { Field } from "@/components/forms/Field";
-import { categoryLabel } from "@/lib/categories";
+import { type CategoryKey, categoryLabel } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { lowercase } from "@/lib/text";
-import { usePayeeSuggestions } from "../hooks/usePayeeSuggestions";
-import { counterOf, ENTRY_TEXT } from "../lib/entry";
-import type { PayeeItem } from "../lib/suggestions";
+import type { PayeeItem } from "@/lib/transactions/answers";
 
-export type PayeeFieldProps = {
-	/** The payee as typed. */
+export type PayeeComboBoxProps = {
+	label: string;
+	placeholder: string;
+	/** The text as typed. */
 	value: string;
 	onChange: (value: string) => void;
-	/** A suggestion was chosen: the dialog fills the payee and its category (BR-F03-45). */
+	/** The line above the payees, such as "Matches". */
+	heading: string;
+	/** The payees to list, already matched to the text. */
+	choices: readonly PayeeItem[];
+	/** A payee was chosen: the caller fills the field with it, and what else it knows. */
 	onChoose: (item: PayeeItem) => void;
+	/** The category a payee shows; its newest row's unless given. */
+	categoryOf?: (item: PayeeItem) => CategoryKey;
+	/** The text to offer last as "Use “X” as a new payee", or `null` for no such option. */
+	newPayee?: string | null;
+	/** A line under the list, such as its keys. */
+	listHint?: string;
+	hint?: string | undefined;
+	counter?: string | undefined;
 	error?: string | undefined;
+	autoFocus?: boolean;
 	isDisabled?: boolean;
 	className?: string;
 };
@@ -41,46 +54,56 @@ const NEW_PAYEE = "\u0000new";
 /** A suggestion as the list holds it, under its lowered name. */
 type Suggestion = { id: string; item: PayeeItem };
 
-/** The list's entries: the suggestions under their heading, then "Use “X” as a new payee". */
+/** The list's entries: the payees under their heading, then "Use “X” as a new payee". */
 type Entry =
-	| { id: "suggestions"; heading: string; suggestions: Suggestion[] }
+	| { id: "payees"; suggestions: Suggestion[] }
 	| { id: typeof NEW_PAYEE; text: string };
 
+const lastCategory = (item: PayeeItem): CategoryKey => item.lastCategory;
+
 /** "Food · 4 times", or "Food · 1 time" (F03 section 8). */
-function usage(item: PayeeItem): string {
+function usage(item: PayeeItem, category: CategoryKey): string {
 	const times = item.count === 1 ? "time" : "times";
-	return `${categoryLabel(item.lastCategory)} · ${item.count} ${times}`;
+	return `${categoryLabel(category)} · ${item.count} ${times}`;
 }
 
 /**
- * The payee: a text box that also suggests (BR-F03-45, BR-F03-61, D-225). Focused while empty, it
- * lists "Recent and frequent"; typing, "Matches", with "Use “X” as a new payee" last when no
- * suggestion equals the text. The list ends with its keyboard hint. Any text can be kept, and
- * choosing a suggestion hands it to the dialog, which fills the category. Escape closes the list
- * first; a second Escape reaches the dialog. The counter shows from 61 characters.
+ * A text box that also lists payees (BR-F03-45, BR-F05-24, D-225). It opens on focus. Any text
+ * can be kept, and choosing a payee hands it to the caller. Escape closes the list first; a
+ * second Escape reaches the dialog around it. What it lists and what its texts say come from
+ * the caller: `PayeeField` is the Payee of a Transaction.
  */
-export function PayeeField({
+export function PayeeComboBox({
+	label,
+	placeholder,
 	value,
 	onChange,
+	heading,
+	choices,
 	onChoose,
+	categoryOf = lastCategory,
+	newPayee = null,
+	listHint,
+	hint,
+	counter,
 	error,
+	autoFocus = false,
 	isDisabled = false,
 	className,
-}: Readonly<PayeeFieldProps>) {
-	const { mode, items, exact } = usePayeeSuggestions(value);
-	const text = value.trim();
-	const offerNew = mode === "matches" && text !== "" && !exact;
-	// The list is given as data, so React Aria shows it as it is: the suggestions are already
-	// the matches (D-497), and React Aria's own filtering breaks on a list with a heading.
+}: Readonly<PayeeComboBoxProps>) {
+	// The list is given as data, so React Aria shows it as it is: the choices are already the
+	// matches (D-497), and React Aria's own filtering breaks on a list with a heading.
 	const entries: Entry[] = [];
-	if (items.length > 0) {
+	if (choices.length > 0) {
 		entries.push({
-			id: "suggestions",
-			heading: mode === "recent" ? "Recent and frequent" : "Matches",
-			suggestions: items.map((item) => ({ id: lowercase(item.payee), item })),
+			id: "payees",
+			suggestions: choices.map((item) => ({
+				id: lowercase(item.payee),
+				item,
+			})),
 		});
 	}
-	if (offerNew) entries.push({ id: NEW_PAYEE, text });
+	if (newPayee !== null) entries.push({ id: NEW_PAYEE, text: newPayee });
 	// The option just chosen, and the text it left, until the text changes. React Aria shows it
 	// as chosen; were nothing ever chosen, it would read the chosen text as typing and open the
 	// list again. Typed text equal to a payee is never chosen for the user, so its case stays.
@@ -92,7 +115,7 @@ export function PayeeField({
 			setPicked({ key, text: value });
 			return;
 		}
-		const item = items.find((candidate) => lowercase(candidate.payee) === key);
+		const item = choices.find((candidate) => lowercase(candidate.payee) === key);
 		if (!item) return;
 		setPicked({ key: lowercase(item.payee), text: item.payee });
 		onChoose(item);
@@ -112,9 +135,10 @@ export function PayeeField({
 			className={cn("flex flex-col", className)}
 		>
 			<Field
-				label="Payee"
+				label={label}
 				error={error}
-				counter={counterOf("payee", value)}
+				hint={hint}
+				counter={counter}
 			>
 				<AriaGroup
 					className={cn(
@@ -123,7 +147,8 @@ export function PayeeField({
 					)}
 				>
 					<AriaInput
-						placeholder="Who you paid, or who paid you"
+						autoFocus={autoFocus}
+						placeholder={placeholder}
 						className="text-body text-ink placeholder:text-ink-3 disabled:text-ink-3 min-w-0 flex-1 self-stretch bg-transparent outline-none disabled:cursor-not-allowed pointer-coarse:text-base"
 					/>
 				</AriaGroup>
@@ -147,7 +172,7 @@ export function PayeeField({
 							</AriaListBoxItem>
 						:	<AriaListBoxSection id={entry.id}>
 								<AriaHeader className="text-caption text-ink-3 px-2 pt-1 pb-1.5">
-									{entry.heading}
+									{heading}
 								</AriaHeader>
 								<AriaCollection items={entry.suggestions}>
 									{({ id, item }: Suggestion) => (
@@ -158,7 +183,7 @@ export function PayeeField({
 										>
 											<Avatar
 												payee={item.payee}
-												category={item.lastCategory}
+												category={categoryOf(item)}
 												size="sm"
 											/>
 											<span className="flex min-w-0 flex-col">
@@ -166,7 +191,7 @@ export function PayeeField({
 													{item.payee}
 												</span>
 												<span className="text-caption text-ink-2">
-													{usage(item)}
+													{usage(item, categoryOf(item))}
 												</span>
 											</span>
 										</AriaListBoxItem>
@@ -175,9 +200,11 @@ export function PayeeField({
 							</AriaListBoxSection>
 					}
 				</AriaListBox>
-				<p className="text-small text-ink-3 px-3.5 pt-1 pb-2.5">
-					{ENTRY_TEXT.listHint}
-				</p>
+				{listHint && (
+					<p className="text-small text-ink-3 px-3.5 pt-1 pb-2.5">
+						{listHint}
+					</p>
+				)}
 			</AriaPopover>
 		</AriaComboBox>
 	);

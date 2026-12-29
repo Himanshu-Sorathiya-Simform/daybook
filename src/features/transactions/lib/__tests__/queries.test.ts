@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 
 import { createQueryClient } from "@/lib/api/query-client";
 import type { ListParams } from "@/lib/transactions/url";
-import { payeeKeys, transactionKeys, viewKeys } from "../keys";
+import { transactionKeys, viewKeys } from "../keys";
 import {
 	facetsOptions,
 	histogramOptions,
@@ -12,15 +12,12 @@ import {
 	MAX_PAGES,
 	orderChanged,
 	payeeHistoryOptions,
-	payeeSearchOptions,
-	payeesOptions,
-	PAYEES_STALE_MS,
 	transactionListOptions,
 	transactionOptions,
 	transactionSummaryOptions,
 	viewsOptions,
 } from "../queries";
-import { GOLDEN_CATEGORIES, GOLDEN_PAYEES, page, row } from "./fixtures";
+import { page, row } from "./fixtures";
 
 const network = setupServer();
 beforeAll(() => network.listen({ onUnhandledFrame: "error" }));
@@ -54,8 +51,7 @@ describe("the constants", () => {
 		expect(MAX_PAGES).toBe(5);
 	});
 
-	test("payees stay fresh for 5 minutes, and the panel's history covers 3 months", () => {
-		expect(PAYEES_STALE_MS).toBe(300_000);
+	test("the panel's payee history covers 3 months", () => {
 		expect(HISTORY_MONTHS).toBe(3);
 	});
 });
@@ -282,25 +278,6 @@ describe("transactionOptions", () => {
 });
 
 describe("the payee reads", () => {
-	test("the list is fresh for 5 minutes, keyed apart from searches", async () => {
-		const seen = answer("/api/payees", {
-			items: GOLDEN_PAYEES,
-			categories: GOLDEN_CATEGORIES,
-		});
-		const options = payeesOptions();
-		expect(options.queryKey).toEqual(payeeKeys.list());
-		expect(options.staleTime).toBe(300_000);
-		const data = await client().fetchQuery(options);
-		expect(seen).toEqual(["/api/payees"]);
-		expect(data.items).toHaveLength(13);
-	});
-
-	test("a search sends its text", async () => {
-		const seen = answer("/api/payees", { items: [] });
-		await client().fetchQuery(payeeSearchOptions("Sunrise Apa"));
-		expect(seen).toEqual(["/api/payees?q=Sunrise%20Apa"]);
-	});
-
 	test("a history asks for its payee and months, 3 unless given", async () => {
 		const seen = answer("/api/payees/history", {
 			count: 4,
