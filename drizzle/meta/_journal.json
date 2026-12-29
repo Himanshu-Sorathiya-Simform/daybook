@@ -71,6 +71,13 @@
       "when": 1795497703058,
       "tag": "0009_dashboard_views",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798450396488,
+      "tag": "0010_goals",
+      "breakpoints": true
     }
   ]
 }

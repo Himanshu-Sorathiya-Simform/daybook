@@ -11,7 +11,7 @@ import { parseOwnerEnv } from "../../../env";
 import { listPayees, payeeHistory } from "../payees";
 import { addExpense, asUser, goldenContext } from "./helpers";
 
-/** `listPayees` and `payeeHistory` (BR-F03-44, BR-F03-61, BR-F03-62) on golden's M1 rows,
+/** `listPayees` and `payeeHistory` (BR-F03-44, BR-F03-61, BR-F03-62) on golden's rows,
  * through the runtime role and RLS. Rows a test adds roll back. */
 
 let owner: Client;
@@ -41,7 +41,7 @@ afterAll(async () => {
 const ctx = () => goldenContext(golden.userId);
 
 describe("the list (BR-F03-44)", () => {
-	// golden: the Transactions table, all 22 M1 rows within 365 days of 2 November. Order: count,
+	// golden: the Transactions table, every row with a payee within 365 days of 2 November. Order: count,
 	// then last use, then key.
 	test("groups by payee, ordered by count then last use, with the newest row's details", async () => {
 		const { result, statements } = await asUser(golden.userId, (tx) =>

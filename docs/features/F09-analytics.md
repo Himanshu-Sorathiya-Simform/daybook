@@ -20,7 +20,7 @@ Three of them are Daybook Premium: Budget against actual, period over period, an
 | Milestone  | M3 (charts and page). The Premium gates show the locked card from M0, through P4; the purchase flow arrives in M4 (F12). Before M4 the locked card has no Upgrade button. Offline reading and the pending note arrive with P1 (M5)                                                             |
 | Plan       | Free: spending over time, by category, income vs expenses, portfolio, allocation, Goal progress. Premium: `analytics.comparative.view` (Budget vs actual, period over period), `analytics.heatmap.view` (calendar heat map). Stretch: `analytics.weekdayHour.view`                             |
 | Depends on | [F03](F03-transactions.md) (filter-to-SQL, the filter object), [F04](F04-budgets.md), [F06](F06-goals.md), [F07](F07-investments.md), [P4](../platform/P4-capabilities.md) (gates, locked card), [F02](F02-onboarding-profile-settings.md) (locales, week start); F08 and F11 reuse the charts |
-| Decisions  | D-49, D-50, D-108, D-111, D-112, D-115 to D-119, D-124, D-185, D-284 to D-290, D-295, D-296, D-580, D-642                                                                                                                                                                                      |
+| Decisions  | D-49, D-50, D-108, D-111, D-112, D-115 to D-119, D-124, D-185, D-284 to D-290, D-295, D-296, D-580, D-642, D-687                                                                                                                                                                               |
 
 ## 1. User stories
 
@@ -129,7 +129,7 @@ The first and last buckets are clipped to the range. A week starting before `fro
 - **BR-F09-11** **Goal progress** draws each selected Goal's cumulative progress (contributions minus withdrawals, all time up to each day) from `from` to the earlier of `to` and today (D-290). It reads F06's `goalProgressSeries`.
     - **Selection:** up to 5 Goals, from a picker; by default, the active Goals, oldest first.
     - **Target line:** a dashed line marks each Goal's target.
-    - **Drill-down:** a point opens `/goals/<id>`.
+    - **Drill-down:** a point opens `/goals?open=<id>` (D-687).
 - **BR-F09-12** **Stretch: weekday and hour.** With the flag and Premium, a 7 × 24 heat map shows Out by the local weekday and hour of `occurredAt`, in the current profile time zone. Subscription charges are excluded, since their time is "Auto" (D-288). Weekday rows follow the profile's week start.
 
 **Gating (D-119, P4)**

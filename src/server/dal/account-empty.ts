@@ -14,7 +14,7 @@ export async function accountEmpty(tx: Tx): Promise<boolean> {
 			EXISTS (SELECT 1 FROM app.transactions)
 			OR EXISTS (SELECT 1 FROM app.budgets)
 			OR EXISTS (SELECT 1 FROM app.subscriptions)
-			-- TODO(F06): OR EXISTS (SELECT 1 FROM app.goals)
+			OR EXISTS (SELECT 1 FROM app.goals)
 		) AS empty`,
 	);
 	// A SELECT without FROM returns exactly one row.

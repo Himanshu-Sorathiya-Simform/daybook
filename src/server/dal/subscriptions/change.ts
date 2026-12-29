@@ -12,30 +12,18 @@ import {
 	type LaterCharge,
 	planChange,
 } from "@/lib/subscriptions/change-plan";
-import {
-	type FieldIssue,
-	changeDateOf,
-	step2Through,
-} from "@/lib/subscriptions/rules";
+import { changeDateOf, step2Through } from "@/lib/subscriptions/rules";
 import {
 	changedAtIssues,
 	subscriptionEditSchema,
 } from "@/lib/subscriptions/schemas";
-import { ApiError, fromZodError } from "../../api/errors";
+import { ApiError, fromZodError, refuseIssues } from "../../api/errors";
 import type { ProfiledContext } from "../context";
 import { lockCurrency, requireCurrency } from "../currency";
 import type { Tx } from "../with-user";
 import { catchUpSubscription, chargeContext, type Created } from "./catch-up";
 import { lockSubscription } from "./lock";
 import { getSubscriptionItem } from "./read";
-
-/** Raises 422 `validation_failed` for `issues`, one message per field, the first one found. */
-function refuse(issues: readonly FieldIssue[]): void {
-	if (issues.length === 0) return;
-	const fields: Record<string, string> = {};
-	for (const issue of issues) fields[issue.path.join(".")] ??= issue.message;
-	throw new ApiError("validation_failed", { fields });
-}
 
 /** The month of each row a statement returned, once each. */
 const monthsOf = (rows: readonly { month: Month }[]): Month[] => [
@@ -216,7 +204,7 @@ export async function changeSubscription(
 		body.currency !== undefined ?
 			await requireCurrency(tx, body.currency)
 		:	await lockCurrency(tx);
-	refuse(changedAtIssues(body.changedAt, ctx.now));
+	refuseIssues(changedAtIssues(body.changedAt, ctx.now));
 	const { dated: stored, item } = await lockSubscription(
 		tx,
 		ctx,
@@ -234,7 +222,7 @@ export async function changeSubscription(
 	const plan = planChange(body, stored, changeDate);
 	const later =
 		plan.needsCharges ? await laterCharges(tx, id, plan.laterFrom) : [];
-	refuse(
+	refuseIssues(
 		changeIssues({ body, stored, plan, changeDate, today: ctx.today, later }),
 	);
 

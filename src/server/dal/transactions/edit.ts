@@ -10,6 +10,7 @@ import {
 import { ApiError } from "../../api/errors";
 import type { ProfiledContext } from "../context";
 import { lockCurrency, requireCurrency, type WithCurrency } from "../currency";
+import { checkGoalEdit } from "../goals/checks";
 import type { Tx } from "../with-user";
 import { versionMismatch } from "./conflict";
 import { entryWindow, inWindow, pastSlack } from "./dates";
@@ -102,14 +103,15 @@ function checkEditDates(
 	}
 }
 
-/** The edit's columns. `goalId` has none until F06; the type rules refuse it on every M1 row,
- * since no row has a Goal type (D-465). */
+/** The edit's columns. The type rules keep `goalId` to Goal rows, and `category`, `payee` and
+ * `description` to the others. */
 const COLUMNS = {
 	type: "type",
 	amountMinor: "amount_minor",
 	occurredAt: "occurred_at",
 	occurredOn: "occurred_on",
 	category: "category",
+	goalId: "goal_id",
 	payee: "payee",
 	description: "description",
 	note: "note",
@@ -142,10 +144,10 @@ function setClause(ctx: ProfiledContext, body: TransactionEditBody): SQL {
  * Edits one of the user's Transactions at `If-Match` `version` (BR-F03-23), in section 11's
  * check order: the unlocked read (404 when missing, RLS hiding other users' rows); the field
  * checks (step 2); the profile lock, with the currency when one is sent (3); the dates (4);
- * then the versioned update (7). M1 has no Goal rows, so step 5 has nothing to check. When the
- * update matches nothing, the re-read gives 409 `version_conflict` with the current row and
- * currency in `details.current`, as `GET` answers it (D-485), or 404. Answers carry the locked
- * currency (D-493).
+ * for a Goal Transaction, the Goals it leaves and enters (5); then the versioned update (7), of
+ * the row as it was read. When `version` is not that row's, or the update matches nothing, the
+ * re-read gives 409 `version_conflict` with the current row and currency in `details.current`,
+ * as `GET` answers it (D-485), or 404. Answers carry the locked currency (D-493).
  */
 export async function editTransaction(
 	tx: Tx,
@@ -162,6 +164,22 @@ export async function editTransaction(
 			await requireCurrency(tx, body.currency)
 		:	await lockCurrency(tx);
 	checkEditDates(ctx, stored, body);
+	if (stored.goalId !== null) {
+		await checkGoalEdit(
+			tx,
+			ctx,
+			{ ...stored, goalId: stored.goalId },
+			{
+				type: merged(body.type, stored.type),
+				amountMinor: merged(body.amountMinor, stored.amountMinor),
+				goalId: body.goalId ?? stored.goalId,
+			},
+		);
+	}
+
+	// Every check above judged `stored`, read before any lock. A row changed since then, even to
+	// `version`, was not judged, and may be on a Goal that was never locked.
+	if (stored.version !== version) throw await versionMismatch(tx, currency, id);
 
 	const { rows } = await tx.execute<{ row: RowJson }>(
 		sql`UPDATE app.transactions SET ${setClause(ctx, body)}

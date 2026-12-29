@@ -3,6 +3,7 @@ import {
 	INCOME_CATEGORIES,
 	type CategoryKey,
 } from "@/lib/categories";
+import type { GoalRecord } from "@/lib/goals/model";
 
 /** Transaction types (TXN-1). */
 export const TXN_TYPES = [
@@ -105,8 +106,9 @@ export type FilterParam = (typeof FILTER_PARAMS)[number];
 export const PAGE_SIZE = 50;
 export const MAX_LIMIT = 100;
 
-/** A Transaction as the API returns it (F03 section 3). `goalId` is null until F06 (D-475).
- * `subscription` names the Subscription of a linked charge and is null on every other row.
+/** A Transaction as the API returns it (F03 section 3). `goal`
+ * names the Goal of a Goal Transaction, and `subscription` the Subscription of a linked charge; each is
+ * null on every other row.
  * Instants are UTC with milliseconds, as `Date.toISOString()` writes them. */
 export type Transaction = {
 	id: string;
@@ -116,6 +118,7 @@ export type Transaction = {
 	occurredOn: string;
 	category: CategoryKey | null;
 	goalId: string | null;
+	goal: Pick<GoalRecord, "id" | "name" | "icon" | "color"> | null;
 	payee: string | null;
 	description: string | null;
 	note: string | null;

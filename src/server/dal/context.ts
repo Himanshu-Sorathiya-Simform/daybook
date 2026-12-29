@@ -4,11 +4,13 @@ import type { WeekStart } from "@/lib/geo";
 import { todayIn } from "@/lib/time";
 import { ApiError } from "../api/errors";
 import { getAuth } from "../auth/auth";
+import { type Capabilities, resolveCapabilities } from "../capabilities/resolve";
+import type { FlagSwitches } from "../capabilities/switches";
 import { profile as profileTable } from "../db/schema";
 import type { Tx } from "./with-user";
 
 /** The request context (P2 section 3). The route wrapper and `readAsUser` build it once per
- * request; until then, code and tests build it by hand. Capabilities join it with P4. */
+ * request; tests build it by hand. */
 export type RequestContext = {
 	/** UUIDv7 from `proxy.ts` (BR-P2-30). */
 	requestId: string;
@@ -19,6 +21,8 @@ export type RequestContext = {
 	now: Date;
 	/** `now` as a date in the profile timezone (TIME-5); `null` without a profile. */
 	today: string | null;
+	/** What the user's plan and the switches allow, resolved for this request (P4). */
+	capabilities: Capabilities;
 	/** Whether this request's daily pass wrote prices (BR-P2-27; F05, BR-F05-06). */
 	pricesUpdated: boolean;
 };
@@ -51,6 +55,15 @@ export async function sessionUser(
 	if (!session) return null;
 	const { id, email, name } = session.user;
 	return { id, email, name };
+}
+
+/** The user's capabilities for one request (BR-P4-03). Until F12 writes entitlements, every
+ * user resolves as Free (D-505). */
+export function readCapabilities(
+	userId: string,
+	switches: FlagSwitches,
+): Capabilities {
+	return resolveCapabilities({ userId, entitlements: new Set(), switches });
 }
 
 /** The user's profile, read inside the request's transaction, where RLS limits it to the

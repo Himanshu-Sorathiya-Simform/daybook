@@ -10,7 +10,7 @@ import { parseOwnerEnv } from "../../../env";
 import { rollup, type RollupGroup } from "../rollup";
 import { addExpense, asUser, goldenContext } from "./helpers";
 
-/** `rollup` (F03 section 11, D-293) on golden's M1 rows, through the runtime role and RLS.
+/** `rollup` (F03 section 11, D-293) on golden's rows, through the runtime role and RLS.
  * Tests that add rows do it inside `asUser`, which rolls back. */
 
 let owner: Client;
@@ -53,23 +53,35 @@ const group = (fields: Partial<RollupGroup> & { key: string }): RollupGroup => (
 	...fields,
 });
 
+/** A Goal's group: its rows move money to the Goal, and none in or out (TXN-7). */
+const goalGroup = (
+	name: "emergencyFund" | "vacation",
+	count: number,
+	toGoalsMinor: number,
+): RollupGroup =>
+	group({
+		key: `goal:${golden.goal(name)}`,
+		label: name === "vacation" ? "Vacation" : "Emergency fund",
+		count,
+		toGoalsMinor,
+	});
+
 describe("total", () => {
-	// golden: Transactions list checks, the header totals. At M1 the Goal rows are not loaded
-	// (D-465): check A loses #14, #22 and #23 and its To Goals, and check F selects nothing.
-	// AC-F03-27
+	// golden: Transactions list checks, the header totals.
+	// AC-F03-01, AC-F03-27
 	test.each([
-		["A", "from=2026-10-01&to=2026-10-31", 11, 8500000, 3116800],
-		["B", "from=2026-10-01&to=2026-10-31&cat=food", 4, 0, 622000],
-		["C", "from=2026-09-01&to=2026-10-31&cat=shopping", 3, 0, 540000],
-		["D", "q=swiggy", 4, 0, 329000],
-		["E", "from=2026-10-01&to=2026-10-31&src=subscription", 3, 0, 2014800],
-		["F", "type=goal_contribution,goal_withdrawal", 0, 0, 0],
-		["G", "q=groceries", 2, 0, 610000],
-		["H", "q=649", 2, 0, 129800],
-		["I", "from=2026-11-01&to=2026-11-02", 2, 0, 1842000],
+		["A", "from=2026-10-01&to=2026-10-31", 14, 8500000, 3116800, 700000],
+		["B", "from=2026-10-01&to=2026-10-31&cat=food", 4, 0, 622000, 0],
+		["C", "from=2026-09-01&to=2026-10-31&cat=shopping", 3, 0, 540000, 0],
+		["D", "q=swiggy", 4, 0, 329000, 0],
+		["E", "from=2026-10-01&to=2026-10-31&src=subscription", 3, 0, 2014800, 0],
+		["F", "type=goal_contribution,goal_withdrawal", 5, 0, 0, 1500000],
+		["G", "q=groceries", 2, 0, 610000, 0],
+		["H", "q=649", 2, 0, 129800, 0],
+		["I", "from=2026-11-01&to=2026-11-02", 2, 0, 1842000, 0],
 	])(
-		"check %s (%s): count %i, In %i, Out %i",
-		async (_check, query, count, incomeMinor, spendingMinor) => {
+		"check %s (%s): count %i, In %i, Out %i, To Goals %i",
+		async (_check, query, count, incomeMinor, spendingMinor, toGoalsMinor) => {
 			const { result } = await asUser(golden.userId, (tx) =>
 				rollup(tx, ctx(), [{ filter: filterOf(query), by: "total" }]),
 			);
@@ -78,7 +90,7 @@ describe("total", () => {
 					count,
 					incomeMinor,
 					spendingMinor,
-					toGoalsMinor: 0,
+					toGoalsMinor,
 					netMinor: incomeMinor - spendingMinor,
 				},
 			]);
@@ -86,16 +98,16 @@ describe("total", () => {
 	);
 
 	// golden: Monthly totals, all time to 2 November.
-	test("all time: income 182,000.00, spending 77,637.00, net 104,363.00", async () => {
+	test("all time: income 182,000.00, spending 77,637.00, net 104,363.00, To Goals 15,000.00", async () => {
 		const { result } = await asUser(golden.userId, (tx) =>
 			rollup(tx, ctx(), [{ filter: {}, by: "total" }]),
 		);
 		expect(result).toEqual([
 			{
-				count: 22,
+				count: 27,
 				incomeMinor: 18200000,
 				spendingMinor: 7763700,
-				toGoalsMinor: 0,
+				toGoalsMinor: 1500000,
 				netMinor: 10436300,
 			},
 		]);
@@ -167,7 +179,7 @@ describe("bounds (BR-F03-58)", () => {
 });
 
 describe("category", () => {
-	// golden: section 5's group order for check A, without the two Goal groups at M1, and
+	// golden: section 5's group order for check A, and
 	// Spending by category for October.
 	test("runs by weight for check A, with October's spending per category", async () => {
 		const { result } = await asUser(golden.userId, (tx) =>
@@ -193,6 +205,7 @@ describe("category", () => {
 					spendingMinor: 622000,
 					netMinor: -622000,
 				}),
+				goalGroup("emergencyFund", 1, 500000),
 				group({
 					key: "shopping",
 					count: 2,
@@ -205,6 +218,7 @@ describe("category", () => {
 					spendingMinor: 214800,
 					netMinor: -214800,
 				}),
+				goalGroup("vacation", 2, 200000),
 				group({
 					key: "transportation",
 					count: 1,
@@ -232,6 +246,8 @@ describe("category", () => {
 			["housing", 1800000],
 			["freelance", 0],
 			["food", 505000],
+			[`goal:${golden.goal("emergencyFund")}`, 0],
+			[`goal:${golden.goal("vacation")}`, 0],
 			["shopping", 240000],
 			["health", 150000],
 			["entertainment", 64900],
@@ -279,9 +295,11 @@ describe("payee", () => {
 		).toEqual([
 			["acme corp", "Acme Corp", 1, 8500000],
 			["sunrise apartments", "Sunrise Apartments", 1, 1800000],
+			[`goal:${golden.goal("emergencyFund")}`, "Emergency fund", 1, 0],
 			["croma", "Croma", 2, 300000],
 			["bigbasket", "BigBasket", 1, 290000],
 			["zomato", "Zomato", 1, 230000],
+			[`goal:${golden.goal("vacation")}`, "Vacation", 2, 0],
 			["indian oil", "Indian Oil", 1, 180000],
 			["amazon prime", "Amazon Prime", 1, 149900],
 			["swiggy", "Swiggy", 2, 102000],
@@ -464,7 +482,7 @@ describe("payee", () => {
 
 describe("day", () => {
 	// golden: Calendar heat map, October: daily spending, unclamped. 1 October also has
-	// Acme Corp's 85,000.00 salary.
+	// Acme Corp's 85,000.00 salary; 2, 15 and 18 October have Goal rows alone, which spend nothing.
 	test("gives October's daily spending, oldest first", async () => {
 		const { result } = await asUser(golden.userId, (tx) =>
 			rollup(tx, ctx(), [{ filter: OCTOBER, by: "day" }]),
@@ -473,6 +491,7 @@ describe("day", () => {
 			result[0].map(({ key, spendingMinor }) => [key, spendingMinor]),
 		).toEqual([
 			["2026-10-01", 1800000],
+			["2026-10-02", 0],
 			["2026-10-04", 230000],
 			["2026-10-05", 64900],
 			["2026-10-07", 450000],
@@ -480,6 +499,8 @@ describe("day", () => {
 			["2026-10-11", 180000],
 			["2026-10-12", 149900],
 			["2026-10-14", 290000],
+			["2026-10-15", 0],
+			["2026-10-18", 0],
 			["2026-10-19", 64000],
 			["2026-10-31", 38000],
 		]);
@@ -493,7 +514,7 @@ describe("day", () => {
 });
 
 describe("month", () => {
-	// golden: Monthly totals; at M1 September has 9 rows, without #3 and #9.
+	// golden: Monthly totals, To Goals included.
 	// AC-F03-04: #1 counts in September, #12 in October, #26 and #27 in November.
 	test("gives each month's totals by occurredOn", async () => {
 		const { result } = await asUser(golden.userId, (tx) =>
@@ -502,16 +523,18 @@ describe("month", () => {
 		expect(result[0]).toEqual([
 			group({
 				key: "2026-09",
-				count: 9,
+				count: 11,
 				incomeMinor: 9700000,
 				spendingMinor: 2804900,
+				toGoalsMinor: 800000,
 				netMinor: 6895100,
 			}),
 			group({
 				key: "2026-10",
-				count: 11,
+				count: 14,
 				incomeMinor: 8500000,
 				spendingMinor: 3116800,
+				toGoalsMinor: 700000,
 				netMinor: 5383200,
 			}),
 			group({
@@ -581,9 +604,9 @@ describe("many requests (D-293)", () => {
 		const [total, bounds, category, payee, day, week, month, none] = result;
 		expect(total.spendingMinor).toBe(3116800);
 		expect(bounds).toEqual({ firstOn: "2026-10-01", lastOn: "2026-10-31" });
-		expect(category).toHaveLength(6);
-		expect(payee).toHaveLength(9);
-		expect(day).toHaveLength(10);
+		expect(category).toHaveLength(8);
+		expect(payee).toHaveLength(11);
+		expect(day).toHaveLength(13);
 		expect(week.length).toBeGreaterThan(0);
 		expect(month).toHaveLength(3);
 		expect(none.count).toBe(0);
@@ -626,7 +649,7 @@ describe("isolation (SEC-2)", () => {
 			const { result } = await asUser(golden.userId, (tx) =>
 				rollup(tx, ctx(), [{ filter: {}, by: "total" }]),
 			);
-			expect(result[0].count).toBe(22);
+			expect(result[0].count).toBe(27);
 		} finally {
 			await owner.query(`DELETE FROM auth."user" WHERE id = $1`, [
 				other.userId,

@@ -5,9 +5,10 @@ import {
 	type BudgetRecord,
 	type CategorySpending,
 } from "@/lib/budgets/view";
+import type { GoalItem } from "@/lib/goals/answers";
 import type { Transaction } from "@/lib/transactions/model";
 
-import { GOLDEN_BUDGETS } from "../../../../seed/golden";
+import { GOLDEN_BUDGETS, GOLDEN_GOALS } from "../../../../seed/golden";
 import { buildDashboard, type DashboardInput } from "../build";
 import { NOVEMBER_DAILY, OCTOBER_DAILY, SEPTEMBER_DAILY } from "./golden";
 
@@ -46,6 +47,27 @@ const MONTHS = [
 	{ key: "2026-11", incomeMinor: 0, spendingMinor: 1842000 },
 ];
 
+/** Golden Vacation as the Goals read answers it, with `changes`. */
+const goal = (id: string, changes: Partial<GoalItem> = {}): GoalItem => ({
+	...GOLDEN_GOALS.vacation,
+	id,
+	targetDate: null,
+	progressMinor: 500000,
+	percentTenths: 167,
+	remainingMinor: 2500000,
+	requiredMonthlyMinor: 625000,
+	requiredStatus: "monthly",
+	paceMinor: 250000,
+	projectedMonth: "2027-09",
+	startNowMinor: 500000,
+	paceStatus: "behind",
+	addedThisMonthMinor: 0,
+	locked: false,
+	lastAddedOn: "2026-10-15",
+	transactionCount: 3,
+	...changes,
+});
+
 /** Golden October as the data access layer would read it on 2 November. */
 const october = (changes: Partial<DashboardInput> = {}): DashboardInput => ({
 	month: "2026-10",
@@ -77,6 +99,7 @@ const october = (changes: Partial<DashboardInput> = {}): DashboardInput => ({
 	bounds: { firstOn: "2026-09-01", lastOn: "2026-11-01" },
 	budgets: view("2026-10"),
 	subscriptions: SUBSCRIPTIONS,
+	goals: [],
 	recent: { items: [] as Transaction[], groups: [] },
 	accountEmpty: false,
 	...changes,
@@ -187,11 +210,48 @@ describe("buildDashboard, golden October (F08 section 5)", () => {
 		]);
 	});
 
-	test("passes the Subscriptions and the recent rows through, and the placeholders stay empty", () => {
+	test("passes the Subscriptions and the recent rows through, and the portfolio stays empty", () => {
 		expect(answer.subscriptions).toBe(SUBSCRIPTIONS);
 		expect(answer.recent).toEqual({ items: [], groups: [] });
 		expect(answer.goals).toEqual([]);
 		expect(answer.investments).toBeNull();
+	});
+
+	// BR-F08-13: the first 4 active Goals, in the order given, with the widget's fields alone.
+	test("shows the first four active Goals, in their order, locked ones included", () => {
+		const { goals } = buildDashboard(
+			october({
+				goals: [
+					goal("a", { targetDate: "2027-03-31", locked: true }),
+					goal("b"),
+					goal("done", { state: "completed" }),
+					goal("c"),
+					goal("old", { state: "archived" }),
+					goal("d"),
+					goal("e"),
+				],
+			}),
+		);
+		expect(goals.map((each) => each.id)).toEqual(["a", "b", "c", "d"]);
+		expect(goals[0]).toEqual({
+			id: "a",
+			name: "Vacation",
+			targetMinor: 3000000,
+			targetDate: "2027-03-31",
+			progressMinor: 500000,
+			percentTenths: 167,
+			requiredMonthlyMinor: 625000,
+			requiredStatus: "monthly",
+			locked: true,
+		});
+	});
+
+	test("only ended Goals leave the widget empty", () => {
+		const ended = [
+			goal("x", { state: "completed" }),
+			goal("y", { state: "archived" }),
+		];
+		expect(buildDashboard(october({ goals: ended })).goals).toEqual([]);
 	});
 });
 

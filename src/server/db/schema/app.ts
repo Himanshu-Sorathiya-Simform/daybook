@@ -253,18 +253,90 @@ export const subscriptionSkips = appSchema.table(
 );
 
 /**
+ * One savings Goal (F06 section 3). What is in it is never stored: its progress is the sum of
+ * its Transactions (TXN-5), so money never touches this row. The checks are backstops for the
+ * shared schemas' rules (D-467): the fixed icons and colors (BR-F06-04), and the fields that
+ * go with each state. A completed Goal holds what was in it on completion, which is at least
+ * its target (BR-F06-07) and, being a sum, may pass the largest single amount. The target
+ * date's window depends on the request clock and stays in code (BR-P2-43). Locks after a lapse
+ * are computed, never stored (BR-F06-12). `UNIQUE (user_id, id)` is the target of its
+ * Transactions' composite key (BR-P2-06) and serves every read of a user's Goals.
+ */
+export const goals = appSchema.table(
+	"goals",
+	{
+		...privateColumns(),
+		name: text("name").notNull(),
+		targetMinor: bigint("target_minor", { mode: "number" }).notNull(),
+		targetDate: date("target_date", { mode: "string" }),
+		icon: text("icon").notNull(),
+		color: text("color").notNull(),
+		state: text("state").notNull().default("active"),
+		completedAt: instant("completed_at"),
+		completedMinor: bigint("completed_minor", { mode: "number" }),
+		archivedAt: instant("archived_at"),
+		keepEditable: boolean("keep_editable").notNull().default(false),
+		demo: boolean("demo").notNull().default(false),
+		version: integer("version").notNull().default(1),
+	},
+	(t) => [
+		unique("goals_user_id_id_key").on(t.userId, t.id),
+		textCheck("goals_name_text", t.name, 60),
+		check(
+			"goals_target_range",
+			sql`${t.targetMinor} BETWEEN 1 AND 999999999999`,
+		),
+		check(
+			"goals_icon_values",
+			sql`${t.icon} IN ('piggy-bank', 'shield', 'plane', 'house', 'car', 'bike',
+				'graduation-cap', 'laptop', 'smartphone', 'camera', 'gift', 'heart', 'baby')`,
+		),
+		check(
+			"goals_color_values",
+			sql`${t.color} IN ('blue', 'teal', 'green', 'lime', 'amber', 'orange', 'pink', 'purple')`,
+		),
+		// The three states and their fields in one check, so an unknown state fails it too.
+		check(
+			"goals_state_fields",
+			sql`(${t.state} = 'active' AND ${t.completedAt} IS NULL
+					AND ${t.completedMinor} IS NULL AND ${t.archivedAt} IS NULL)
+				OR (${t.state} = 'completed' AND ${t.completedAt} IS NOT NULL
+					AND ${t.completedMinor} IS NOT NULL AND ${t.archivedAt} IS NULL)
+				OR (${t.state} = 'archived' AND ${t.completedAt} IS NULL
+					AND ${t.completedMinor} IS NULL AND ${t.archivedAt} IS NOT NULL)`,
+		),
+		check(
+			"goals_completed_reached_target",
+			sql`${t.completedMinor} IS NULL OR ${t.completedMinor} >= ${t.targetMinor}`,
+		),
+		// BR-F06-10 clamps both instants to the Goal's creation.
+		check(
+			"goals_ended_after_created",
+			sql`(${t.completedAt} IS NULL OR ${t.completedAt} >= ${t.createdAt})
+				AND (${t.archivedAt} IS NULL OR ${t.archivedAt} >= ${t.createdAt})`,
+		),
+		check("goals_version_positive", sql`${t.version} >= 1`),
+	],
+);
+
+/**
  * One user's ledger (F03 section 3). At M1 it held income, expenses and refunds; the charge
- * link (`subscription_id`, `due_on`, `edited`) arrived with F05's migration (D-598) and
- * `goal_id` and the Goal types come with F06's in M2 (D-465). The checks are backstops for
- * the shared schemas' rules (D-467). The indexes lead with `user_id` and hold only leakproof
- * comparisons, the only kind Postgres uses as an index condition under RLS; text search scans
- * the user's rows instead (D-48, D-468).
+ * link (`subscription_id`, `due_on`, `edited`) arrived with F05's migration (D-598), and
+ * `goal_id` and the Goal types with F06's (D-690). `category` and `payee` are null on Goal
+ * rows alone; `transactions_type_fields` ties each type to its fields (BR-F03-01). The checks
+ * are backstops for the shared schemas' rules (D-467). The indexes lead with `user_id` and
+ * hold only leakproof comparisons, the only kind Postgres uses as an index condition under
+ * RLS; text search scans the user's rows instead (D-48, D-468).
  *
  * The charge link is a composite key to the Subscription with `ON DELETE SET NULL
  * (subscription_id)`, written by hand in the migration (BR-P2-06, D-96): deleting a
  * Subscription keeps its charges as ordinary expenses and never nulls `user_id`. The unique
  * index on user, Subscription and due date makes catch-up idempotent and serves the lookups
  * by Subscription; rows with no Subscription never collide, since null is distinct.
+ *
+ * The Goal link is a composite key with no action: a Goal with Transactions can't be deleted
+ * until they are, in the same transaction (BR-F06-20). Its partial index serves progress, a
+ * Goal's own Transactions and that key's check, and costs other rows nothing.
  */
 export const transactions = appSchema.table(
 	"transactions",
@@ -274,12 +346,14 @@ export const transactions = appSchema.table(
 		amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
 		occurredAt: instant("occurred_at").notNull(),
 		occurredOn: date("occurred_on", { mode: "string" }).notNull(),
-		category: text("category").notNull(),
-		// Lets a foreign key check that the category suits the type (TXN-3, D-466).
+		category: text("category"),
+		// Lets a foreign key check that the category suits the type (TXN-3, D-466). A Goal row
+		// has no category, so its key is not checked, whatever kind stands here.
 		categoryKind: text("category_kind").generatedAlwaysAs(
 			sql`CASE "type" WHEN 'income' THEN 'income' ELSE 'expense' END`,
 		),
-		payee: text("payee").notNull(),
+		goalId: uuid("goal_id"),
+		payee: text("payee"),
 		description: text("description"),
 		note: text("note"),
 		source: text("source").notNull(),
@@ -300,11 +374,19 @@ export const transactions = appSchema.table(
 			columns: [t.userId, t.subscriptionId],
 			foreignColumns: [subscriptions.userId, subscriptions.id],
 		}).onDelete("set null"),
+		foreignKey({
+			name: "transactions_goal_fk",
+			columns: [t.userId, t.goalId],
+			foreignColumns: [goals.userId, goals.id],
+		}),
 		uniqueIndex("transactions_subscription_due_key").on(
 			t.userId,
 			t.subscriptionId,
 			t.dueOn,
 		),
+		index("transactions_goal_idx")
+			.on(t.userId, t.goalId, t.occurredOn)
+			.where(sql`${t.goalId} IS NOT NULL`),
 		index("transactions_date_order_idx").on(
 			t.userId,
 			t.occurredOn,
@@ -320,7 +402,17 @@ export const transactions = appSchema.table(
 		),
 		check(
 			"transactions_type_values",
-			sql`${t.type} IN ('income', 'expense', 'refund')`,
+			sql`${t.type} IN ('income', 'expense', 'refund', 'goal_contribution', 'goal_withdrawal')`,
+		),
+		// A Goal row has a Goal and no category, payee or description, and is never a charge;
+		// every other row has a category and a payee and no Goal (TXN-1 to TXN-4, D-462).
+		check(
+			"transactions_type_fields",
+			sql`CASE WHEN ${t.type} IN ('goal_contribution', 'goal_withdrawal')
+				THEN ${t.goalId} IS NOT NULL AND ${t.category} IS NULL AND ${t.payee} IS NULL
+					AND ${t.description} IS NULL AND ${t.source} = 'manual'
+				ELSE ${t.goalId} IS NULL AND ${t.category} IS NOT NULL AND ${t.payee} IS NOT NULL
+				END`,
 		),
 		check(
 			"transactions_amount_range",

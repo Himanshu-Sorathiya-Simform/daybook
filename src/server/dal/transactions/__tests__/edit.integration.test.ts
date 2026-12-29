@@ -109,6 +109,7 @@ describe("an edit", () => {
 			occurredOn: "2026-10-19",
 			category: "food",
 			goalId: null,
+			goal: null,
 			payee: "Swiggy Instamart",
 			description: null,
 			note: null,
@@ -634,8 +635,9 @@ describe("versions and missing rows (BR-P2-21, D-485)", () => {
 			fields: {},
 			details: { current: { ...result.current, currency: "INR" } },
 		});
-		// The test's read; then the edit's read, lock, update that matched nothing and re-read.
-		expect(statements).toBe(5);
+		// The test's read; then the edit's read, lock and re-read. The version is not the row's, so
+		// no update is sent.
+		expect(statements).toBe(4);
 	});
 
 	// D-493

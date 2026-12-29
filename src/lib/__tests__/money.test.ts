@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 
 import {
 	MINUS,
+	divideHalfAway,
+	divideUp,
 	formatMoney,
 	formatMoneyShort,
 	formatMoneyWhole,
@@ -440,5 +442,64 @@ describe("formatMoneyWhole (BR-F05-38)", () => {
 		expect(formatMoneyWhole(Number.MAX_SAFE_INTEGER, "INR", US)).toBe(
 			"₹90,071,992,547,410",
 		);
+	});
+});
+
+describe("divideUp and divideHalfAway (MON-7)", () => {
+	const MAX = Number.MAX_SAFE_INTEGER;
+
+	test.each([
+		// numerator, denominator, up, half away from zero
+		[1000000, 3, 333334, 333333],
+		[2500000, 4, 625000, 625000],
+		[0, 7, 0, 0],
+		[1, 7, 1, 0],
+		[5, 2, 3, 3],
+		[7, 3, 3, 2],
+		[8, 3, 3, 3],
+		[9999, 2, 5000, 5000],
+		[-1, 2, 0, -1],
+		[-5, 2, -2, -3],
+		[-7, 3, -2, -2],
+		[-1, 7, 0, 0],
+		[-6, 3, -2, -2],
+		[MAX, 1, MAX, MAX],
+		[-MAX, 1, -MAX, -MAX],
+		[MAX, 2, 4503599627370496, 4503599627370496],
+		[MAX, MAX, 1, 1],
+		[1, MAX, 1, 0],
+	])("%i ÷ %i", (numerator, denominator, up, half) => {
+		// `toBe` tells −0 from 0.
+		expect(divideUp(numerator, denominator)).toBe(up);
+		expect(divideHalfAway(numerator, denominator)).toBe(half);
+	});
+
+	test("agree with exact arithmetic near the largest whole number", () => {
+		for (let offset = 0; offset < 200; offset++) {
+			for (const denominator of [2, 3, 7, 600, 999999999999]) {
+				const numerator = MAX - offset;
+				const [n, d] = [BigInt(numerator), BigInt(denominator)];
+				const two = BigInt(2);
+				expect(BigInt(divideUp(numerator, denominator))).toBe(
+					(n + d - BigInt(1)) / d,
+				);
+				expect(BigInt(divideHalfAway(numerator, denominator))).toBe(
+					(n * two + d) / (two * d),
+				);
+			}
+		}
+	});
+
+	test.each([
+		[1.5, 2],
+		[1, 1.5],
+		[Number.NaN, 2],
+		[Number.POSITIVE_INFINITY, 2],
+		[MAX + 1, 2],
+		[1, 0],
+		[1, -2],
+	])("refuse %d ÷ %d", (numerator, denominator) => {
+		expect(() => divideUp(numerator, denominator)).toThrow(RangeError);
+		expect(() => divideHalfAway(numerator, denominator)).toThrow(RangeError);
 	});
 });

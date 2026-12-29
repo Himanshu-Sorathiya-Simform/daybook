@@ -131,6 +131,7 @@ export function charge(changes: Partial<Transaction> = {}): Transaction {
 		occurredOn: "2026-10-05",
 		category: "entertainment",
 		goalId: null,
+		goal: null,
 		payee: "Netflix",
 		description: null,
 		note: null,

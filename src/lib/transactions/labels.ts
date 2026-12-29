@@ -67,8 +67,9 @@ export function rowWhen(
 	return charge ? day : `${day} · ${formatTime(row.occurredAt, locale)}`;
 }
 
-/** Category and payee groups key Goal rows as `goal:<goalId>` (BR-F03-55). */
-const GOAL_KEY = "goal:";
+/** Category and payee groups key Goal rows as `goal:<goalId>` (BR-F03-55). The whole id is read, so
+ * a payee such as "Goal: new car" stays a payee. */
+const GOAL_KEY = /^goal:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /**
  * A group's label (BR-F03-55, BR-F03-56, D-522): the day label; the category's label; the
@@ -80,7 +81,7 @@ export function groupLabel(
 	locale: LabelLocale,
 ): string {
 	if (group === "day") return dayLabel(total.key, locale);
-	if (total.key.startsWith(GOAL_KEY)) return `${total.label ?? ""} (Goal)`;
+	if (GOAL_KEY.test(total.key)) return `${total.label ?? ""} (Goal)`;
 	if (group === "category") return categoryLabel(total.key as CategoryKey);
 	return total.label ?? total.key;
 }

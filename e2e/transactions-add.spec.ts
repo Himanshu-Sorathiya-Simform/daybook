@@ -104,7 +104,7 @@ test("a row the filter hides says so, and Show clears the filters", async ({
 	await expect(page).not.toHaveURL(/txn=/);
 	await page.getByRole("button", { name: "Show" }).click();
 	await expect(page).toHaveURL(/\/transactions$/);
-	await expect(rows(page)).toHaveCount(23);
+	await expect(rows(page)).toHaveCount(28);
 });
 
 // BR-F03-48, BR-F03-49

@@ -20,6 +20,7 @@ export const TABLE_CLASSES = {
 	idempotency_records: "private",
 	subscriptions: "private",
 	subscription_skips: "private",
+	goals: "private",
 	transactions: "private",
 	transaction_views: "private",
 	budgets: "private",

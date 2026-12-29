@@ -51,13 +51,12 @@ describe("filterSql", () => {
 		});
 	});
 
-	// D-470
-	test("matches nothing for a Goal until F06 adds the column", () => {
+	test("matches a Goal's Transactions by its id, as a parameter", () => {
 		expect(
 			clause({ goal: "0199a000-0000-7000-8001-000000000001" }),
 		).toMatchObject({
-			sql: "(false)",
-			params: [],
+			sql: "(goal_id = $1::uuid)",
+			params: ["0199a000-0000-7000-8001-000000000001"],
 		});
 	});
 
@@ -78,8 +77,11 @@ describe("filterSql", () => {
 				sub: "0199a000-0000-7000-8002-000000000001",
 			}),
 		).toMatchObject({
-			sql: "(false AND subscription_id = $1::uuid)",
-			params: ["0199a000-0000-7000-8002-000000000001"],
+			sql: "(goal_id = $1::uuid AND subscription_id = $2::uuid)",
+			params: [
+				"0199a000-0000-7000-8001-000000000001",
+				"0199a000-0000-7000-8002-000000000001",
+			],
 		});
 	});
 

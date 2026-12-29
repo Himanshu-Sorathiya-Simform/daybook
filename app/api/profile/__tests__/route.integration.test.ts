@@ -490,7 +490,7 @@ describe("GET /api/profile (BR-F02-26)", () => {
 		).toBe(false);
 	});
 
-	test("the currency is editable again once the last Transaction and Subscription are gone (BR-F02-14)", async () => {
+	test("the currency is editable again once the last Transaction, Subscription and Goal are gone (BR-F02-14)", async () => {
 		const who = await goldenUser("profile-get-emptied");
 		await owner.query(`DELETE FROM app.transactions WHERE user_id = $1`, [
 			who.id,
@@ -501,10 +501,12 @@ describe("GET /api/profile (BR-F02-26)", () => {
 		await owner.query(`DELETE FROM app.subscriptions WHERE user_id = $1`, [
 			who.id,
 		]);
-		expect(
+		const editable = async () =>
 			((await read(who)).body as { data: { currencyEditable: boolean } }).data
-				.currencyEditable,
-		).toBe(true);
+				.currencyEditable;
+		expect(await editable()).toBe(false);
+		await owner.query(`DELETE FROM app.goals WHERE user_id = $1`, [who.id]);
+		expect(await editable()).toBe(true);
 	});
 
 	test("one Transaction fixes the currency", async () => {

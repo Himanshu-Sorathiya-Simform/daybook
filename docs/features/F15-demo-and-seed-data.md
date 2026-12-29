@@ -13,7 +13,7 @@ Daybook needs realistic data in two places.
 | Milestone  | M1: the generator for Transactions, the demo endpoints and the seed script. M2: Budgets, Subscriptions with charges, Goals. M3: portfolios, through F07. M4: seeded Premium states                                                                                                                                   |
 | Plan       | Free and Premium; no capability codes                                                                                                                                                                                                                                                                                |
 | Depends on | [F02](F02-onboarding-profile-settings.md), [F03](F03-transactions.md), [P2](../platform/P2-data-access-and-security.md) (system module), [P4](../platform/P4-capabilities.md) (seeded entitlements); F04 to F06 (the rules generated data must satisfy), F07 (portfolios), F08 (onboarding panel), F12 (plan status) |
-| Decisions  | D-62, D-104, D-154 to D-156, D-175, D-219, D-232 to D-235, D-237, D-241, D-245, D-270, D-271, D-461, D-471                                                                                                                                                                                                           |
+| Decisions  | D-62, D-104, D-154 to D-156, D-175, D-219, D-232 to D-235, D-237, D-241, D-245, D-270, D-271, D-461, D-471, D-680, D-690                                                                                                                                                                                             |
 
 ## 1. User stories
 
@@ -172,7 +172,7 @@ The factor multiplies every amount of the Global persona: ranges, fixed amounts,
     The generator does not apply the 10-day entry window, which exempts system rows (TIME-7). Each Transaction's `createdAt` equals its `occurredAt`, and `updatedAt` equals `createdAt`. Parent rows get these `createdAt` values, at 00:00 local:
     - a Subscription: its start date;
     - a Budget: the first day of its first effective month;
-    - a Goal: the first day of its creation month, plus one minute per Goal in table order. This defines the "oldest" order D-29 uses.
+    - a Goal: the first day of its creation month, plus one minute per Goal in table order. This defines the "oldest" order D-29 uses. A completed Goal's `completedMinor` is its progress at its completion (F06, D-680).
 
     **Nothing after `now` (D-271).** Persona events dated after `now` are never generated, which matters for accounts shorter than 36 months:
     - a Subscription stores the amount in force at `now`, and gets an end date only when its last charge is due on or before `now`;
@@ -414,12 +414,12 @@ Both stay within D-155's 4,000 to 9,000. The row counts come from:
 
 Icons and colors:
 
-| Account    | Goal: icon, color                                                                                                                                                                         |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student    | New phone: `smartphone`, `blue`. Goa trip: `plane`, `teal`                                                                                                                                |
-| family     | Emergency fund: `shield`, `blue`. Child education: `graduation-cap`, `teal`. Vacation: `plane`, `green`. New car: `car`, `lime`. Home appliances: `home`, `amber`. Bike: `bike`, `orange` |
-| freelancer | Emergency fund: `shield`, `blue`. Vacation: `plane`, `teal`. New camera: `camera`, `green`. Gift fund: `gift`, `lime`. Course fund: `graduation-cap`, `amber`                             |
-| lapsed     | Emergency fund: `shield`, `blue`. Vacation: `plane`, `teal`. New laptop: `laptop`, `green`. Car: `car`, `lime`. Wedding: `heart`, `amber`                                                 |
+| Account    | Goal: icon, color                                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| student    | New phone: `smartphone`, `blue`. Goa trip: `plane`, `teal`                                                                                                                                 |
+| family     | Emergency fund: `shield`, `blue`. Child education: `graduation-cap`, `teal`. Vacation: `plane`, `green`. New car: `car`, `lime`. Home appliances: `house`, `amber`. Bike: `bike`, `orange` |
+| freelancer | Emergency fund: `shield`, `blue`. Vacation: `plane`, `teal`. New camera: `camera`, `green`. Gift fund: `gift`, `lime`. Course fund: `graduation-cap`, `amber`                              |
+| lapsed     | Emergency fund: `shield`, `blue`. Vacation: `plane`, `teal`. New laptop: `laptop`, `green`. Car: `car`, `lime`. Wedding: `heart`, `amber`                                                  |
 
 ## 6. Screens and states
 

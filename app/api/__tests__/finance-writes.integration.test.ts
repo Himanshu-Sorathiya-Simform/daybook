@@ -36,20 +36,29 @@ import { POST as skipCharge } from "../subscriptions/[id]/skips/route";
 import { DELETE as unskipCharge } from "../subscriptions/[id]/skips/[dueOn]/route";
 import { POST as bootCatchUp } from "../sync/catch-up/route";
 import { PUT as putLayout } from "../layout/route";
+import { addGoal, ARCHIVED } from "@/server/dal/goals/__tests__/helpers";
+import { POST as createGoal } from "../goals/route";
+import { DELETE as deleteGoal, PATCH as editGoal } from "../goals/[id]/route";
+import { POST as takeOut } from "../goals/[id]/take-out/route";
+import { PUT as chooseGoals } from "../goals/editable/route";
+import { POST as shareOut } from "../goals/share/route";
+import { POST as undoGoal } from "../goals/undo/route";
 
-/** The route wrapper's refusals (API-2, API-3, BR-P2-17) on every F03 and F05 write: each of the
- * six Transaction and saved-view writes and the six Subscription writes refuses a foreign or
- * missing Origin, a body that is not JSON, a body over 64 KB and, unless the route is exempt
- * (the boot catch-up, API-3), a missing Idempotency-Key, and changes nothing. The wrapper's own
- * test proves them once; this proves each route goes through it. */
+/** The route wrapper's refusals (API-2, API-3, BR-P2-17) on every F03, F05, F06 and F08 write:
+ * each refuses a foreign or missing Origin, a body that is not JSON, a body over 64 KB and,
+ * unless the route is exempt (the boot catch-up, API-3), a missing Idempotency-Key, and changes
+ * nothing. The wrapper's own test proves them once; this proves each route goes through it. */
 
 let owner: Client;
 let golden: LoadedGolden & { cookie: string };
 let viewId: string;
 let netflix: string;
+/** An archived Goal with no money in it. */
+let oldGoal: string;
 
 const VIEW_ID = () => uuidV7At(GOLDEN_NOW);
 const LAYOUT_VIEW_ID = uuidV7At(GOLDEN_NOW);
+const NEW_GOAL_ID = uuidV7At(GOLDEN_NOW);
 
 beforeAll(async () => {
 	owner = new Client({
@@ -60,6 +69,7 @@ beforeAll(async () => {
 	const loaded = await loadGolden(owner, user.id);
 	golden = { ...loaded, cookie: user.cookie };
 	netflix = loaded.subscription("netflix");
+	oldGoal = (await addGoal(owner, user.id, ARCHIVED)).id;
 	viewId = VIEW_ID();
 	await owner.query(
 		`INSERT INTO app.transaction_views
@@ -238,6 +248,111 @@ const WRITES: Write[] = [
 			}),
 	},
 	{
+		name: "POST /api/goals",
+		send: (options) =>
+			call(createGoal, "/api/goals", {
+				method: "POST",
+				body: {
+					id: NEW_GOAL_ID,
+					name: "New laptop",
+					targetMinor: 8000000,
+					currency: "INR",
+					icon: "laptop",
+					color: "purple",
+					createdAt: GOLDEN_NOW,
+				},
+				...options,
+			}),
+	},
+	{
+		name: "PATCH /api/goals/[id]",
+		send: (options) =>
+			call(editGoal, `/api/goals/${golden.goal("vacation")}`, {
+				method: "PATCH",
+				params: { id: golden.goal("vacation") },
+				body: { name: "Trip" },
+				...options,
+				headers: { ...versioned, ...options.headers },
+			}),
+	},
+	{
+		name: "DELETE /api/goals/[id]",
+		send: (options) =>
+			call(deleteGoal, `/api/goals/${oldGoal}`, {
+				method: "DELETE",
+				params: { id: oldGoal },
+				body: {},
+				...options,
+				headers: { ...versioned, ...options.headers },
+			}),
+	},
+	{
+		name: "POST /api/goals/[id]/take-out",
+		send: (options) =>
+			call(takeOut, `/api/goals/${golden.goal("vacation")}/take-out`, {
+				method: "POST",
+				params: { id: golden.goal("vacation") },
+				body: {
+					withdrawalId: uuidV7At(GOLDEN_NOW),
+					amountMinor: 100,
+					currency: "INR",
+					occurredAt: GOLDEN_NOW,
+					occurredOn: "2026-11-02",
+					createdAt: GOLDEN_NOW,
+					to: { kind: "unallocated" },
+				},
+				...options,
+			}),
+	},
+	{
+		name: "POST /api/goals/share",
+		send: (options) =>
+			call(shareOut, "/api/goals/share", {
+				method: "POST",
+				body: {
+					items: [
+						{
+							id: uuidV7At(GOLDEN_NOW),
+							goalId: golden.goal("vacation"),
+							amountMinor: 100,
+						},
+					],
+					currency: "INR",
+					occurredAt: GOLDEN_NOW,
+					occurredOn: "2026-11-02",
+					createdAt: GOLDEN_NOW,
+				},
+				...options,
+			}),
+	},
+	{
+		name: "POST /api/goals/undo",
+		send: (options) =>
+			call(undoGoal, "/api/goals/undo", {
+				method: "POST",
+				body: {
+					transactions: [{ id: golden.id(9), version: 1 }],
+					goal: null,
+				},
+				...options,
+			}),
+	},
+	{
+		name: "PUT /api/goals/editable",
+		send: (options) =>
+			call(chooseGoals, "/api/goals/editable", {
+				method: "PUT",
+				body: {
+					goalIds: [
+						golden.goal("vacation"),
+						golden.goal("emergencyFund"),
+						NEW_GOAL_ID,
+					],
+				},
+				...options,
+			}),
+	},
+	{
 		name: "PUT /api/layout",
 		send: (options) =>
 			call(putLayout, "/api/layout", {
@@ -269,43 +384,29 @@ const WRITES: Write[] = [
 	},
 ];
 
-/** The user's rows and views as they stand: a refused write leaves both alone. */
+/** The user's rows, views, Subscriptions, layout and Goals as they stand, in one statement: a
+ * refused write leaves them all alone. */
 async function state() {
-	const { rows } = await owner.query<{ rows: string; version: number }>(
-		`SELECT (SELECT count(*) FROM app.transactions WHERE user_id = $1)::text AS rows,
-		        (SELECT version FROM app.transactions WHERE id = $2) AS version`,
+	const { rows } = await owner.query<Record<string, unknown>>(
+		`SELECT
+		   (SELECT count(*)::int FROM app.transactions WHERE user_id = $1) AS rows,
+		   (SELECT version FROM app.transactions WHERE id = $2) AS version,
+		   (SELECT count(*)::int FROM app.transactions
+		    WHERE user_id = $1 AND subscription_id IS NOT NULL) AS charges,
+		   (SELECT json_agg(json_build_array(id, name, version) ORDER BY id)
+		    FROM app.transaction_views WHERE user_id = $1) AS views,
+		   (SELECT json_agg(json_build_array(id, version, note) ORDER BY id)
+		    FROM app.subscriptions WHERE user_id = $1) AS subscriptions,
+		   (SELECT json_agg(json_build_array(subscription_id, due_on)
+		      ORDER BY subscription_id, due_on)
+		    FROM app.subscription_skips WHERE user_id = $1) AS skips,
+		   (SELECT json_agg(json_build_array(id, name, version) ORDER BY id)
+		    FROM app.dashboard_views WHERE user_id = $1) AS layout,
+		   (SELECT json_agg(json_build_array(id, name, version, keep_editable) ORDER BY id)
+		    FROM app.goals WHERE user_id = $1) AS goals`,
 		[golden.userId, golden.id(24)],
 	);
-	const views = await owner.query(
-		`SELECT id, name, version FROM app.transaction_views WHERE user_id = $1 ORDER BY id`,
-		[golden.userId],
-	);
-	const subscriptions = await owner.query(
-		`SELECT id, version, note FROM app.subscriptions WHERE user_id = $1 ORDER BY id`,
-		[golden.userId],
-	);
-	const skips = await owner.query(
-		`SELECT subscription_id, due_on::text FROM app.subscription_skips
-		 WHERE user_id = $1 ORDER BY subscription_id, due_on`,
-		[golden.userId],
-	);
-	const charges = await owner.query(
-		`SELECT count(*)::int AS n FROM app.transactions
-		 WHERE user_id = $1 AND subscription_id IS NOT NULL`,
-		[golden.userId],
-	);
-	const layout = await owner.query(
-		`SELECT id, name, version FROM app.dashboard_views WHERE user_id = $1 ORDER BY id`,
-		[golden.userId],
-	);
-	return {
-		...rows[0],
-		views: views.rows,
-		layout: layout.rows,
-		subscriptions: subscriptions.rows,
-		skips: skips.rows,
-		charges: charges.rows[0],
-	};
+	return rows[0];
 }
 
 const REFUSALS: [string, Omit<CallOptions, "cookie">, number, string][] = [
@@ -421,4 +522,19 @@ test("the same writes, with nothing refused, are accepted in turn", async () => 
 
 	// F08: the layout takes no If-Match, and the view it writes is the user's own.
 	expect((await write("PUT /api/layout").send({ cookie })).status).toBe(200);
+
+	// F06: a choice of editable Goals needs one more than the limit, so it comes after a fourth.
+	for (const [name, status] of [
+		["POST /api/goals", 201],
+		["PATCH /api/goals/[id]", 200],
+		["POST /api/goals/[id]/take-out", 201],
+		["POST /api/goals/share", 201],
+		["POST /api/goals/undo", 200],
+		["DELETE /api/goals/[id]", 200],
+	] as const)
+		expect((await write(name).send({ cookie })).status, name).toBe(status);
+	await addGoal(owner, golden.userId);
+	expect((await write("PUT /api/goals/editable").send({ cookie })).status).toBe(
+		200,
+	);
 }, 180_000);

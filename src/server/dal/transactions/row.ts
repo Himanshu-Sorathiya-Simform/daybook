@@ -9,15 +9,19 @@ export const iso = (column: string) =>
 
 /**
  * A row of `app.transactions` as the API's Transaction (F03 section 3), built in SQL as JSON.
- * The amount is text, read through `safeInt` (MON-6). A linked charge carries its Subscription
- * as `subscription: { id, name }`, so the list needs no extra lookup (F03 section 3); other rows
- * have null. The name comes from a scalar subquery, so the fragment fits a `RETURNING` too. Until
- * F06, `goalId` is null on every row (D-475).
+ * The amount is text, read through `safeInt` (MON-6). A Goal Transaction carries its Goal as
+ * `goal: { id, name, icon, color }` and a linked charge its Subscription as
+ * `subscription: { id, name }`, so the list needs no extra lookup (F03 section 3); other rows
+ * have null. Both come from scalar subqueries, so the fragment fits a `RETURNING` too.
  */
 export const ROW_JSON = sql.raw(`json_build_object(
 	'id', id, 'type', type, 'amountMinor', amount_minor::text,
 	'occurredAt', ${iso("occurred_at")}, 'occurredOn', occurred_on::text,
-	'category', category, 'goalId', NULL::uuid, 'payee', payee,
+	'category', category, 'goalId', goal_id,
+	'goal', (SELECT json_build_object('id', goal.id, 'name', goal.name,
+		'icon', goal.icon, 'color', goal.color)
+		FROM app.goals AS goal WHERE goal.id = goal_id),
+	'payee', payee,
 	'description', description, 'note', note, 'source', source, 'demo', demo,
 	'subscriptionId', subscription_id, 'dueOn', due_on::text,
 	'subscription', (SELECT json_build_object('id', s.id, 'name', s.name)

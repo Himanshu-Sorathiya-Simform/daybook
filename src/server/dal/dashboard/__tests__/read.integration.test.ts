@@ -11,6 +11,7 @@ import { connectOwner } from "../../../db/__tests__/owner";
 import { createUser } from "../../../db/__tests__/private-rows";
 import { accountEmpty } from "../../account-empty";
 import { goldenBudgetUser } from "../../budgets/__tests__/helpers";
+import { addGoal, ARCHIVED, COMPLETED } from "../../goals/__tests__/helpers";
 import { addSubscription, ownerExec } from "../../subscriptions/__tests__/helpers";
 import {
 	addExpense,
@@ -80,10 +81,8 @@ describe("golden October (F08 section 5)", () => {
 				incomeMinor: 8500000,
 				outMinor: OCTOBER_OUT,
 				netMinor: 5383200,
-				// The loaded golden user holds no Goal rows until F06 (D-471): the dataset's
-				// To Goals 7,000.00 and unallocated 46,832.00 follow then.
-				toGoalsMinor: 0,
-				unallocatedMinor: 5383200,
+				toGoalsMinor: 700000,
+				unallocatedMinor: 4683200,
 				rateTenths: 633,
 				previous: {
 					incomeMinor: 9700000,
@@ -222,7 +221,7 @@ describe("golden October (F08 section 5)", () => {
 		]);
 	});
 
-	// Without the Goal rows #22 and #23 (D-471), the 8 newest are #25, #24, #21 to #16.
+	// golden: the 8 newest of October are #25 to #18; Goal rows spend nothing.
 	test("Recent Transactions: the 8 newest rows the table holds, with their days' totals", async () => {
 		const { result } = await month(golden, "2026-10");
 		expect(
@@ -230,39 +229,88 @@ describe("golden October (F08 section 5)", () => {
 		).toEqual([
 			["expense", 38000],
 			["expense", 64000],
+			["goal_withdrawal", 100000],
+			["goal_contribution", 300000],
 			["expense", 290000],
 			["expense", 149900],
 			["expense", 180000],
 			["refund", 150000],
-			["expense", 450000],
-			["expense", 64900],
 		]);
 		expect(
 			result.recent.groups.map((group) => [group.key, group.outMinor]),
 		).toEqual([
 			["2026-10-31", 38000],
 			["2026-10-19", 64000],
+			["2026-10-18", 0],
+			["2026-10-15", 0],
 			["2026-10-14", 290000],
 			["2026-10-12", 149900],
 			["2026-10-11", 180000],
 			["2026-10-09", -150000],
-			["2026-10-07", 450000],
-			["2026-10-05", 64900],
 		]);
 	});
 
-	test("the placeholders: no Goals and no portfolio until F06 and F07", async () => {
-		const { result } = await month(golden, "2026-10");
-		expect(result.goals).toEqual([]);
-		expect(result.investments).toBeNull();
+	// BR-F08-13; golden: Goals as of 2 November, whatever the month.
+	test("both Goals, in the Goals page's order, the same for every month", async () => {
+		const goals = (await month(golden, "2026-10")).result.goals;
+		expect(goals).toEqual([
+			{
+				id: expect.any(String) as string,
+				name: "Vacation",
+				targetMinor: 3000000,
+				targetDate: "2027-03-31",
+				progressMinor: 500000,
+				percentTenths: 167,
+				requiredMonthlyMinor: 625000,
+				requiredStatus: "monthly",
+				locked: false,
+			},
+			{
+				id: expect.any(String) as string,
+				name: "Emergency fund",
+				targetMinor: 10000000,
+				targetDate: null,
+				progressMinor: 1000000,
+				percentTenths: 100,
+				requiredMonthlyMinor: null,
+				requiredStatus: "none",
+				locked: false,
+			},
+		]);
+		expect((await month(golden, "2026-09")).result.goals).toEqual(goals);
+	});
+
+	test("five active Goals: the first four, with the locked one marked", async () => {
+		const who = await blankUser("dash-five-goals");
+		for (const n of [1, 2, 3, 4, 5]) {
+			const createdAt = `2026-0${n}-01T06:30:00.000Z`;
+			await addGoal(owner, who, {
+				name: `G${n}`,
+				targetDate: null,
+				createdAt,
+				updatedAt: createdAt,
+			});
+		}
+		await addGoal(owner, who, { ...COMPLETED, name: "Done" });
+		const { result } = await month(who, "2026-11");
+		expect(result.goals.map((goal) => [goal.name, goal.locked])).toEqual([
+			["G1", false],
+			["G2", false],
+			["G3", false],
+			["G4", true],
+		]);
+	});
+
+	test("the placeholder: no portfolio until F07", async () => {
+		expect((await month(golden, "2026-10")).result.investments).toBeNull();
 	});
 
 	// AC-F08-11
-	// Five today: rollup, listTransactions, budgetMonth, subscriptionSummary and accountEmpty.
-	// F06's goalProgress and F07's two loadPortfolio statements bring it to the budget of 8 (D-640).
-	test("runs within the budget of 8 statements", async () => {
+	// Six today: rollup, listTransactions, budgetMonth, subscriptionSummary, goalProgress and
+	// accountEmpty. F07's two loadPortfolio statements bring it to the budget of 8 (D-640).
+	test("runs 6 statements of its budget of 8", async () => {
 		const { statements } = await month(golden, "2026-10");
-		expect(statements).toBeLessThanOrEqual(8);
+		expect(statements).toBe(6);
 	});
 
 	// AC-F08-02
@@ -597,6 +645,22 @@ describe("accountEmpty (F15, BR-F15-01)", () => {
 		]);
 		expect((await check(who)).result).toBe(true);
 	});
+
+	test.each([
+		["an active", {}],
+		["a completed", COMPLETED],
+		["an archived", ARCHIVED],
+		["a demo", { demo: true }],
+	])(
+		"is false with only %s Goal, and true once it is gone",
+		async (_l, fields) => {
+			const who = await blankUser("dash-only-goal");
+			const goal = await addGoal(owner, who, fields);
+			expect((await check(who)).result).toBe(false);
+			await ownerExec(owner, "DELETE FROM app.goals WHERE id = $1", [goal.id]);
+			expect((await check(who)).result).toBe(true);
+		},
+	);
 
 	test("does not see another user's rows", async () => {
 		expect((await check(empty)).result).toBe(true);

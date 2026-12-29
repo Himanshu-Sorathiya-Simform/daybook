@@ -16,7 +16,7 @@ import { encodeCursor } from "../cursor";
 import { type ListOptions, listTransactions, type TransactionPage } from "../list";
 import { addExpense, asUser, goldenContext } from "./helpers";
 
-/** `listTransactions` (F03 section 11) on golden's M1 rows, through the runtime role and
+/** `listTransactions` (F03 section 11) on golden's rows, through the runtime role and
  * RLS. Every call runs in `asUser`, which rolls back, so tests may add rows first. */
 
 let owner: Client;
@@ -101,9 +101,10 @@ async function backward(
 const fingerprint = (keys: string[]) =>
 	createHash("sha256").update(keys.join("\u001f")).digest("hex").slice(0, 16);
 
-// golden: Transactions list checks, order checks, read for golden's 22 M1 rows.
+// golden: Transactions list checks, order checks, read for golden's 27 rows.
 const NEWEST_FIRST = [
-	26, 27, 25, 24, 21, 20, 19, 18, 17, 16, 15, 13, 12, 11, 10, 8, 7, 6, 5, 4, 2, 1,
+	26, 27, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7,
+	6, 5, 4, 3, 2, 1,
 ];
 
 describe("order (BR-F03-29)", () => {
@@ -119,11 +120,11 @@ describe("order (BR-F03-29)", () => {
 		);
 	});
 
-	// AC-F03-03: October by amount, largest first, without the Goal rows #14, #22 and #23.
+	// AC-F03-03: October by amount, largest first.
 	test("October by amount, largest first, starts with #13 and #12", async () => {
 		expect(
 			numbers(await page(OCTOBER, { sort: "amount", group: "none" })),
-		).toEqual([13, 12, 17, 21, 15, 19, 18, 20, 16, 24, 25]);
+		).toEqual([13, 12, 14, 17, 22, 21, 15, 19, 18, 20, 23, 16, 24, 25]);
 	});
 
 	// golden #5 and #16 are both Netflix at 649.00; the later date sorts first.
@@ -150,7 +151,7 @@ describe("order (BR-F03-29)", () => {
 		]);
 	});
 
-	test("items take the API's Transaction shape, M1's fixed fields included (D-475)", async () => {
+	test("items take the API's Transaction shape, the null fields included", async () => {
 		const row = goldenRow(21);
 		const result = await page({ q: "groceries", from: "2026-10-01" });
 		expect(result.items).toEqual([
@@ -162,6 +163,7 @@ describe("order (BR-F03-29)", () => {
 				occurredOn: "2026-10-14",
 				category: "food",
 				goalId: null,
+				goal: null,
 				payee: "BigBasket",
 				description: "Monthly groceries",
 				note: null,
@@ -276,16 +278,16 @@ describe("day grouping (BR-F03-55, BR-F03-56)", () => {
 		expect(result.order).toBeNull();
 	});
 
-	// golden: Calendar heat map, October, for the three newest days.
+	// golden: Calendar heat map, October, for the three newest days; #23 is a withdrawal, so nothing goes Out.
 	test("gives one entry per day on the page, in page order", async () => {
 		const result = await page(OCTOBER, { limit: 3 });
-		expect(numbers(result)).toEqual([25, 24, 21]);
+		expect(numbers(result)).toEqual([25, 24, 23]);
 		expect(
 			result.groups.map(({ key, count, outMinor }) => [key, count, outMinor]),
 		).toEqual([
 			["2026-10-31", 1, 38000],
 			["2026-10-19", 1, 64000],
-			["2026-10-14", 1, 290000],
+			["2026-10-18", 1, 0],
 		]);
 	});
 
@@ -325,14 +327,16 @@ describe("day grouping (BR-F03-55, BR-F03-56)", () => {
 });
 
 describe("category grouping (BR-F03-55 to BR-F03-57)", () => {
-	// golden: section 5's group order for check A, without the Goal groups at M1.
-	const CHECK_A = [13, 12, 25, 24, 21, 15, 18, 17, 20, 16, 19];
-	const KEYS = [
+	// golden: section 5's group order for check A.
+	const CHECK_A = [13, 12, 25, 24, 21, 15, 14, 18, 17, 20, 16, 23, 22, 19];
+	const keys = () => [
 		"salary",
 		"housing",
 		"food",
+		`goal:${golden.goal("emergencyFund")}`,
 		"shopping",
 		"entertainment",
+		`goal:${golden.goal("vacation")}`,
 		"transportation",
 	];
 
@@ -340,7 +344,7 @@ describe("category grouping (BR-F03-55 to BR-F03-57)", () => {
 	test("check A runs by weight; food's rows run #25, #24, #21, #15", async () => {
 		const result = await page(OCTOBER, { group: "category" });
 		expect(numbers(result)).toEqual(CHECK_A);
-		expect(result.groups.map(({ key }) => key)).toEqual(KEYS);
+		expect(result.groups.map(({ key }) => key)).toEqual(keys());
 		expect(result.groups[2]).toEqual({
 			key: "food",
 			label: null,
@@ -349,7 +353,7 @@ describe("category grouping (BR-F03-55 to BR-F03-57)", () => {
 			outMinor: 622000,
 			toGoalsMinor: 0,
 		});
-		expect(result.order).toBe(fingerprint(KEYS));
+		expect(result.order).toBe(fingerprint(keys()));
 	});
 
 	// AC-F03-35
@@ -358,9 +362,9 @@ describe("category grouping (BR-F03-55 to BR-F03-57)", () => {
 			forward(tx, OCTOBER, { group: "category", limit: 2 }),
 		);
 		expect(result.flatMap(numbers)).toEqual(CHECK_A);
-		expect(result).toHaveLength(6);
+		expect(result).toHaveLength(7);
 		expect(new Set(result.map((entry) => entry.order))).toEqual(
-			new Set([fingerprint(KEYS)]),
+			new Set([fingerprint(keys())]),
 		);
 		// Page 2 holds food's #25 and #24; its entry is food's whole-filter total.
 		expect(result[1]!.groups.map(({ key, count }) => [key, count])).toEqual([
@@ -368,10 +372,46 @@ describe("category grouping (BR-F03-55 to BR-F03-57)", () => {
 		]);
 	});
 
+	// BR-F03-55, BR-F03-56: a Goal's rows make one group, named by the Goal, under both groupings.
+	test.each(["category", "payee"] as const)(
+		"by %s, each Goal is a group with its name and To Goals",
+		async (by) => {
+			const { groups, items } = await page(OCTOBER, { group: by });
+			const goals = groups.filter(({ key }) => key.startsWith("goal:"));
+			expect(goals).toEqual([
+				{
+					key: `goal:${golden.goal("emergencyFund")}`,
+					label: "Emergency fund",
+					count: 1,
+					inMinor: 0,
+					outMinor: 0,
+					toGoalsMinor: 500000,
+				},
+				{
+					key: `goal:${golden.goal("vacation")}`,
+					label: "Vacation",
+					count: 2,
+					inMinor: 0,
+					outMinor: 0,
+					toGoalsMinor: 200000,
+				},
+			]);
+			expect(
+				items
+					.filter(({ goal }) => goal !== null)
+					.map(({ goalId, goal }) => [goalId, goal?.name]),
+			).toEqual([
+				[golden.goal("emergencyFund"), "Emergency fund"],
+				[golden.goal("vacation"), "Vacation"],
+				[golden.goal("vacation"), "Vacation"],
+			]);
+		},
+	);
+
 	test("the direction reverses rows inside a group, never the group order", async () => {
 		const result = await page(OCTOBER, { group: "category", dir: "asc" });
 		expect(numbers(result)).toEqual([
-			13, 12, 15, 21, 24, 25, 17, 18, 16, 20, 19,
+			13, 12, 15, 21, 24, 25, 14, 17, 18, 16, 20, 22, 23, 19,
 		]);
 	});
 
@@ -403,8 +443,10 @@ describe("category grouping (BR-F03-55 to BR-F03-57)", () => {
 				"salary",
 				"food",
 				"housing",
+				`goal:${golden.goal("emergencyFund")}`,
 				"shopping",
 				"entertainment",
+				`goal:${golden.goal("vacation")}`,
 				"transportation",
 			]),
 		});
@@ -479,9 +521,11 @@ describe("payee grouping", () => {
 			fingerprint([
 				"acme corp",
 				"sunrise apartments",
+				`goal:${golden.goal("emergencyFund")}`,
 				"croma",
 				"bigbasket",
 				"zomato",
+				`goal:${golden.goal("vacation")}`,
 				"indian oil",
 				"amazon prime",
 				"swiggy",
@@ -511,10 +555,10 @@ describe("cursors (API-7, D-474)", () => {
 				const back = await backward(tx, {}, options, ahead.at(-1)!);
 				return { whole, ahead, back };
 			});
-			expect(result.whole.items).toHaveLength(22);
+			expect(result.whole.items).toHaveLength(27);
 			expect(result.ahead.flatMap(numbers)).toEqual(numbers(result.whole));
 			expect(result.ahead.map((entry) => entry.items.length)).toEqual([
-				5, 5, 5, 5, 2,
+				5, 5, 5, 5, 5, 2,
 			]);
 			// Paging back from the last page rebuilds the same earlier pages.
 			expect(result.back.map(numbers)).toEqual(result.ahead.map(numbers));
@@ -545,8 +589,8 @@ describe("cursors (API-7, D-474)", () => {
 	});
 
 	test("a page that holds the last row has no next cursor", async () => {
-		const result = await page({}, { limit: 22 });
-		expect(result.items).toHaveLength(22);
+		const result = await page({}, { limit: 27 });
+		expect(result.items).toHaveLength(27);
 		expect(result.nextCursor).toBeNull();
 	});
 
@@ -554,7 +598,7 @@ describe("cursors (API-7, D-474)", () => {
 		const { result } = await asUser(golden.userId, async (tx) => {
 			const first = await list(tx, {}, { limit: 5 });
 			// Ahead of the cursor: newer than every row on the first page. Behind it: on
-			// 13 October, between #21 and #20, inside the next page's span.
+			// 17 October, between #23 and #22, inside the next page's span.
 			await addExpense(tx, golden.userId, {
 				payee: "Ahead",
 				amountMinor: 100,
@@ -563,18 +607,18 @@ describe("cursors (API-7, D-474)", () => {
 			const behind = await addExpense(tx, golden.userId, {
 				payee: "Behind",
 				amountMinor: 100,
-				occurredOn: "2026-10-13",
+				occurredOn: "2026-10-17",
 			});
 			const next = await list(tx, {}, { limit: 5, cursor: first.nextCursor! });
 			return { first, behind, next };
 		});
-		expect(numbers(result.first)).toEqual([26, 27, 25, 24, 21]);
+		expect(numbers(result.first)).toEqual([26, 27, 25, 24, 23]);
 		expect(result.next.items.map((item) => item.id)).toEqual([
 			result.behind,
+			golden.id(22),
+			golden.id(21),
 			golden.id(20),
 			golden.id(19),
-			golden.id(18),
-			golden.id(17),
 		]);
 	});
 
@@ -616,8 +660,10 @@ describe("cursors (API-7, D-474)", () => {
 				"salary",
 				"housing",
 				"food",
+				`goal:${golden.goal("emergencyFund")}`,
 				"shopping",
 				"entertainment",
+				`goal:${golden.goal("vacation")}`,
 				"transportation",
 			]),
 		});
@@ -660,7 +706,7 @@ describe("the call", () => {
 	test("never lists another user's rows (SEC-2)", async () => {
 		const other = await loadGolden(owner, await createUser(owner, "list-other"));
 		try {
-			expect((await page({})).items).toHaveLength(22);
+			expect((await page({})).items).toHaveLength(27);
 		} finally {
 			await owner.query(`DELETE FROM auth."user" WHERE id = $1`, [
 				other.userId,
@@ -673,8 +719,8 @@ describe("the call", () => {
 describe("page boundaries", () => {
 	const WHOLE = NEWEST_FIRST;
 
-	// 22 rows: a page of exactly the rows left has no next cursor, and one fewer has one.
-	test.each([1, 2, 11, 21, 22, 23, 50])(
+	// 27 rows: a page of exactly the rows left has no next cursor, and one fewer has one.
+	test.each([1, 2, 9, 26, 27, 28, 50])(
 		"limit %i pages forward and back with no row lost, repeated or cut short",
 		async (limit) => {
 			const { result } = await asUser(golden.userId, async (tx) => {
@@ -684,12 +730,12 @@ describe("page boundaries", () => {
 			});
 			const { ahead, back } = result;
 			expect(ahead.flatMap(numbers)).toEqual(WHOLE);
-			expect(ahead).toHaveLength(Math.ceil(22 / limit));
+			expect(ahead).toHaveLength(Math.ceil(27 / limit));
 			// Every page is full but the last, which holds what is left.
 			for (const full of ahead.slice(0, -1))
 				expect(full.items).toHaveLength(limit);
 			expect(ahead.at(-1)!.items).toHaveLength(
-				22 - limit * (ahead.length - 1),
+				27 - limit * (ahead.length - 1),
 			);
 			expect(ahead[0]!.prevCursor).toBeNull();
 			expect(ahead.at(-1)!.nextCursor).toBeNull();
@@ -700,37 +746,35 @@ describe("page boundaries", () => {
 
 	test("a page of exactly the rows left is the last, and the page before it is not", async () => {
 		const { result } = await asUser(golden.userId, async (tx) => {
-			const first = await list(tx, {}, { limit: 11 });
-			const second = await list(
-				tx,
-				{},
-				{ limit: 11, cursor: first.nextCursor! },
-			);
-			return { first, second };
+			const first = await list(tx, {}, { limit: 9 });
+			const next = (cursor: string | null) =>
+				list(tx, {}, { limit: 9, cursor: cursor! });
+			const second = await next(first.nextCursor);
+			return { second, third: await next(second.nextCursor) };
 		});
-		expect(result.first.nextCursor).not.toBeNull();
-		expect(result.second.items).toHaveLength(11);
-		expect(result.second.nextCursor).toBeNull();
-		expect(result.second.prevCursor).not.toBeNull();
+		expect(result.second.nextCursor).not.toBeNull();
+		expect(result.third.items).toHaveLength(9);
+		expect(result.third.nextCursor).toBeNull();
+		expect(result.third.prevCursor).not.toBeNull();
 	});
 
 	test("going back from the second page to a first page of exactly one page leaves no earlier cursor", async () => {
 		const { result } = await asUser(golden.userId, async (tx) => {
-			const first = await list(tx, {}, { limit: 21 });
+			const first = await list(tx, {}, { limit: 26 });
 			const second = await list(
 				tx,
 				{},
-				{ limit: 21, cursor: first.nextCursor! },
+				{ limit: 26, cursor: first.nextCursor! },
 			);
 			const back = await list(
 				tx,
 				{},
-				{ limit: 21, cursor: second.prevCursor! },
+				{ limit: 26, cursor: second.prevCursor! },
 			);
 			return { second, back };
 		});
 		expect(numbers(result.second)).toEqual([1]);
-		expect(numbers(result.back)).toEqual(WHOLE.slice(0, 21));
+		expect(numbers(result.back)).toEqual(WHOLE.slice(0, 26));
 		expect(result.back.prevCursor).toBeNull();
 		expect(result.back.nextCursor).not.toBeNull();
 	});
@@ -807,9 +851,9 @@ describe("a cursor whose row is gone or whose order moved", () => {
 				{},
 				{ limit: 5, cursor: first.nextCursor! },
 			);
-			// The boundary is the last row of the first page, #21.
+			// The boundary is the last row of the first page, #23.
 			await tx.execute(
-				sql`DELETE FROM app.transactions WHERE id = ${golden.id(21)}::uuid`,
+				sql`DELETE FROM app.transactions WHERE id = ${golden.id(23)}::uuid`,
 			);
 			const after = await list(
 				tx,
@@ -818,9 +862,9 @@ describe("a cursor whose row is gone or whose order moved", () => {
 			);
 			return { first, wanted, after };
 		});
-		expect(numbers(result.first)).toEqual([26, 27, 25, 24, 21]);
+		expect(numbers(result.first)).toEqual([26, 27, 25, 24, 23]);
 		expect(numbers(result.after)).toEqual(numbers(result.wanted));
-		expect(numbers(result.after)).toEqual([20, 19, 18, 17, 16]);
+		expect(numbers(result.after)).toEqual([22, 21, 20, 19, 18]);
 	});
 
 	test("a previous cursor whose row is gone still goes back", async () => {
@@ -833,7 +877,7 @@ describe("a cursor whose row is gone or whose order moved", () => {
 			);
 			// The first row of the second page is the boundary of its previous cursor.
 			await tx.execute(
-				sql`DELETE FROM app.transactions WHERE id = ${golden.id(20)}::uuid`,
+				sql`DELETE FROM app.transactions WHERE id = ${golden.id(22)}::uuid`,
 			);
 			const back = await list(
 				tx,
@@ -875,8 +919,10 @@ describe("a cursor whose row is gone or whose order moved", () => {
 				"salary",
 				"food",
 				"housing",
+				`goal:${golden.goal("emergencyFund")}`,
 				"shopping",
 				"entertainment",
+				`goal:${golden.goal("vacation")}`,
 				"transportation",
 			]),
 		});
@@ -904,8 +950,10 @@ describe("a cursor whose row is gone or whose order moved", () => {
 			fingerprint([
 				"housing",
 				"food",
+				`goal:${golden.goal("emergencyFund")}`,
 				"shopping",
 				"entertainment",
+				`goal:${golden.goal("vacation")}`,
 				"transportation",
 			]),
 		);

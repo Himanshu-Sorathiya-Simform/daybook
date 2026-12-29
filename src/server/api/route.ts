@@ -2,6 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { runCatchUpIfDue, noteCatchUp } from "../dal/catch-up";
 import {
+	readCapabilities,
 	readClock,
 	readProfile,
 	type RequestContext,
@@ -242,7 +243,9 @@ async function answerInTransaction<S extends z.ZodType | undefined>(
  * 14. the idempotency record is claimed; a key already stored answers from it;
  * 15. the handler, whose answer is stored with the record and sent as `{ "data": ... }`.
  *
- * Steps 7 (webhooks) and 12 (capabilities) arrive with F12 and P4. Every answer carries
+ * The context carries the user's resolved capabilities, which handlers check (P4). Step 7
+ * (webhooks) arrives with F12, and step 12, a capability on the route itself, with the first
+ * route that needs one. Every answer carries
  * `x-request-id` and `Server-Timing` (API-8). An error becomes the envelope (BR-P2-24); an
  * unexpected one, or a security event, is logged with the request id and no request data. */
 export function route<S extends z.ZodType | undefined = undefined>(
@@ -293,6 +296,7 @@ export function route<S extends z.ZodType | undefined = undefined>(
 				profile: null,
 				now,
 				today: null,
+				capabilities: readCapabilities(user.id, env.flagSwitches),
 				pricesUpdated,
 			};
 

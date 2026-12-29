@@ -1,11 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { ClientBase } from "pg";
 
-import { isGoalType } from "@/lib/transactions/model";
+import type { GoalRecord } from "@/lib/goals/model";
 
 import {
 	GOLDEN_ALL,
 	GOLDEN_BUDGETS,
+	GOLDEN_GOALS,
 	GOLDEN_NOW,
 	GOLDEN_PROFILE,
 	GOLDEN_SKIPS,
@@ -14,14 +15,6 @@ import {
 	type GoldenSubscription,
 	type GoldenTransaction,
 } from "./golden";
-
-/** The golden rows the table holds before F06 (D-471): #1 to #27 without the Goal rows #3, #9,
- * #14, #22 and #23, whose type arrives with F06's migration (D-465). #27 is included: a load
- * is the dataset as it stands once catch-up has run on 2 November. Charges are linked to their
- * Subscription and due date (D-598). */
-export const GOLDEN_M1_ROWS: readonly GoldenTransaction[] = GOLDEN_ALL.filter(
-	(row) => !isGoalType(row.type),
-);
 
 /** One load of the golden dataset for one user. */
 export type LoadedGolden = {
@@ -34,9 +27,12 @@ export type LoadedGolden = {
 	golden(id: string): number;
 	/** The id of a golden Subscription in this load. */
 	subscription(name: GoldenSubscriptionName): string;
+	/** The id of a golden Goal in this load. */
+	goal(name: GoldenGoalName): string;
 };
 
 export type GoldenSubscriptionName = keyof typeof GOLDEN_SUBSCRIPTIONS;
+export type GoldenGoalName = keyof typeof GOLDEN_GOALS;
 
 /** What a load can change. */
 export type LoadOptions = {
@@ -130,6 +126,28 @@ export async function insertSubscriptionSkips(
 	);
 }
 
+/** Inserts `goals` as `userId`'s Goals in one statement, state and end times included. */
+export async function insertGoals(
+	client: ClientBase,
+	userId: string,
+	goals: readonly GoalRecord[],
+): Promise<void> {
+	await client.query(
+		`INSERT INTO app.goals
+		   (id, user_id, created_at, updated_at, name, target_minor, target_date, icon, color,
+		    state, completed_at, completed_minor, archived_at, keep_editable, demo, version)
+		 SELECT r.id, $1, r."createdAt", r."updatedAt", r.name, r."targetMinor", r."targetDate",
+		        r.icon, r.color, r.state, r."completedAt", r."completedMinor", r."archivedAt",
+		        r."keepEditable", r.demo, r.version
+		 FROM jsonb_to_recordset($2::jsonb) AS r(
+		   id uuid, "createdAt" timestamptz, "updatedAt" timestamptz, name text,
+		   "targetMinor" bigint, "targetDate" date, icon text, color text, state text,
+		   "completedAt" timestamptz, "completedMinor" bigint, "archivedAt" timestamptz,
+		   "keepEditable" boolean, demo boolean, version integer)`,
+		[userId, JSON.stringify(goals)],
+	);
+}
+
 /** Inserts `rows` as `userId`'s Transactions in one statement; `pg` sends them as JSON text.
  * The golden row number, when a row has one, is not stored. A row with no charge link may
  * leave `subscriptionId`, `dueOn` and `edited` out. */
@@ -149,14 +167,14 @@ export async function insertTransactions(
 	await client.query(
 		`INSERT INTO app.transactions
 		   (id, user_id, created_at, updated_at, type, amount_minor, occurred_at, occurred_on,
-		    category, payee, description, note, source, subscription_id, due_on, edited, demo,
+		    category, goal_id, payee, description, note, source, subscription_id, due_on, edited, demo,
 		    version)
 		 SELECT r.id, $1, r."createdAt", r."updatedAt", r.type, r."amountMinor", r."occurredAt",
-		        r."occurredOn", r.category, r.payee, r.description, r.note, r.source,
+		        r."occurredOn", r.category, r."goalId", r.payee, r.description, r.note, r.source,
 		        r."subscriptionId", r."dueOn", coalesce(r.edited, false), r.demo, r.version
 		 FROM jsonb_to_recordset($2::jsonb) AS r(
 		   id uuid, "createdAt" timestamptz, "updatedAt" timestamptz, type text, "amountMinor" bigint,
-		   "occurredAt" timestamptz, "occurredOn" date, category text, payee text, description text,
+		   "occurredAt" timestamptz, "occurredOn" date, category text, "goalId" uuid, payee text, description text,
 		   note text, source text, "subscriptionId" uuid, "dueOn" date, edited boolean, demo boolean,
 		   version integer)`,
 		[userId, JSON.stringify(rows)],
@@ -164,10 +182,11 @@ export async function insertTransactions(
 }
 
 /**
- * Loads the golden profile, the four golden Subscriptions with their one skipped charge, and
- * the golden Transactions for `userId` (D-471, D-598), as `docs/03-golden-dataset.md` shows
- * them on 2 November, in four statements. The Subscriptions go in first: the charges link to
- * them. `client` must be able to write any user's rows: the owner in tests, the system role in
+ * Loads the golden profile, the four golden Subscriptions with their one skipped charge, the two
+ * Goals and all 27 Transactions for `userId` (D-471, D-598), as `docs/03-golden-dataset.md`
+ * shows them on 2 November, in five statements. #27 is included: a load is the dataset as it
+ * stands once catch-up has run that day. The Subscriptions and Goals go in first: Transactions
+ * link to them. `client` must be able to write any user's rows: the owner in tests, the system role in
  * the seed script and the end-to-end tests. Ids get a fresh prefix per load, so every test user
  * can hold its own copy. `beforeCatchUp` loads the dataset as it stood before #27 existed.
  */
@@ -183,13 +202,18 @@ export async function loadGolden(
 			id: reId(subscription.id, prefix),
 		}),
 	);
-	const rows = GOLDEN_M1_ROWS.filter(
-		(row) => !beforeCatchUp || row.golden !== 27,
-	).map((row) => ({
-		...row,
-		id: reId(row.id, prefix),
-		subscriptionId: row.subscriptionId && reId(row.subscriptionId, prefix),
+	const goals = Object.values(GOLDEN_GOALS).map((goal) => ({
+		...goal,
+		id: reId(goal.id, prefix),
 	}));
+	const rows = GOLDEN_ALL.filter((row) => !beforeCatchUp || row.golden !== 27).map(
+		(row) => ({
+			...row,
+			id: reId(row.id, prefix),
+			subscriptionId: row.subscriptionId && reId(row.subscriptionId, prefix),
+			goalId: row.goalId && reId(row.goalId, prefix),
+		}),
+	);
 	await insertProfile(client, userId, {
 		today: beforeCatchUp ? "2026-11-01" : GOLDEN_TODAY,
 	});
@@ -204,6 +228,7 @@ export async function loadGolden(
 			createdAt: skip.createdAt,
 		})),
 	);
+	await insertGoals(client, userId, goals);
 	await insertTransactions(client, userId, rows);
 
 	const byNumber = new Map(rows.map((row) => [row.golden, row.id]));
@@ -230,6 +255,7 @@ export async function loadGolden(
 			return n;
 		},
 		subscription: (name) => subscriptionIds.get(name)!,
+		goal: (name) => reId(GOLDEN_GOALS[name].id, prefix),
 	};
 }
 

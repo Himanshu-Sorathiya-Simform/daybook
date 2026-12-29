@@ -6,9 +6,10 @@ import { WIDGET_TEXT } from "../lib/messages";
 import { WidgetFrame } from "./WidgetFrame";
 
 /**
- * Goals (BR-F08-13). Until F06 is built the dashboard has no Goals to show, and this reads "No
- * Goals yet." (D-640); F06 brings the progress bars, the required monthly amounts and the lock
- * badges with the Goals themselves.
+ * Goals (BR-F08-13). Reads "No Goals yet." for every account until the Goals page is built.
+ *
+ * TODO(F06): show `goals` from the dashboard's answer, which already carries the first 4 active
+ * Goals: the progress bars, the required monthly amounts and the lock badges.
  */
 export function GoalsWidget() {
 	return (

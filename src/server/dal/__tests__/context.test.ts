@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { ApiError } from "../../api/errors";
 import {
 	type Profile,
+	readCapabilities,
 	readClock,
 	type RequestContext,
 	requireProfile,
@@ -16,6 +17,7 @@ const base: RequestContext = {
 	// The golden clock (TST-3): 2026-11-02T12:00:00+05:30.
 	now: new Date("2026-11-02T06:30:00.000Z"),
 	today: null,
+	capabilities: readCapabilities("u", {}),
 	pricesUpdated: false,
 };
 

@@ -2,7 +2,6 @@ import { addHours, subHours } from "date-fns";
 import { z } from "zod";
 
 import { formatAmountInput } from "@/lib/amount";
-import type { CategoryKey } from "@/lib/categories";
 import { CURRENCY_EXPONENTS, maxMinor, type CurrencyCode } from "@/lib/currency";
 import { isUuidV7 } from "@/lib/ids";
 import { optionalTextSchema } from "@/lib/text";
@@ -14,34 +13,8 @@ import {
 	TYPE_GROUPS,
 	categoriesFor,
 	isGoalType,
-	type Source,
 	type TxnType,
 } from "./model";
-
-/** A Transaction as the API returns it (F03 section 3). From M2, Goal rows add `goal` and
- * linked charges add `subscription`, so the list needs no extra lookups. */
-export type Transaction = {
-	id: string;
-	type: TxnType;
-	amountMinor: number;
-	occurredAt: string;
-	occurredOn: string;
-	category: CategoryKey | null;
-	goalId: string | null;
-	payee: string | null;
-	description: string | null;
-	note: string | null;
-	source: Source;
-	demo: boolean;
-	subscriptionId: string | null;
-	dueOn: string | null;
-	edited: boolean;
-	version: number;
-	createdAt: string;
-	updatedAt: string;
-	goal?: { id: string; name: string; icon: string; color: string };
-	subscription?: { id: string; name: string };
-};
 
 /** F03 section 8's messages, and the API-only ones a client sees only when it breaks a rule. */
 export const TRANSACTION_MESSAGES = {
@@ -194,6 +167,18 @@ const description = optionalTextSchema({ max: 120 });
 const note = optionalTextSchema({ max: 500, multiline: true });
 const setByDaybook = z.never({ error: M.systemField }).optional();
 
+/** The fields other features' requests share with a Transaction's, such as a Goal's take-out
+ * (F06), so an amount, a date or an id is refused in the same words everywhere. */
+export const TRANSACTION_FIELDS = {
+	id,
+	amountMinor,
+	currency,
+	instant,
+	occurredAt,
+	date,
+	goalId,
+};
+
 /** Fields only Daybook sets (BR-F03-19), refused by name rather than as unknown keys. */
 const SYSTEM_FIELDS = {
 	source: setByDaybook,
@@ -205,12 +190,22 @@ const SYSTEM_FIELDS = {
 	updatedAt: setByDaybook,
 };
 
-function addIssue(ctx: z.RefinementCtx, path: string | null, message: string) {
-	ctx.addIssue({ code: "custom", message, path: path === null ? [] : [path] });
+function addIssue(
+	ctx: z.RefinementCtx,
+	path: string | null,
+	message: string,
+	at: readonly (string | number)[] = [],
+) {
+	ctx.addIssue({
+		code: "custom",
+		message,
+		path: path === null ? [...at] : [...at, path],
+	});
 }
 
-/** The amount, date and currency rules a create and an edit share. */
-function checkAmountAndDate(
+/** The amount, date and currency rules a create and an edit share. `at` is where the fields
+ * sit in a larger body, such as `["items", 0]`. */
+export function checkAmountAndDate(
 	body: {
 		amountMinor?: number | undefined;
 		currency?: CurrencyCode | undefined;
@@ -218,6 +213,7 @@ function checkAmountAndDate(
 		occurredOn?: string | undefined;
 	},
 	ctx: z.RefinementCtx,
+	at: readonly (string | number)[] = [],
 ) {
 	// Object checks run even when a field failed, so each reads only fields that passed.
 	const { amountMinor, currency, occurredAt, occurredOn } = body;
@@ -230,6 +226,7 @@ function checkAmountAndDate(
 				ctx,
 				"amountMinor",
 				largestAmountMessage(currency as CurrencyCode),
+				at,
 			);
 		}
 	}
@@ -239,7 +236,7 @@ function checkAmountAndDate(
 		&& isIsoDate(occurredOn ?? "")
 	) {
 		if (!occurredOnFits(occurredAt, occurredOn as string)) {
-			addIssue(ctx, "occurredOn", M.dateDoesNotFit);
+			addIssue(ctx, "occurredOn", M.dateDoesNotFit, at);
 		}
 	}
 }

@@ -30,7 +30,7 @@ test("/transactions carries a CSP nonce on every script, and runs with no violat
 	expect(scripts.length).toBeGreaterThan(0);
 	for (const tag of scripts) expect(tag).toContain(`nonce="${nonce}"`);
 	// The page itself ran under the fixture, which fails on any console violation.
-	await expect(rows(page)).toHaveCount(22);
+	await expect(rows(page)).toHaveCount(27);
 });
 
 // SEC-2, AC-F03-53, AC-F03-58: another user's ids reveal nothing.

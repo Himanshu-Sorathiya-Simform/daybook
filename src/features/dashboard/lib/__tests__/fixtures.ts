@@ -1,4 +1,8 @@
-import { GOLDEN_SUBSCRIPTIONS, goldenRow } from "../../../../../seed/golden";
+import {
+	GOLDEN_GOALS,
+	GOLDEN_SUBSCRIPTIONS,
+	goldenRow,
+} from "../../../../../seed/golden";
 import type { DashboardAnswer, LayoutAnswer } from "@/lib/dashboard/answers";
 import { defaultWidgets } from "@/lib/dashboard/views";
 import type { ListAnswer } from "@/lib/transactions/answers";
@@ -193,6 +197,14 @@ export function novemberAnswer(
 	};
 }
 
+/** The golden Goal of `goalId` as a row names it, or null. */
+function goalOf(goalId: string | null): Transaction["goal"] {
+	const goal = Object.values(GOLDEN_GOALS).find((each) => each.id === goalId);
+	return goal ?
+			{ id: goal.id, name: goal.name, icon: goal.icon, color: goal.color }
+		:	null;
+}
+
 /** Golden row `number` as the list answers it. */
 function listRow(number: number): Transaction {
 	const row = goldenRow(number);
@@ -204,6 +216,7 @@ function listRow(number: number): Transaction {
 		occurredOn: row.occurredOn,
 		category: row.category,
 		goalId: row.goalId,
+		goal: goalOf(row.goalId),
 		payee: row.payee,
 		description: row.description,
 		note: row.note,

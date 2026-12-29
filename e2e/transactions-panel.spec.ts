@@ -34,11 +34,11 @@ async function selectSwiggy(page: Page) {
 const historyLength = (page: Page) => page.evaluate(() => window.history.length);
 
 test.describe("docked, from 1180 px (BR-F03-70 to BR-F03-73)", () => {
-	// AC-F03-56 at M1: with nothing selected, the panel sums the list.
+	// AC-F03-56: with nothing selected, the panel sums the list.
 	test("with nothing selected, the panel sums the list", async ({ page }) => {
 		await userWithGolden(page, CHECK_A);
 
-		await expect(panel(page)).toContainText("11 Transactions");
+		await expect(panel(page)).toContainText("14 Transactions");
 		await expect(panel(page)).toContainText("Top payees by Out");
 		await expect(panel(page)).toContainText("Out by category");
 	});
@@ -158,7 +158,7 @@ test.describe("docked, from 1180 px (BR-F03-70 to BR-F03-73)", () => {
 	// BR-F03-28
 	test("D duplicates the row, dated now, and Save adds it", async ({ page }) => {
 		await userWithGolden(page);
-		await expect(rows(page)).toHaveCount(22);
+		await expect(rows(page)).toHaveCount(27);
 		await selectSwiggy(page);
 		await page.keyboard.press("d");
 
@@ -172,7 +172,7 @@ test.describe("docked, from 1180 px (BR-F03-70 to BR-F03-73)", () => {
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
 
 		await expect(page.getByText("Transaction saved.")).toBeVisible();
-		await expect(rows(page)).toHaveCount(23);
+		await expect(rows(page)).toHaveCount(28);
 		await expect(rows(page).first()).toHaveAccessibleName(
 			/^Swiggy, Food, .*−₹640\.00$/,
 		);

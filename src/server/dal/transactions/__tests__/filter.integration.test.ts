@@ -19,7 +19,7 @@ import { SEARCH_TEXT, filterSql } from "../filter";
 
 /**
  * The filter's SQL (FIL-2) against a real database, through the runtime role and RLS:
- * - `golden` holds only golden's M1 rows, for the list checks;
+ * - `golden` holds only golden's rows, for the list checks;
  * - `mirror` holds them plus edge rows, where SQL and `matchesFilter` must agree on every
  *   filter (BR-F03-43, AC-F03-17).
  */
@@ -172,26 +172,25 @@ function filterOf(query: string): TransactionFilter {
 	return filter;
 }
 
-// golden: Transactions list checks. At M1 the Goal rows (#14, #22, #23 in A; all of F) are not
-// loaded (D-465), so A keeps its 11 other rows and F selects nothing.
+// golden: Transactions list checks.
 const CHECKS = [
 	[
 		"A",
 		"from=2026-10-01&to=2026-10-31",
-		[12, 13, 15, 16, 17, 18, 19, 20, 21, 24, 25],
+		[12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
 	],
 	["B", "from=2026-10-01&to=2026-10-31&cat=food", [15, 21, 24, 25]],
 	["C", "from=2026-09-01&to=2026-10-31&cat=shopping", [6, 17, 18]],
 	["D", "q=swiggy", [4, 24, 25, 26]],
 	["E", "from=2026-10-01&to=2026-10-31&src=subscription", [12, 16, 20]],
-	["F", "type=goal_contribution,goal_withdrawal", []],
+	["F", "type=goal_contribution,goal_withdrawal", [3, 9, 14, 22, 23]],
 	["G", "q=groceries", [8, 21]],
 	["H", "q=649", [5, 16]],
 	["I", "from=2026-11-01&to=2026-11-02", [26, 27]],
 ] as const;
 
-// AC-F03-27
-describe("the golden list checks at M1", () => {
+// AC-F03-01, AC-F03-27
+describe("the golden list checks", () => {
 	test.each(CHECKS)(
 		"check %s (%s) selects its rows",
 		async (_check, query, rows) => {
@@ -199,10 +198,15 @@ describe("the golden list checks at M1", () => {
 		},
 	);
 
-	test("the empty filter selects all 22 rows", async () => {
-		expect(await goldenRows({})).toHaveLength(22);
+	test("the empty filter selects all 27 rows", async () => {
+		expect(await goldenRows({})).toHaveLength(27);
 	});
 });
+
+// Every golden row but the Goal rows #3, #9, #14, #22 and #23.
+const NOT_GOALS = [
+	1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 27,
+];
 
 describe("each field", () => {
 	test.each([
@@ -217,12 +221,18 @@ describe("each field", () => {
 		[
 			"the local date, never the UTC one",
 			{ from: "2026-09-01", to: "2026-09-30" },
-			[1, 2, 4, 5, 6, 7, 8, 10, 11],
+			[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
 		],
 		["one type", { type: ["refund"] }, [18]],
 		["several types", { type: ["income", "refund"] }, [2, 11, 13, 18]],
 		["an empty type list", { type: [] }, []],
-		["a Goal type, which M1 never stores", { type: ["goal_contribution"] }, []],
+		["contributions", { type: ["goal_contribution"] }, [3, 9, 14, 22]],
+		["withdrawals", { type: ["goal_withdrawal"] }, [23]],
+		[
+			"every category, which leaves Goal rows out",
+			{ cat: [...CATEGORY_KEYS] },
+			NOT_GOALS,
+		],
 		["one category", { cat: ["health"] }, [7]],
 		["several categories", { cat: ["salary", "freelance"] }, [2, 11, 13]],
 		["an empty category list", { cat: [] }, []],
@@ -230,7 +240,10 @@ describe("each field", () => {
 		[
 			"manual rows",
 			{ src: "manual" },
-			[2, 4, 6, 8, 10, 11, 13, 15, 17, 18, 19, 21, 24, 25, 26],
+			[
+				2, 3, 4, 6, 8, 9, 10, 11, 13, 14, 15, 17, 18, 19, 21, 22, 23, 24, 25,
+				26,
+			],
 		],
 		[
 			"min equal to max, both inclusive",
@@ -240,8 +253,11 @@ describe("each field", () => {
 		["bounds between two amounts", { minMinor: 64901, maxMinor: 64999 }, []],
 		["min alone", { minMinor: 1800000 }, [1, 2, 12, 13, 27]],
 		["max alone", { maxMinor: 42000 }, [25, 26]],
-		// D-470: no row has a Goal until F06.
-		["a Goal", { goal: "0199a000-0000-7000-8001-000000000001" }, []],
+		[
+			"a Goal the user does not have",
+			{ goal: "0199a000-0000-7000-8001-000000000001" },
+			[],
+		],
 	] as const satisfies readonly (readonly [
 		string,
 		TransactionFilter,
@@ -308,6 +324,32 @@ describe("a Subscription's charges (D-255, AC-F05-13)", () => {
 		]);
 		expect(await goldenRows({ sub, q: "netflix" })).toEqual([5, 16]);
 		expect(await goldenRows({ sub, q: "sunrise" })).toEqual([]);
+	});
+});
+
+// golden: Goals; the Emergency fund holds #3 and #14, Vacation #9, #22 and #23.
+describe("a Goal's Transactions (D-255)", () => {
+	test.each([
+		["Emergency fund", "emergencyFund", [3, 14]],
+		["Vacation", "vacation", [9, 22, 23]],
+	] as const)("%s selects its rows", async (_name, key, rows) => {
+		expect(await goldenRows({ goal: golden.goal(key) })).toEqual(rows);
+	});
+
+	test("another user's Goal id selects nothing, and none of their rows", async () => {
+		expect(await goldenRows({ goal: mirror.goal("vacation") })).toEqual([]);
+	});
+
+	test("combines with the other fields (FIL-1)", async () => {
+		const goal = golden.goal("vacation");
+		expect(await goldenRows({ goal, from: "2026-10-01" })).toEqual([22, 23]);
+		expect(await goldenRows({ goal, type: ["goal_withdrawal"] })).toEqual([23]);
+		expect(await goldenRows({ goal, minMinor: 300000 })).toEqual([9, 22]);
+		expect(await goldenRows({ goal, src: "subscription" })).toEqual([]);
+		expect(await goldenRows({ goal, cat: ["food"] })).toEqual([]);
+		// A search reads the payee, description and note, never the Goal's name.
+		expect(await goldenRows({ goal, q: "vacation" })).toEqual([]);
+		expect(await goldenRows({ goal, q: "1,000.00" })).toEqual([23]);
 	});
 });
 
@@ -453,7 +495,13 @@ function drawFilters(count: number): TransactionFilter[] {
 		}
 		if (g.chance(0.3)) filter.type = g.subset(TXN_TYPES);
 		if (g.chance(0.3)) filter.cat = g.subset(CATEGORY_KEYS);
-		if (g.chance(0.05)) filter.goal = randomUUID();
+		if (g.chance(0.15)) {
+			filter.goal = g.pick([
+				mirror.goal("vacation"),
+				mirror.goal("emergencyFund"),
+				randomUUID(),
+			]);
+		}
 		if (g.chance(0.05)) filter.sub = randomUUID();
 		if (g.chance(0.3)) filter.src = g.pick(SOURCES);
 		if (g.chance(0.3)) filter.minMinor = g.pick(AMOUNTS);
@@ -633,12 +681,15 @@ describe("case folding agrees between SQL and the browser", () => {
 
 // AC-F03-17
 describe("SQL and matchesFilter agree", () => {
-	const filters = [
-		...CHECKS.map(([, query]) => filterOf(query)),
-		...drawFilters(400),
-	];
-
 	test("on every golden check and 400 drawn filters, row for row", async () => {
+		const filters = [
+			...CHECKS.map(([, query]) => filterOf(query)),
+			...drawFilters(400),
+		];
+		// The drawn filters reach the mirror user's own Goals, not only unknown ids.
+		expect(filters.some(({ goal }) => goal === mirror.goal("vacation"))).toBe(
+			true,
+		);
 		const rows: { id: string; row: MatchableRow }[] = [
 			...mirror.rows.map((row) => ({ id: row.id, row })),
 			...EDGES.map((row) => ({ id: row.id, row })),
@@ -687,7 +738,7 @@ describe("SQL and matchesFilter agree", () => {
 	});
 
 	test("the drawn filters reach every field and select none, some and many rows", async () => {
-		const drawn = filters.slice(CHECKS.length);
+		const drawn = drawFilters(400);
 		const fields = [
 			"from",
 			"to",
@@ -717,7 +768,7 @@ describe("SQL and matchesFilter agree", () => {
 describe("plans", () => {
 	async function plan(filter: TransactionFilter, order = sql``): Promise<string> {
 		return withUser(asUser(golden.userId), "read", async (tx) => {
-			// Golden's 22 rows are too few for the planner to prefer an index on its own.
+			// Golden's 27 rows are too few for the planner to prefer an index on its own.
 			await tx.execute(sql`SET LOCAL enable_seqscan = off`);
 			const result = await tx.execute<{ "QUERY PLAN": string }>(
 				sql`EXPLAIN SELECT id FROM app.transactions WHERE ${filterSql(filter, "INR")} ${order}`,

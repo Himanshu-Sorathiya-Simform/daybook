@@ -13,7 +13,14 @@ import type { Tx } from "../with-user";
 import { type Cursor, decodeCursor, encodeCursor, type Travel } from "./cursor";
 import { filterSql } from "./filter";
 import { readRow, ROW_JSON, type RowJson } from "./row";
-import { GROUP_JSON, PAYEE_KEY, PAYEE_LABEL, WEIGHT } from "./totals";
+import {
+	CATEGORY_KEY,
+	CATEGORY_LABEL,
+	GROUP_JSON,
+	PAYEE_KEY,
+	PAYEE_LABEL,
+	WEIGHT,
+} from "./totals";
 import type { GroupTotal, TransactionPage } from "@/lib/transactions/answers";
 
 export type { GroupTotal, TransactionPage } from "@/lib/transactions/answers";
@@ -81,8 +88,8 @@ function rankedStatement(
 	limit: number,
 	cursor: Cursor | undefined,
 ): SQL {
-	const key = group === "category" ? sql`category` : PAYEE_KEY;
-	const label = group === "payee" ? PAYEE_LABEL : sql`NULL::text`;
+	const key = group === "category" ? CATEGORY_KEY : PAYEE_KEY;
+	const label = group === "category" ? CATEGORY_LABEL : PAYEE_LABEL;
 	let after = sql`true`;
 	if (cursor) {
 		const rank = sql`(SELECT rank FROM g WHERE key = ${cursor.groupKey})`;

@@ -7,7 +7,7 @@ import {
 	createWindowIssues,
 	subscriptionCreateSchema,
 } from "@/lib/subscriptions/schemas";
-import { ApiError, fromZodError } from "../../api/errors";
+import { ApiError, fromZodError, refuseIssues } from "../../api/errors";
 import type { ProfiledContext } from "../context";
 import { lockCurrency } from "../currency";
 import type { Tx } from "../with-user";
@@ -65,15 +65,12 @@ export async function createSubscription(
 		};
 	if (body.currency !== currency) throw new ApiError("currency_mismatch");
 
-	const issues = createWindowIssues(body, {
-		now: ctx.now,
-		timezone: ctx.profile.timezone,
-	});
-	if (issues.length > 0) {
-		const fields: Record<string, string> = {};
-		for (const issue of issues) fields[issue.path.join(".")] ??= issue.message;
-		throw new ApiError("validation_failed", { fields });
-	}
+	refuseIssues(
+		createWindowIssues(body, {
+			now: ctx.now,
+			timezone: ctx.profile.timezone,
+		}),
+	);
 
 	const recordingDate = recordingDateOf({
 		createdAt: body.createdAt,

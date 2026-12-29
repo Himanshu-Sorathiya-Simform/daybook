@@ -19,7 +19,7 @@ test("the sheet's draft counts its rows, and Show writes it as one history entry
 	page,
 }) => {
 	await userWithGolden(page);
-	await expect(rows(page)).toHaveCount(22);
+	await expect(rows(page)).toHaveCount(27);
 	await page.getByRole("button", { name: /^Filters/ }).click();
 	await toggle(page, "Type", /^Income/).click();
 

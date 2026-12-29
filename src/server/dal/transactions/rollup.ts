@@ -5,6 +5,8 @@ import type { Profile, ProfiledContext } from "../context";
 import type { Tx } from "../with-user";
 import { filterSql } from "./filter";
 import {
+	CATEGORY_KEY,
+	CATEGORY_LABEL,
 	PAYEE_KEY,
 	PAYEE_LABEL,
 	readTotals,
@@ -20,7 +22,8 @@ export type RollupBy =
 
 export type RollupRequest = { filter: TransactionFilter; by: RollupBy };
 
-/** One group's totals. `label` names a payee group; it is null for every other kind. */
+/** One group's totals. `label` names a payee or Goal group; it is null for every other
+ * kind. */
 export type RollupGroup = Totals & { key: string; label: string | null };
 
 /** The earliest and latest `occurredOn` of the filter's rows, or null without rows. */
@@ -42,13 +45,14 @@ const ISO_WEEK_START: Record<Profile["weekStart"], number> = {
 	sunday: 7,
 };
 
-/** A group's key (D-473): the category key, the lowercased payee (BR-F03-55), the date, the
+/** A group's key (D-473): the category key or the lowercased payee, or `goal:<goalId>` for a Goal
+ * row under either (BR-F03-55), the date, the
  * date of the week's first day by the profile's week start, or the month as `YYYY-MM`. Every
  * kind is grouped by `occurredOn`, never the UTC instant (TIME-2). */
 function groupKey(by: RollupBy, ctx: ProfiledContext): SQL {
 	switch (by) {
 		case "category":
-			return sql`category`;
+			return CATEGORY_KEY;
 		case "payee":
 			return PAYEE_KEY;
 		case "day":
@@ -60,6 +64,12 @@ function groupKey(by: RollupBy, ctx: ProfiledContext): SQL {
 		default:
 			return sql`to_char(occurred_on, 'YYYY-MM')`;
 	}
+}
+
+/** A group's label: a payee's or a Goal's name; null for every other kind. */
+function labelOf(by: RollupBy): SQL {
+	if (by === "category") return CATEGORY_LABEL;
+	return by === "payee" ? PAYEE_LABEL : sql`NULL::text`;
 }
 
 /** One request as a scalar subquery returning JSON. */
@@ -74,7 +84,7 @@ function requestSql(request: RollupRequest, ctx: ProfiledContext): SQL {
 			FROM app.transactions WHERE ${where})`;
 	}
 	const byWeight = request.by === "category" || request.by === "payee";
-	const label = request.by === "payee" ? PAYEE_LABEL : sql`NULL::text`;
+	const label = labelOf(request.by);
 	// Category and payee groups run largest weight first, the list's group order; dates run
 	// oldest first. Keys compare by code point on any server (D-472).
 	const order =

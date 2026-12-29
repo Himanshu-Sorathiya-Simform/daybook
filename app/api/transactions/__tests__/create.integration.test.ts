@@ -76,6 +76,7 @@ test("creates the row: 201 with the row and the profile currency", async () => {
 			occurredOn: "2026-11-02",
 			category: "food",
 			goalId: null,
+			goal: null,
 			payee: "Chai Point",
 			description: null,
 			note: null,
@@ -437,7 +438,7 @@ describe("a key reused (BR-P2-18, D-432)", () => {
 	});
 });
 
-describe("a Goal Transaction, before Goals exist (D-483)", () => {
+describe("a Goal Transaction (BR-F03-13, BR-F03-14)", () => {
 	const goal = (fields: Record<string, unknown> = {}) =>
 		body({
 			type: "goal_contribution",
@@ -448,7 +449,7 @@ describe("a Goal Transaction, before Goals exist (D-483)", () => {
 		});
 
 	test.each(["goal_contribution", "goal_withdrawal"])(
-		"a %s gets 422 parent_missing on goalId",
+		"a %s of a Goal the user does not have gets 422 parent_missing on goalId",
 		async (type) => {
 			const input = goal({ type });
 			const { status, body: answer } = await post(input);

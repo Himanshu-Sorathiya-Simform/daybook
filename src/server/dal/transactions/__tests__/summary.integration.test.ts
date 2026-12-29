@@ -12,7 +12,7 @@ import { transactionSummary } from "../summary";
 import type { Tx } from "../../with-user";
 import { addExpense, asUser, goldenContext } from "./helpers";
 
-/** `transactionSummary` (BR-F03-41, BR-F03-58, D-480) on golden's M1 rows, through the
+/** `transactionSummary` (BR-F03-41, BR-F03-58, D-480) on golden's rows, through the
  * runtime role and RLS. Its endpoint's own test covers HTTP. */
 
 let owner: Client;
@@ -51,16 +51,16 @@ test("a Subscription's charges: Netflix's two are Out 1,298.00", async () => {
 	});
 });
 
-// AC-F03-39; golden: section 5's summary breakdowns for check A. At M1 To Goals is 0, since the
-// Goal rows are not loaded (D-465).
+// AC-F03-39; golden: section 5's summary breakdowns for check A. Goal rows count and
+// add to To Goals, and never enter a breakdown.
 test("check A by category and payee matches section 5, in one statement", async () => {
 	const { result, statements } = await summarize(OCTOBER, ["category", "payee"]);
 	expect(statements).toBe(1);
 	expect(result).toEqual({
-		count: 11,
+		count: 14,
 		incomeMinor: 8500000,
 		spendingMinor: 3116800,
-		toGoalsMinor: 0,
+		toGoalsMinor: 700000,
 		firstOn: "2026-10-01",
 		lastOn: "2026-10-31",
 		byCategory: [
@@ -96,7 +96,7 @@ test("without by, the answer has neither breakdown", async () => {
 	const { result } = await summarize(OCTOBER);
 	expect(result).not.toHaveProperty("byCategory");
 	expect(result).not.toHaveProperty("byPayee");
-	expect(result.count).toBe(11);
+	expect(result.count).toBe(14);
 });
 
 test("one breakdown alone, in the order asked", async () => {

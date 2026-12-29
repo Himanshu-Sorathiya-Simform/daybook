@@ -11,7 +11,7 @@ import type { Tx } from "../../with-user";
 import { facetCounts } from "../facets";
 import { addExpense, asUser, goldenContext } from "./helpers";
 
-/** `facetCounts` (BR-F03-59) on golden's 22 M1 rows, through the runtime role and RLS. */
+/** `facetCounts` (BR-F03-59) on golden's rows, through the runtime role and RLS. */
 
 let owner: Client;
 let golden: LoadedGolden;
@@ -54,7 +54,7 @@ const OCTOBER = { from: "2026-10-01", to: "2026-10-31" } as const;
 
 describe("check B", () => {
 	// AC-F03-40; golden: section 5's filter counts for check B, October and food. Goal rows have
-	// no category, so the M1 rows give the same counts.
+	// no category, so none is counted.
 	test("matches section 5's table, every option present", async () => {
 		const { result } = await facets({ ...OCTOBER, cat: ["food"] });
 		expect(result).toEqual({
@@ -93,7 +93,13 @@ describe("each field ignores only its own filter", () => {
 	test("a type filter narrows every other field but not the type counts", async () => {
 		const { result } = await facets({ type: ["refund"] });
 		expect(result.type).toEqual(
-			zeros(TXN_TYPES, { income: 3, expense: 18, refund: 1 }),
+			zeros(TXN_TYPES, {
+				income: 3,
+				expense: 18,
+				refund: 1,
+				goal_contribution: 4,
+				goal_withdrawal: 1,
+			}),
 		);
 		expect(result.category).toEqual(zeros(CATEGORY_KEYS, { shopping: 1 }));
 		expect(result.source).toEqual({ manual: 1, subscription: 0 });
@@ -107,28 +113,34 @@ describe("each field ignores only its own filter", () => {
 		});
 	});
 
-	// golden check A at M1: 11 rows, 3 of them charges (#12, #16, #20).
+	// golden check A: 14 rows, 3 of them charges (#12, #16, #20).
 	test("a date range narrows every other field but not the date counts", async () => {
 		const { result } = await facets(OCTOBER);
-		expect(result.source).toEqual({ manual: 8, subscription: 3 });
+		expect(result.source).toEqual({ manual: 11, subscription: 3 });
 		expect(result.type).toEqual(
-			zeros(TXN_TYPES, { income: 1, expense: 9, refund: 1 }),
+			zeros(TXN_TYPES, {
+				income: 1,
+				expense: 9,
+				refund: 1,
+				goal_contribution: 2,
+				goal_withdrawal: 1,
+			}),
 		);
-		// All time: September 9, October 11, November 2 (#26, #27).
+		// All time: September 11, October 14, November 2 (#26, #27).
 		expect(result.date).toEqual({
-			all: 22,
+			all: 27,
 			this_month: 2,
-			last_month: 11,
-			last_3_months: 22,
-			year_to_date: 22,
-			last_12_months: 22,
+			last_month: 14,
+			last_3_months: 27,
+			year_to_date: 27,
+			last_12_months: 27,
 		});
 	});
 
 	// golden: the charges are #1, #5, #7, #12, #16, #20 and #27.
 	test("a source filter narrows every other field but not the source counts", async () => {
 		const { result } = await facets({ src: "subscription" });
-		expect(result.source).toEqual({ manual: 15, subscription: 7 });
+		expect(result.source).toEqual({ manual: 20, subscription: 7 });
 		expect(result.category).toEqual(
 			zeros(CATEGORY_KEYS, { housing: 3, entertainment: 3, health: 1 }),
 		);
@@ -154,16 +166,16 @@ describe("each field ignores only its own filter", () => {
 
 describe("dates", () => {
 	test("count each preset from today in the profile's zone (TIME-5)", async () => {
-		// On 15 October, this month is October (11 rows) and last month September (9). Year to
-		// date ends on the 15th, before #24 (19 October) and #25 (31 October).
+		// On 15 October, this month is October (14 rows) and last month September (11). Year to
+		// date ends on the 15th, before #23 (18 October), #24 (19 October) and #25 (31 October).
 		const { result } = await facets({}, "2026-10-15");
 		expect(result.date).toEqual({
-			all: 22,
-			this_month: 11,
-			last_month: 9,
-			last_3_months: 20,
-			year_to_date: 18,
-			last_12_months: 20,
+			all: 27,
+			this_month: 14,
+			last_month: 11,
+			last_3_months: 25,
+			year_to_date: 22,
+			last_12_months: 25,
 		});
 	});
 
@@ -179,10 +191,20 @@ test("an empty filter counts every row once per field", async () => {
 	const { result } = await facets({});
 	const sum = (counts: Record<string, number>) =>
 		Object.values(counts).reduce((total, count) => total + count, 0);
-	expect(sum(result.type)).toBe(22);
+	expect(sum(result.type)).toBe(27);
+	// The five Goal rows have no category, so they count under none.
 	expect(sum(result.category)).toBe(22);
-	expect(sum(result.source)).toBe(22);
-	expect(result.date.all).toBe(22);
+	expect(sum(result.source)).toBe(27);
+	expect(result.date.all).toBe(27);
+});
+
+// golden: Goals; the Emergency fund holds #3 (September) and #14 (October).
+test("a filter that selects only Goal rows counts no category", async () => {
+	const { result } = await facets({ goal: golden.goal("emergencyFund") });
+	expect(result.category).toEqual(zeros(CATEGORY_KEYS, {}));
+	expect(result.type).toEqual(zeros(TXN_TYPES, { goal_contribution: 2 }));
+	expect(result.source).toEqual({ manual: 2, subscription: 0 });
+	expect(result.date).toMatchObject({ all: 2, last_month: 1 });
 });
 
 test("a filter that selects nothing gives every option at zero", async () => {

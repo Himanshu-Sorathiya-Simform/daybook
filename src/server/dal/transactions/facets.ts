@@ -14,11 +14,12 @@ import type { ProfiledContext } from "../context";
 import type { Tx } from "../with-user";
 import { filterSql, withoutFields } from "./filter";
 
-/** Counts per value of `column` over the rows `where` selects, as a JSON object of text. */
+/** Counts per value of `column` over the rows `where` selects, as a JSON object of text. A row
+ * without a value, such as a Goal row's category, counts under none. */
 const countsBy = (column: string, where: SQL) =>
 	sql`(SELECT coalesce(json_object_agg(value, n), '{}'::json) FROM (
 		SELECT ${sql.raw(column)} AS value, count(*)::text AS n
-		FROM app.transactions WHERE ${where} GROUP BY 1) AS c)`;
+		FROM app.transactions WHERE ${where} AND ${sql.raw(column)} IS NOT NULL GROUP BY 1) AS c)`;
 
 /** Every option with its count, zero when no row has it. */
 function counted<K extends string>(

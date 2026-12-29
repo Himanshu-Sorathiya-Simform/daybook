@@ -8,11 +8,12 @@ import {
 import type { MonthView } from "@/lib/budgets/view";
 import type { CurrencyCode } from "@/lib/currency";
 import { compareCodeUnits } from "@/lib/compare";
+import type { GoalItem } from "@/lib/goals/answers";
 import type { NextRenewal } from "@/lib/subscriptions/answers";
 import type { GroupTotal } from "@/lib/transactions/answers";
 import type { Transaction } from "@/lib/transactions/model";
 
-import type { DashboardAnswer } from "./answers";
+import type { DashboardAnswer, DashboardGoal } from "./answers";
 import {
 	budgetCounts,
 	changeTenths,
@@ -44,6 +45,8 @@ export type DashboardInput = {
 		count: number;
 		upcoming: NextRenewal[];
 	};
+	/** Every Goal, in the Goals page's order (BR-F06-35). */
+	goals: readonly GoalItem[];
 	recent: { items: Transaction[]; groups: GroupTotal[] };
 	accountEmpty: boolean;
 };
@@ -61,9 +64,30 @@ export type GroupFigures = {
 	spendingMinor: number;
 };
 
+/** The Goals the widget shows (BR-F08-13). */
+const GOALS_SHOWN = 4;
+
+/** The first active Goals, with the fields the widget needs. */
+function widgetGoals(goals: readonly GoalItem[]): DashboardGoal[] {
+	return goals
+		.filter((goal) => goal.state === "active")
+		.slice(0, GOALS_SHOWN)
+		.map((goal) => ({
+			id: goal.id,
+			name: goal.name,
+			targetMinor: goal.targetMinor,
+			targetDate: goal.targetDate,
+			progressMinor: goal.progressMinor,
+			percentTenths: goal.percentTenths,
+			requiredMonthlyMinor: goal.requiredMonthlyMinor,
+			requiredStatus: goal.requiredStatus,
+			locked: goal.locked,
+		}));
+}
+
 /** The dashboard's answer (F08 section 15): every figure from the owning functions' results,
- * with the comparisons and series the page needs worked out once, here. Goals and the portfolio
- * are placeholders until F06 and F07 are built (D-640). */
+ * with the comparisons and series the page needs worked out once, here. The portfolio is a
+ * placeholder until F07 is built (D-640). */
 export function buildDashboard(input: DashboardInput): DashboardAnswer {
 	const { month, totals, budgets } = input;
 	const current = input.today.slice(0, 7);
@@ -142,8 +166,7 @@ export function buildDashboard(input: DashboardInput): DashboardAnswer {
 			incomeMinor: incomeIn(each),
 			outMinor: spentIn(each),
 		})),
-		// TODO(F06): goalProgress's Goals, with each Goal's lock.
-		goals: [],
+		goals: widgetGoals(input.goals),
 		subscriptions: input.subscriptions,
 		// TODO(F07): loadPortfolio's figures and series.
 		investments: null,

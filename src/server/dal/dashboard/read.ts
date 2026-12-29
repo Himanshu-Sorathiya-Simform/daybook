@@ -6,6 +6,7 @@ import type { TransactionFilter } from "@/lib/transactions/url";
 import { accountEmpty } from "../account-empty";
 import { budgetMonth } from "../budgets/read";
 import type { ProfiledContext } from "../context";
+import { goalProgress } from "../goals/read";
 import { subscriptionSummary } from "../subscriptions/read";
 import { listTransactions } from "../transactions/list";
 import { rollup } from "../transactions/rollup";
@@ -19,8 +20,8 @@ export const RECENT_ROWS = 8;
  * from the owning features' shared functions, in the request's one transaction, so the
  * dashboard, the list and the reports cannot disagree. The statement budget is 8 (BR-F08-04):
  * `rollup` (every Transaction figure, in one), `listTransactions`, `budgetMonth`,
- * `subscriptionSummary` and `accountEmpty` now, and F06's Goals and F07's portfolio when they
- * are built (D-640).
+ * `subscriptionSummary`, `goalProgress` and `accountEmpty` now, and F07's portfolio when it is
+ * built (D-640).
  */
 export async function dashboardData(
 	tx: Tx,
@@ -54,6 +55,7 @@ export async function dashboardData(
 	});
 	const budgets = await budgetMonth(tx, ctx, month);
 	const subscriptions = await subscriptionSummary(tx, ctx);
+	const goals = await goalProgress(tx, ctx);
 	const empty = await accountEmpty(tx);
 
 	return buildDashboard({
@@ -67,6 +69,7 @@ export async function dashboardData(
 		bounds,
 		budgets,
 		subscriptions,
+		goals,
 		recent: { items: recent.items, groups: recent.groups },
 		accountEmpty: empty,
 	});
