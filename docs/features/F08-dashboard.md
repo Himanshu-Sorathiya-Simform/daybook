@@ -156,7 +156,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
 
 - **BR-F08-12** **Income vs expenses** is a grouped bar chart of income and spending for the 12 months ending at M, with negative spending drawn below zero, the month names ("Oct") under the bars, even under a bar below zero, a legend of Income and Spending and, on hover, a tooltip with the month and both figures. It has no value axis (D-654). Its text label is "Income and spending for the last 12 months. View as table for figures." Selecting a bar opens that month's Transactions with the bar's types (`type=income`, or `type=expense,refund`). View as table lists the 12 months with both figures, and is the way to the figures without a pointer.
 - **BR-F08-13** **Goals** shows the first 4 active Goals in the Goals page's order (F06, BR-F06-35; D-688), each with:
-    - a progress bar and percent;
+    - a progress bar and percent, and "₹5,000.00 of ₹30,000.00";
     - the required monthly amount (F06), for example "₹6,250.00 a month to make March";
     - a lock badge, when locked.
 
@@ -191,7 +191,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
 
 **The onboarding panel (D-114, D-282)**
 
-- **BR-F08-19** While the account is empty, one panel replaces the month summary, the view pills and every finance widget. Empty means F15's `accountEmpty` (BR-F15-01): no confirmed Transactions, Budgets, Subscriptions or Goals (Goals count once F06 is built). From M5 the client also requires an empty write queue for those kinds. The portfolio does not count.
+- **BR-F08-19** While the account is empty, one panel replaces the month summary, the view pills and every finance widget. Empty means F15's `accountEmpty` (BR-F15-01): no confirmed Transactions, Budgets, Subscriptions or Goals. From M5 the client also requires an empty write queue for those kinds. The portfolio does not count.
     - **Title and text:** "Welcome to Daybook" with "Add your first Transaction to see your month take shape."
     - **Actions:** Add Transaction (F03's dialog) and Load demo data (F15). Load demo data is left out until F15 is built (D-640).
     - **The rest:** the Investments and Learn widgets still show below it.
