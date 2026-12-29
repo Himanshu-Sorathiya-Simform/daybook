@@ -128,6 +128,39 @@ function requireWholeAmount(
 	throw invalid("money.amountMinor", message, { progressMinor });
 }
 
+/** The money a Complete or an Archive takes out: all the Goal holds, and, when it goes to another
+ * Goal, a contribution that one takes. */
+function requireTakeOut(
+	ctx: ProfiledContext,
+	goal: GoalItem,
+	goals: ReadonlyMap<string, GoalItem>,
+	{ amountMinor, to }: NonNullable<GoalStateBody["takeOut"]>,
+): void {
+	requireWholeAmount(ctx, goal, amountMinor);
+	if (to.kind !== "goal") return;
+	judgeNewRow(
+		ctx,
+		goals,
+		{ type: "goal_contribution", amountMinor, goalId: to.goalId },
+		{ goalId: "money.to.goalId", amountMinor: "money.amountMinor" },
+	);
+}
+
+/** The end time and the amount a Goal keeps in `state` (BR-F06-10). `completedMinor` is what it
+ * held before any money left (D-680). */
+function endingOf(
+	ctx: ProfiledContext,
+	{ createdAt, progressMinor }: GoalItem,
+	{ state, changedAt }: GoalStateBody,
+): Pick<GoalItem, "completedAt" | "completedMinor" | "archivedAt"> {
+	const none = { completedAt: null, completedMinor: null, archivedAt: null };
+	if (state === "active") return none;
+	const ended = endedAt(changedAt, { createdAt, now: ctx.now });
+	return state === "completed" ?
+			{ ...none, completedAt: ended, completedMinor: progressMinor }
+		:	{ ...none, archivedAt: ended };
+}
+
 /** Refuses a transition BR-F06-10's table does not have, a locked Goal's Complete, and a Complete
  * below the target, in that order. */
 function requireTransition(
@@ -146,15 +179,16 @@ function requireTransition(
 /**
  * Complete, Archive or Reopen, with the money that leaves in the same transaction (BR-F06-07 to
  * BR-F06-10, BR-F06-43). The Goal and the one its money goes to are locked together, before
- * either is judged. `completedMinor` is what the Goal held before any money left (D-680).
+ * either is judged.
  */
 async function changeState(
 	tx: Tx,
 	ctx: ProfiledContext,
 	id: string,
 	version: number,
-	{ state, changedAt, takeOut }: GoalStateBody,
+	body: GoalStateBody,
 ): Promise<GoalWritten> {
+	const { state, changedAt, takeOut } = body;
 	const toGoalId = takeOut?.to.kind === "goal" ? takeOut.to.goalId : null;
 	if (toGoalId === id) throw invalid("money.to.goalId", M.sameGoal);
 
@@ -179,32 +213,14 @@ async function changeState(
 	requireVersion(goal, version, currency);
 	requireTransition(ctx, goal, state);
 	if (state === "active") await requireFreeSlot(tx, ctx);
-	if (takeOut) {
-		requireWholeAmount(ctx, goal, takeOut.amountMinor);
-		if (toGoalId !== null) {
-			judgeNewRow(
-				ctx,
-				goals,
-				{
-					type: "goal_contribution",
-					amountMinor: takeOut.amountMinor,
-					goalId: toGoalId,
-				},
-				{ goalId: "money.to.goalId", amountMinor: "money.amountMinor" },
-			);
-		}
-	}
+	if (takeOut) requireTakeOut(ctx, goal, goals, takeOut);
 
-	const ended =
-		state === "active" ? null : (
-			endedAt(changedAt, { createdAt: goal.createdAt, now: ctx.now })
-		);
-	const completed = state === "completed";
+	const ending = endingOf(ctx, goal, body);
 	await tx.execute(
 		sql`UPDATE app.goals SET state = ${state},
-			completed_at = ${completed ? ended : null},
-			completed_minor = ${completed ? goal.progressMinor : null},
-			archived_at = ${state === "archived" ? ended : null},
+			completed_at = ${ending.completedAt},
+			completed_minor = ${ending.completedMinor},
+			archived_at = ${ending.archivedAt},
 			version = version + 1, updated_at = ${ctx.now.toISOString()}
 		WHERE id = ${id}::uuid`,
 	);

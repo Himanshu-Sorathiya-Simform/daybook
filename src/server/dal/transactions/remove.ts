@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "drizzle-orm";
+import type { CurrencyCode } from "@/lib/currency";
 import { isUuid } from "@/lib/ids";
 import { isDueDate } from "@/lib/subscriptions/schedule";
 import type { TransactionDeleteBody } from "@/lib/transactions/schemas";
@@ -13,13 +14,18 @@ import type { Tx } from "../with-user";
 import { versionMismatch } from "./conflict";
 import { getTransaction } from "./get";
 
-/** The versioned delete (step 7): whether a row went. */
-async function deleteRow(tx: Tx, id: string, version: number): Promise<boolean> {
+/** The versioned delete (step 7). When it matches nothing: 409 with the current row, or 404. */
+async function deleteRow(
+	tx: Tx,
+	id: string,
+	version: number,
+	currency: CurrencyCode,
+): Promise<void> {
 	const { rows } = await tx.execute(
 		sql`DELETE FROM app.transactions WHERE id = ${id}::uuid AND version = ${version}
 		RETURNING id`,
 	);
-	return rows.length > 0;
+	if (rows.length === 0) throw await versionMismatch(tx, currency, id);
 }
 
 /**
@@ -30,13 +36,15 @@ async function deleteRow(tx: Tx, id: string, version: number): Promise<boolean> 
  * and the date is one of its due dates with no charge on it. A date that already has its
  * tombstone counts as done and writes nothing, whether or not it is still a due date (a schedule
  * change keeps the tombstones on or before its change date). Anything else is 404, which counts
- * as done too.
+ * as done too, and so is a delete sent without a hint.
  */
 async function tombstoneForGoneCharge(
 	tx: Tx,
 	ctx: ProfiledContext,
-	hint: { subscriptionId: string; dueOn: string },
+	hint: TransactionDeleteBody | undefined,
 ): Promise<void> {
+	if (hint?.subscriptionId === undefined || hint.dueOn === undefined)
+		throw new ApiError("not_found");
 	const found = await lockAndRead(tx, ctx, hint.subscriptionId);
 	if (!found) throw new ApiError("not_found");
 	const { dated } = found;
@@ -75,16 +83,7 @@ export async function deleteTransaction(
 	if (!isUuid(id)) throw new ApiError("not_found");
 	const currency = await lockCurrency(tx);
 	const stored = await getTransaction(tx, id);
-	if (!stored) {
-		if (hint?.subscriptionId !== undefined && hint.dueOn !== undefined) {
-			await tombstoneForGoneCharge(tx, ctx, {
-				subscriptionId: hint.subscriptionId,
-				dueOn: hint.dueOn,
-			});
-			return;
-		}
-		throw new ApiError("not_found");
-	}
+	if (!stored) return tombstoneForGoneCharge(tx, ctx, hint);
 
 	if (stored.goalId !== null) {
 		await checkGoalDelete(tx, ctx, { id, goalId: stored.goalId });
@@ -93,25 +92,15 @@ export async function deleteTransaction(
 			throw await versionMismatch(tx, currency, id);
 	}
 
-	const subscriptionId = stored.subscriptionId;
-	if (subscriptionId === null || stored.dueOn === null) {
-		if (!(await deleteRow(tx, id, version))) {
-			throw await versionMismatch(tx, currency, id);
-		}
-		return;
-	}
+	const { subscriptionId, dueOn } = stored;
+	if (subscriptionId === null || dueOn === null)
+		return deleteRow(tx, id, version, currency);
 
 	if (!(await lockSubscriptionRow(tx, subscriptionId))) {
 		// The Subscription went since the read, and took the link with it.
-		const again = await getTransaction(tx, id);
-		if (!again) return;
-		if (!(await deleteRow(tx, id, version))) {
-			throw await versionMismatch(tx, currency, id);
-		}
+		if (await getTransaction(tx, id)) await deleteRow(tx, id, version, currency);
 		return;
 	}
-	if (!(await deleteRow(tx, id, version))) {
-		throw await versionMismatch(tx, currency, id);
-	}
-	await writeTombstone(tx, ctx, subscriptionId, stored.dueOn);
+	await deleteRow(tx, id, version, currency);
+	await writeTombstone(tx, ctx, subscriptionId, dueOn);
 }

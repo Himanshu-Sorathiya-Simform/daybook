@@ -57,6 +57,23 @@ async function lockRows(tx: Tx, ids: readonly string[]): Promise<Transaction[]> 
 	return rows.map(({ row }) => readRow(row));
 }
 
+/** The locks taken before any Goal's (SRV-7): the profile's, with the currency when a target is put
+ * back, then the limit lock when a Goal becomes active. */
+async function lockForUndo(
+	tx: Tx,
+	ctx: ProfiledContext,
+	previous: Previous,
+): Promise<CurrencyCode> {
+	const sent = isValues(previous) ? previous.currency : undefined;
+	const currency =
+		sent === undefined ?
+			await lockCurrency(tx)
+		:	await requireCurrency(tx, sent);
+	if (isState(previous) && previous.state === "active")
+		await lockGoalLimit(tx, ctx);
+	return currency;
+}
+
 /** Whether the Goal is already as `previous` says, one version on: this Undo was done before. */
 function isUndone(goal: GoalItem, { version, previous }: UndoGoal): boolean {
 	if (previous === null || goal.version !== version + 1) return false;
@@ -76,6 +93,22 @@ function isUndone(goal: GoalItem, { version, previous }: UndoGoal): boolean {
 			|| value === undefined
 			|| goal[field as keyof GoalItem] === value,
 	);
+}
+
+/** 409 unless every row is at the version the client named, and on a Goal that is locked: a row
+ * that moved after `goalsOfRows` read it is on one that is not. */
+function requireUnchanged(
+	rows: readonly Transaction[],
+	named: GoalUndoBody["transactions"],
+	lockedGoals: readonly string[],
+): void {
+	const versions = new Map(named.map((row) => [row.id, row.version]));
+	const unchanged = rows.every(
+		(row) =>
+			versions.get(row.id) === row.version
+			&& (row.goalId === null || lockedGoals.includes(row.goalId)),
+	);
+	if (!unchanged) throw new ApiError("version_conflict");
 }
 
 /**
@@ -180,6 +213,26 @@ function requireRules(
 	}
 }
 
+/** Every Goal the user has once Undo is done: without the one a create made, and with an earlier
+ * state put back. */
+function goalsAfter(
+	all: readonly GoalItem[],
+	goal: GoalItem | undefined,
+	previous: Previous,
+): GoalItem[] {
+	if (previous === null) return all.filter((each) => each !== goal);
+	if (!isState(previous)) return [...all];
+	return all.map((each) => (each === goal ? { ...each, ...previous } : each));
+}
+
+async function deleteRows(tx: Tx, rows: readonly Transaction[]): Promise<void> {
+	if (rows.length === 0) return;
+	await tx.execute(
+		sql`DELETE FROM app.transactions
+		WHERE id = ANY(${idList(rows.map((row) => row.id))})`,
+	);
+}
+
 /** Puts the Goal back, one version on, or deletes the one a create made. Its rows are gone. */
 async function restoreGoal(
 	tx: Tx,
@@ -230,15 +283,9 @@ export async function undoGoalWrite(
 	const parsed = goalUndoSchema.safeParse(input);
 	if (!parsed.success) throw fromZodError(parsed.error);
 	const { transactions: named, goal: undo } = parsed.data;
-	const previous = undo ? undo.previous : null;
-	const sent = isValues(previous) ? previous.currency : undefined;
+	const previous = undo?.previous ?? null;
 
-	const currency: CurrencyCode =
-		sent === undefined ?
-			await lockCurrency(tx)
-		:	await requireCurrency(tx, sent);
-	if (isState(previous) && previous.state === "active")
-		await lockGoalLimit(tx, ctx);
+	const currency = await lockForUndo(tx, ctx, previous);
 	const ids = named.map((row) => row.id);
 	const touched = await goalsOfRows(tx, ids);
 	if (undo) touched.push(undo.id);
@@ -250,33 +297,18 @@ export async function undoGoalWrite(
 		deletedTransactions,
 		currency,
 	});
-	const goal = undo ? all.find(({ id }) => id === undo.id) : undefined;
-	if (undo && !goal && previous !== null) throw goalNotFound();
+	const goal = all.find(({ id }) => id === undo?.id);
+	if (!goal && previous !== null) throw goalNotFound();
 	const done = !undo || !goal || isUndone(goal, undo);
 	if (rows.length === 0 && done) return answer(0);
 
 	if (undo && goal) requireVersion(goal, undo.version, currency);
-	const versions = new Map(named.map((row) => [row.id, row.version]));
-	// A row that moved after `goalsOfRows` read it is on a Goal that is not locked.
-	const changed = (row: Transaction) =>
-		versions.get(row.id) !== row.version
-		|| (row.goalId !== null && !touched.includes(row.goalId));
-	if (rows.some(changed)) throw new ApiError("version_conflict");
+	requireUnchanged(rows, named, touched);
 	requireUndoable(rows, undo);
 	if (undo && goal) await requireReversible(tx, ctx, goal, previous, rows);
-	const after = all
-		.filter((each) => each !== goal || previous !== null)
-		.map((each) =>
-			each === goal && isState(previous) ? { ...each, ...previous } : each,
-		);
-	requireRules(ctx, after, rows);
+	requireRules(ctx, goalsAfter(all, goal, previous), rows);
 
-	if (rows.length > 0) {
-		await tx.execute(
-			sql`DELETE FROM app.transactions
-			WHERE id = ANY(${idList(rows.map((row) => row.id))})`,
-		);
-	}
+	await deleteRows(tx, rows);
 	if (goal) await restoreGoal(tx, ctx, goal, previous);
 	return answer(rows.length);
 }

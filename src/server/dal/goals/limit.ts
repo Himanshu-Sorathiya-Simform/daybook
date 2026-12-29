@@ -20,8 +20,9 @@ export async function lockGoalLimit(
 	tx: Tx,
 	ctx: Pick<RequestContext, "user">,
 ): Promise<void> {
+	const lockKey = `${ctx.user.id}:${CODE}`;
 	await tx.execute(
-		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${ctx.user.id}:${CODE}`}, 0))`,
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`,
 	);
 }
 
