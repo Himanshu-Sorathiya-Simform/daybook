@@ -39,3 +39,15 @@ export function requiredLine(
 		return null;
 	return `${moneyOf(requiredMonthlyMinor, f)} a month to make ${targetMonthName(monthOf(targetDate), f)}`;
 }
+
+/** "This is more than your unallocated savings of ₹89,363.00. You can still save it." when
+ * `addedMinor` is more than is unallocated, else `null` (BR-F06-17). It never blocks. Less than
+ * nothing unallocated reads as 0.00. */
+export function overSavingText(
+	addedMinor: number,
+	unallocatedMinor: number,
+	f: Formats,
+): string | null {
+	if (addedMinor <= 0 || addedMinor <= unallocatedMinor) return null;
+	return `This is more than your unallocated savings of ${moneyOf(Math.max(0, unallocatedMinor), f)}. You can still save it.`;
+}

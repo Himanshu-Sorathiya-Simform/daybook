@@ -2,6 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay } from "msw";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { AppProviders } from "@/components/app/AppProviders";
@@ -36,15 +37,18 @@ function show(
 	{
 		answer = () => ok(pageOf(VACATION)),
 		isDocked = true,
+		notice,
 	}: {
 		answer?: (path: string) => Response | Promise<Response>;
 		isDocked?: boolean;
+		notice?: ReactNode;
 	} = {},
 ) {
 	const reads = route(network, "get", "/api/transactions", (request) =>
 		answer(request.path),
 	);
 	const onClose = vi.fn();
+	const onEdit = vi.fn();
 	const items = goal ? [goal] : GOLDEN_GOAL_LIST.items;
 	render(
 		<AppProviders
@@ -56,11 +60,13 @@ function show(
 				list={{ ...GOLDEN_GOAL_LIST, items }}
 				selected={goal?.id ?? null}
 				formats={GOLDEN_FORMATS}
+				notice={notice}
+				onEdit={onEdit}
 				onClose={onClose}
 			/>
 		</AppProviders>,
 	);
-	return { reads, onClose, user: userEvent.setup() };
+	return { reads, onClose, onEdit, user: userEvent.setup() };
 }
 
 const panel = () => screen.getByRole("complementary", { name: "Goal" });
@@ -127,15 +133,20 @@ describe("golden Vacation", () => {
 		]);
 	});
 
-	test("its buttons are Close details and View as table, and the hint names only Esc", async () => {
+	test("its buttons, in order, and the hint names the keys that act", async () => {
 		const { onClose, user } = show(goalItem("vacation"));
 		await screen.findByRole("img");
 		expect(
 			within(panel())
 				.getAllByRole("button")
 				.map((each) => each.getAttribute("aria-label") ?? each.textContent),
-		).toEqual(["Close details", "View as table"]);
-		expect(within(panel()).getByText("Esc to close")).toBeVisible();
+		).toEqual([
+			"Close details",
+			"Change the date or target",
+			"View as table",
+			"Edit",
+		]);
+		expect(within(panel()).getByText("E to edit · Esc to close")).toBeVisible();
 		await user.click(screen.getByRole("button", { name: "Close details" }));
 		expect(onClose).toHaveBeenCalledOnce();
 	});
@@ -146,6 +157,72 @@ describe("golden Vacation", () => {
 		expect(
 			screen.getByRole("link", { name: "See 3 Transactions" }),
 		).toHaveAttribute("href", `/transactions?goal=${goalItem("vacation").id}`);
+	});
+});
+
+describe("what it offers (BR-F06-23, D-707)", () => {
+	const button = (name: string) => screen.queryByRole("button", { name });
+
+	test("Edit opens the form on the Goal, and the plan's button on its date", async () => {
+		const goal = goalItem("vacation");
+		const { onEdit, user } = show(goal);
+		await user.click(button("Edit")!);
+		expect(onEdit).toHaveBeenLastCalledWith(goal, false);
+		await user.click(button("Change the date or target")!);
+		expect(onEdit).toHaveBeenLastCalledWith(goal, true);
+	});
+
+	test("Set a date without one, and Choose a new date once it passed", async () => {
+		const fund = goalItem("emergencyFund");
+		const { onEdit, user } = show(fund);
+		await user.click(button("Set a date")!);
+		expect(onEdit).toHaveBeenLastCalledWith(fund, true);
+	});
+
+	test("Choose a new date", async () => {
+		const goal = goalItem("vacation", { record: { targetDate: "2026-10-31" } });
+		const { onEdit, user } = show(goal);
+		await user.click(button("Choose a new date")!);
+		expect(onEdit).toHaveBeenLastCalledWith(goal, true);
+	});
+
+	test.each([
+		["locked", goalItem("vacation", { item: { locked: true } })],
+		[
+			"completed",
+			goalItem("vacation", {
+				record: {
+					state: "completed",
+					completedAt: "2026-06-20T06:00:00.000Z",
+					completedMinor: 3000000,
+				},
+			}),
+		],
+		[
+			"archived",
+			goalItem("vacation", {
+				record: {
+					state: "archived",
+					archivedAt: "2026-07-04T06:00:00.000Z",
+				},
+			}),
+		],
+	])("a %s Goal can't be edited, and its hint says only Esc", (_name, goal) => {
+		show(goal);
+		expect(button("Edit")).toBeNull();
+		expect(button("Change the date or target")).toBeNull();
+		expect(within(panel()).getByText("Esc to close")).toBeVisible();
+	});
+
+	test("the notice sits between the amount and the plan", () => {
+		show(goalItem("vacation"), { notice: <p>Vacation saved.</p> });
+		const notice = within(panel()).getByText("Vacation saved.");
+		const follows = (text: RegExp) =>
+			notice.compareDocumentPosition(within(panel()).getByText(text));
+		expect(follows(/^of ₹30,000\.00/)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+		expect(follows(/^You're adding about/)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
 	});
 });
 

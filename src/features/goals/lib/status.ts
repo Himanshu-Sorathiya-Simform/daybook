@@ -5,13 +5,14 @@ import type { GoalItem } from "@/lib/goals/answers";
 import { averagedMonths, createdMonth } from "@/lib/goals/figures";
 import { type GoalFormats, requiredLine } from "@/lib/goals/labels";
 import { PROJECTION_MONTHS } from "@/lib/goals/model";
+import { PLAN_ACTIONS } from "./messages";
 
 /** What the button beside a status does. */
 export type StatusAction = "complete" | "newDate";
 
 export const STATUS_ACTION_LABELS = {
 	complete: "Mark as completed",
-	newDate: "Choose a new date",
+	newDate: PLAN_ACTIONS.newDate,
 } as const satisfies Record<StatusAction, string>;
 
 /** How a Goal is doing, in words (BR-F06-34): `lead` is the emphasized start and `rest` what

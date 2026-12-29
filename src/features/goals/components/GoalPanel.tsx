@@ -1,8 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { DockedPanel } from "@/components/surfaces/DockedPanel";
 import { Drawer } from "@/components/surfaces/Drawer";
-import type { GoalList } from "@/lib/goals/answers";
+import type { GoalItem, GoalList } from "@/lib/goals/answers";
 import type { GoalFormats } from "@/lib/goals/labels";
 import { PANEL_TEXT } from "../lib/messages";
 import { GoalDetail } from "./GoalDetail";
@@ -15,6 +17,10 @@ export type GoalPanelProps = {
 	/** The selected Goal's id, or `null`. */
 	selected: string | null;
 	formats: GoalFormats;
+	/** The Undo notice, when it is about the selected Goal. */
+	notice?: ReactNode;
+	/** Opens Edit on the selected Goal, on its date when `atDate`. */
+	onEdit: (goal: GoalItem, atDate: boolean) => void;
 	/** Clears the selection: Close details, and the drawer's Escape and scrim. */
 	onClose: () => void;
 };
@@ -29,6 +35,8 @@ export function GoalPanel({
 	list,
 	selected,
 	formats,
+	notice,
+	onEdit,
 	onClose,
 }: Readonly<GoalPanelProps>) {
 	const goal = list.items.find((each) => each.id === selected);
@@ -38,6 +46,8 @@ export function GoalPanel({
 			goal={goal}
 			formats={formats}
 			limit={list.summary.limit}
+			notice={notice}
+			onEdit={(atDate) => onEdit(goal, atDate)}
 			onClose={onClose}
 		/>
 	);

@@ -39,6 +39,8 @@ export type DatePickerProps = {
 	/** The field's error. It replaces the hint and is read out with the button. */
 	error?: string | undefined;
 	isDisabled?: boolean;
+	/** The button takes the focus when it first shows. */
+	autoFocus?: boolean;
 	className?: string;
 };
 
@@ -67,6 +69,7 @@ export function DatePicker({
 	hint,
 	error,
 	isDisabled = false,
+	autoFocus = false,
 	className,
 }: Readonly<DatePickerProps>) {
 	const id = useId();
@@ -87,6 +90,7 @@ export function DatePicker({
 			>
 				<AriaButton
 					isDisabled={isDisabled}
+					autoFocus={autoFocus}
 					aria-labelledby={`${id}-label ${id}-value`}
 					{...(error ? { "data-invalid": true } : {})}
 					{...(message ? { "aria-describedby": `${id}-message` } : {})}

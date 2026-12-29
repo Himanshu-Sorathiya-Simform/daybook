@@ -1,3 +1,6 @@
+import { Plus } from "lucide-react";
+
+import { Button } from "@/components/actions/Button";
 import { Segmented } from "@/components/forms/Segmented";
 import { choiceOf } from "@/lib/device-cookies";
 import { PAGE_TEXT } from "../lib/messages";
@@ -13,10 +16,12 @@ export type GoalsHeaderProps = {
 	onViewChange: (view: GoalsView) => void;
 	/** Whether "Show Goals as" shows: only with an active Goal to draw. */
 	hasSwitch: boolean;
+	/** Opens New Goal, or `null` until the Goals have loaded, which the form reads. */
+	onAdd: (() => void) | null;
 };
 
-/** The page's header (BR-F06-22): the title, the active count, "as of" while offline, and
- * "Show Goals as" with List and Timeline. CSS hides the switch below 768 px, where only the List
+/** The page's header (BR-F06-22): the title, the active count, "as of" while offline,
+ * "Show Goals as" with List and Timeline, and New Goal, an icon button below 768 px. CSS hides the switch below 768 px, where only the List
  * shows, so the server draws the final header (D-629). */
 export function GoalsHeader({
 	count,
@@ -24,6 +29,7 @@ export function GoalsHeader({
 	view,
 	onViewChange,
 	hasSwitch,
+	onAdd,
 }: Readonly<GoalsHeaderProps>) {
 	return (
 		<div className="flex min-h-9.5 flex-wrap items-center gap-3 max-md:min-h-11">
@@ -47,6 +53,17 @@ export function GoalsHeader({
 						onViewChange(choiceOf(next, GOAL_VIEWS, "list"))
 					}
 				/>
+			)}
+			{onAdd && (
+				<Button
+					icon={Plus}
+					onPress={onAdd}
+					data-add-goal=""
+					className="max-md:w-11 max-md:justify-center max-md:px-0"
+				>
+					{/* An icon alone below 768 px; the name stays for screen readers. */}
+					<span className="max-md:sr-only">{PAGE_TEXT.add}</span>
+				</Button>
 			)}
 		</div>
 	);

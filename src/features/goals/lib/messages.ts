@@ -9,6 +9,7 @@ export const PAGE_TEXT = {
 	emptyBody: "Save toward a trip, a car or an emergency fund.",
 	noActive: "No active Goals.",
 	noActiveBody: "Reopen one below, or start a new one.",
+	add: "New Goal",
 	viewLabel: "Show Goals as",
 	viewNames: { list: "List", timeline: "Timeline" },
 } as const;
@@ -51,7 +52,7 @@ export const PANEL_TEXT = {
 		"Money you haven't set aside is your unallocated savings.",
 	],
 	selectHint: "Select a Goal to see its progress. Up and down arrows move.",
-	keysHint: "Esc to close",
+	edit: "Edit",
 	moneyTitle: "Money in and out",
 	moneyLoading: "Loading money in and out",
 	added: "Added",
@@ -81,3 +82,46 @@ export const TIMELINE_KEY = [
 	"Mark: your date",
 	"Line: today",
 ] as const;
+
+/** The Goal form's own words (BR-F06-27). */
+export const FORM_TEXT = {
+	addTitle: "New Goal",
+	editTitle: (name: string) => `Edit ${name}`,
+	create: "Create Goal",
+	save: "Save changes",
+	cancel: "Cancel",
+	offline: "You are offline. Connect to save.",
+	newName: "What are you saving for?",
+	name: "Name",
+	namePlaceholder: "Vacation, car, emergency fund…",
+	suggested: "Icon and color are suggested from the name.",
+	changeLook: "Change icon and color",
+	icon: "Icon",
+	color: "Color",
+	target: "Target",
+	plan: "How do you want to plan it?",
+	plans: {
+		date: "By a date",
+		amount: "By a monthly amount",
+		none: "No plan",
+	},
+	/** On phones, where the longer name does not fit. */
+	amountShort: "By amount",
+	reachBy: "Reach it by",
+	monthly: "I can save each month",
+	opening: "Already saved some?",
+} as const;
+
+/** What a write that failed says (BR-F06-29, BR-F06-31). */
+export const WRITE_TEXT = {
+	failed: "The Goal could not be saved. Check your connection and try again. Your changes are still here.",
+	undoFailed: "The Goal could not be saved. Check your connection and try again.",
+	undoChanged: "This was changed on another device, so it can't be undone.",
+} as const;
+
+/** What the buttons beside a Goal's plan say (BR-F06-23, step 6). */
+export const PLAN_ACTIONS = {
+	setDate: "Set a date",
+	changeDate: "Change the date or target",
+	newDate: "Choose a new date",
+} as const;

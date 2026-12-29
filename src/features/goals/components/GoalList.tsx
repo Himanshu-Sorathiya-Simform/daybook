@@ -32,6 +32,10 @@ export type GoalListProps = {
 	/** The selected Goal's id, or `null`. Selecting it again clears it. */
 	selected: string | null;
 	onSelect: (id: string | null) => void;
+	/** New Goal, when none is active. */
+	onAdd: () => void;
+	/** "Choose a new date", beside the status of a Goal whose date passed. */
+	onNewDate: (goal: GoalItem) => void;
 	/** What Up and Down do (BR-F06-39). */
 	arrows: RowArrows;
 };
@@ -43,10 +47,11 @@ function Rows({
 	formats,
 	selected,
 	onSelect,
+	onNewDate,
 }: Readonly<
 	{ label: string; goals: readonly GoalItem[] } & Pick<
 		GoalListProps,
-		"formats" | "selected" | "onSelect"
+		"formats" | "selected" | "onSelect" | "onNewDate"
 	>
 >) {
 	return (
@@ -67,6 +72,7 @@ function Rows({
 					key={goal.id}
 					goal={goal}
 					formats={formats}
+					onNewDate={() => onNewDate(goal)}
 				/>
 			))}
 		</AriaGridList>
@@ -86,6 +92,8 @@ export function GoalList({
 	onOpenChange,
 	selected,
 	onSelect,
+	onAdd,
+	onNewDate,
 	arrows,
 }: Readonly<GoalListProps>) {
 	// The rows' holder as state, so the shortcuts listen on it once it is on the page.
@@ -132,6 +140,7 @@ export function GoalList({
 							formats={formats}
 							selected={selected}
 							onSelect={onSelect}
+							onNewDate={onNewDate}
 						/>
 					}
 				</Section>
@@ -139,6 +148,8 @@ export function GoalList({
 					<EmptyState
 						title={PAGE_TEXT.noActive}
 						body={PAGE_TEXT.noActiveBody}
+						action={PAGE_TEXT.add}
+						onAction={onAdd}
 					/>
 				</Section>
 			}
@@ -162,6 +173,7 @@ export function GoalList({
 								formats={formats}
 								selected={selected}
 								onSelect={onSelect}
+								onNewDate={onNewDate}
 							/>
 						</DisclosureGroup>
 					))}

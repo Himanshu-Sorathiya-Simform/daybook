@@ -667,3 +667,15 @@ describe("following its props", () => {
 		expect(day("20 October 2026")).not.toHaveAttribute("aria-disabled");
 	});
 });
+
+test("autoFocus gives the button the focus when it first shows, closed", () => {
+	renderPicker({ autoFocus: true });
+	expect(document.activeElement).toHaveAccessibleName(/^Date/);
+	expect(document.activeElement?.tagName).toBe("BUTTON");
+	expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("without it the focus stays where it was", () => {
+	renderPicker();
+	expect(document.body).toHaveFocus();
+});

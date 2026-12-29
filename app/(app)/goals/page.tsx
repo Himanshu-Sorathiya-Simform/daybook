@@ -42,6 +42,7 @@ export default async function Page() {
 					"list",
 				)}
 				initialWide={isWideValue(jar.get(WIDE_COOKIE)?.value)}
+				firstDayOfWeek={profile.weekStart}
 				locale={{
 					today,
 					currency: profile.currency,

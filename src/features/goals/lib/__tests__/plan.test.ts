@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { goalItem, GOLDEN_FORMATS } from "@/lib/goals/__tests__/fixtures";
 import type { GoalItem } from "@/lib/goals/answers";
-import { goalPlan } from "../plan";
+import { goalPlan, keysHint } from "../plan";
 
 const f = GOLDEN_FORMATS;
 /** The box as it reads. */
@@ -184,4 +184,96 @@ describe("an ended Goal", () => {
 		);
 		expect(archived(0)).toBe("Archived 5 Jul 2026. Nothing is left in it.");
 	});
+});
+
+describe("the button under the plan (BR-F06-23, D-707)", () => {
+	const action = (
+		name: "vacation" | "emergencyFund",
+		options: Parameters<typeof goalItem>[1] = {},
+	) => goalPlan(goalItem(name, options), f, 3)?.action;
+
+	test.each<[string, ReturnType<typeof action>, string | null]>([
+		["behind", action("vacation"), "changeDate"],
+		[
+			"on pace",
+			action("vacation", {
+				money: { recentMonthsMinor: [700000, 700000, 0] },
+			}),
+			null,
+		],
+		[
+			"on time",
+			action("vacation", {
+				money: { progressMinor: 1000000, addedThisMonthMinor: 500000 },
+			}),
+			null,
+		],
+		[
+			"too new, with a date",
+			action("vacation", {
+				record: { createdAt: "2026-11-01T06:00:00.000Z" },
+			}),
+			null,
+		],
+		[
+			"too new, without one",
+			action("emergencyFund", {
+				record: { createdAt: "2026-11-01T06:00:00.000Z" },
+			}),
+			null,
+		],
+		["no date", action("emergencyFund"), "setDate"],
+		[
+			"idle",
+			action("emergencyFund", { money: { recentMonthsMinor: [0, 0, 0] } }),
+			"setDate",
+		],
+		[
+			"due this month",
+			action("vacation", { record: { targetDate: "2026-11-30" } }),
+			null,
+		],
+		[
+			"passed",
+			action("vacation", { record: { targetDate: "2026-11-01" } }),
+			"newDate",
+		],
+		// A locked or ended Goal can't be edited.
+		["locked", action("vacation", { item: { locked: true } }), null],
+		[
+			"completed",
+			action("vacation", {
+				record: {
+					state: "completed",
+					completedAt: "2026-10-20T06:00:00.000Z",
+					completedMinor: 1,
+				},
+			}),
+			null,
+		],
+		[
+			"archived",
+			action("vacation", {
+				record: {
+					state: "archived",
+					archivedAt: "2026-10-20T06:00:00.000Z",
+				},
+			}),
+			null,
+		],
+	])("%s", (_name, got, expected) => {
+		expect(got).toBe(expected);
+	});
+});
+
+test("the hint names only the keys that act (BR-F06-23, step 10)", () => {
+	expect(keysHint({ state: "active", locked: false })).toBe(
+		"E to edit · Esc to close",
+	);
+	for (const goal of [
+		{ state: "active", locked: true },
+		{ state: "completed", locked: false },
+		{ state: "archived", locked: false },
+	] as const)
+		expect(keysHint(goal)).toBe("Esc to close");
 });

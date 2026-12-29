@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { goalColor, requiredLine, targetMonthName } from "../labels";
+import { goalColor, overSavingText, requiredLine, targetMonthName } from "../labels";
 import { GOAL_COLORS } from "../model";
 import { goalItem, GOLDEN_FORMATS } from "./fixtures";
 
@@ -123,5 +123,30 @@ describe("requiredLine (BR-F06-22, BR-F08-13)", () => {
 			dateLocale,
 		});
 		expect(line?.replaceAll("\u00a0", " ")).toBe(expected);
+	});
+});
+
+// AC-F06-42
+describe("the over-saving warning (BR-F06-17)", () => {
+	const warn = (added: number, unallocated: number) =>
+		overSavingText(added, unallocated, GOLDEN_FORMATS);
+
+	test("one paisa more than golden's unallocated savings warns, all of it does not", () => {
+		expect(warn(8936300, 8936300)).toBeNull();
+		expect(warn(8936301, 8936300)).toBe(
+			"This is more than your unallocated savings of ₹89,363.00. You can still save it.",
+		);
+	});
+
+	test("nothing unallocated, or less, reads as 0.00", () => {
+		const none =
+			"This is more than your unallocated savings of ₹0.00. You can still save it.";
+		expect(warn(1, 0)).toBe(none);
+		expect(warn(1, -500000)).toBe(none);
+	});
+
+	test("adding nothing never warns", () => {
+		expect(warn(0, -1)).toBeNull();
+		expect(warn(0, 0)).toBeNull();
 	});
 });

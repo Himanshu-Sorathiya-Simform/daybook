@@ -74,6 +74,7 @@ function page(
 			>
 				<GoalsPage
 					locale={GOLDEN_FORMATS}
+					firstDayOfWeek="monday"
 					{...device}
 				/>
 			</AppProviders>
@@ -177,9 +178,11 @@ describe("golden at 2 November (BR-F06-22)", () => {
 		);
 	});
 
-	test("no part of the page is a button that does nothing yet", () => {
+	test("New Goal is the page's only button: no part of it does nothing yet", () => {
 		renderPage({ seed: GOLDEN_GOAL_LIST });
-		expect(screen.queryAllByRole("button")).toEqual([]);
+		expect(
+			screen.getAllByRole("button").map((each) => each.textContent),
+		).toEqual(["New Goal"]);
 	});
 
 	test("Premium counts without a limit", () => {
@@ -191,6 +194,8 @@ describe("golden at 2 November (BR-F06-22)", () => {
 		const { user } = renderPage({ seed: GOLDEN_GOAL_LIST });
 		await user.tab();
 		expect(screen.getByRole("radio", { name: "List" })).toHaveFocus();
+		await user.tab();
+		expect(screen.getByRole("button", { name: "New Goal" })).toHaveFocus();
 		await user.tab();
 		expect(rowOf("Vacation")).toHaveFocus();
 		await user.keyboard("{ArrowDown}");
@@ -391,7 +396,7 @@ describe("the other states (F06 section 6)", () => {
 		expect(reads.map((each) => each.path)).toEqual(["/api/goals"]);
 	});
 
-	test("no Goal at all: the message alone, with what is saved", () => {
+	test("no Goal at all: the message, with what is saved", () => {
 		renderPage({
 			seed: listOf([], {
 				activeCount: 0,
@@ -557,7 +562,8 @@ describe("selection and the panel (BR-F06-23, BR-F06-39)", () => {
 
 		test("Enter and Space select the focused row", async () => {
 			const { user } = docked();
-			// Past the view switch.
+			// Past the view switch and New Goal.
+			await user.tab();
 			await user.tab();
 			await user.tab();
 			await user.keyboard("{Enter}");
@@ -605,10 +611,10 @@ describe("selection and the panel (BR-F06-23, BR-F06-39)", () => {
 			});
 		});
 
-		test("letters do nothing yet, and never jump to a row", async () => {
+		test("the other keys do nothing yet, and never jump to a row", async () => {
 			const { user } = docked();
 			await user.click(rowOf("Vacation"));
-			await user.keyboard("ate{Delete}{Backspace}");
+			await user.keyboard("at{Delete}{Backspace}");
 			expect(shownGoal()).toBe("Vacation");
 			expect(rowOf("Vacation")).toHaveFocus();
 		});
@@ -904,7 +910,7 @@ describe("List and Timeline (BR-F06-22, BR-F06-37)", () => {
 		const { user } = wide();
 		await user.click(choice("Timeline"));
 		await user.click(rowOf("Vacation"));
-		await user.keyboard("e");
+		await user.keyboard("m");
 		expect(rowOf("Vacation")).toHaveFocus();
 	});
 
@@ -1118,6 +1124,429 @@ describe("List and Timeline (BR-F06-22, BR-F06-37)", () => {
 			expect(shows()).toBe("timeline");
 			act(() => root.unmount());
 			container.remove();
+		});
+	});
+});
+
+describe("creating and editing", () => {
+	const VACATION = goalItem("vacation");
+	const FUND = goalItem("emergencyFund");
+	const passed = goalItem("vacation", {
+		record: {
+			id: "0192f1a0-0000-7000-8001-0000000000d1",
+			name: "Diwali gifts",
+			targetDate: "2026-10-31",
+		},
+	});
+
+	/** A page on a small server that keeps what is written to it. */
+	function setup({
+		items = GOLDEN_GOAL_LIST.items,
+		wide = true,
+		docked = true,
+		undo = () => ok({ goals: [], deletedTransactions: 0, currency: "INR" }),
+	}: {
+		items?: GoalItem[];
+		wide?: boolean;
+		docked?: boolean;
+		undo?: () => Response;
+	} = {}) {
+		media({ wide, docked });
+		let saved = items;
+		const first = items;
+		const view = renderPage({
+			seed: listOf(items),
+			answer: () => ok(listOf(saved)),
+		});
+		const posts = route(network, "post", "/api/goals", ({ body }) => {
+			const { id, name } = body as GoalItem;
+			const goal = goalItem("vacation", { record: { id, name, version: 1 } });
+			saved = [...saved, goal];
+			return ok({ goal, transactions: [], currency: "INR" }, 201);
+		});
+		const patches = items.map((item) =>
+			route(network, "patch", `/api/goals/${item.id}`, ({ body }) => {
+				const changes = body as Partial<GoalItem>;
+				const goal = { ...item, ...changes, version: item.version + 1 };
+				saved = saved.map((each) => (each.id === item.id ? goal : each));
+				return ok({ goal, transactions: [], currency: "INR" });
+			}),
+		);
+		const undos = route(network, "post", "/api/goals/undo", () => {
+			const answer = undo();
+			if (answer.ok) saved = first;
+			return answer;
+		});
+		return { ...view, posts, patches, undos };
+	}
+	type User = ReturnType<typeof setup>["user"];
+
+	const panel = () => screen.getByRole("complementary", { name: "Goal" });
+	const form = (name: string) => screen.findByRole("dialog", { name });
+	const button = (name: string) => screen.getByRole("button", { name });
+	const closed = () =>
+		waitFor(() =>
+			expect(
+				screen.queryByRole("dialog", { name: /New Goal|^Edit/ }),
+			).toBeNull(),
+		);
+	const create = async (user: User, name: string) => {
+		await form("New Goal");
+		await user.type(
+			screen.getByRole("textbox", { name: "What are you saving for?" }),
+			name,
+		);
+		const target = screen.getByRole("textbox", { name: "Target" });
+		await user.clear(target);
+		await user.type(target, "80000");
+		await user.click(button("Create Goal"));
+		await closed();
+	};
+	const isSelected = (name: string) =>
+		rowOf(name).getAttribute("aria-selected") === "true";
+
+	test("docked, a new Goal is selected and its notice is in the panel", async () => {
+		const { user } = setup();
+		await user.click(button("New Goal"));
+		await create(user, "New laptop");
+		expect(isSelected("New laptop")).toBe(true);
+		expect(within(panel()).getByText("New laptop created.")).toBeVisible();
+		expect(screen.getAllByText("New laptop created.")).toHaveLength(1);
+		await waitFor(() => expect(button("New Goal")).toHaveFocus());
+	});
+
+	test("selecting another Goal moves the notice above the list, and back", async () => {
+		const { user } = setup();
+		await user.click(button("New Goal"));
+		await create(user, "New laptop");
+		await user.click(rowOf("Vacation"));
+		expect(within(panel()).queryByText("New laptop created.")).toBeNull();
+		const notice = screen.getByText("New laptop created.");
+		expect(notice.compareDocumentPosition(rowOf("Vacation"))).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+		await user.click(rowOf("New laptop"));
+		expect(within(panel()).getByText("New laptop created.")).toBeVisible();
+	});
+
+	// D-704
+	test("below 1180 px with nothing selected, no drawer opens: the notice is above the list", async () => {
+		const { user } = setup({ docked: false });
+		await user.click(button("New Goal"));
+		await create(user, "New laptop");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(screen.getByText("New laptop created.")).toBeVisible();
+		expect(isSelected("New laptop")).toBe(false);
+	});
+
+	test("Undo takes the Goal away, and New Goal takes the focus", async () => {
+		const { user, undos } = setup();
+		await user.click(button("New Goal"));
+		await create(user, "New laptop");
+		await user.click(button("Undo"));
+		await waitFor(() =>
+			expect(screen.queryByText("New laptop created.")).toBeNull(),
+		);
+		expect(undos).toHaveLength(1);
+		expect(screen.queryByRole("row", { name: /^New laptop/ })).toBeNull();
+		expect(screen.getByRole("heading", { name: "Your Goals" })).toBeVisible();
+		await waitFor(() => expect(button("New Goal")).toHaveFocus());
+	});
+
+	test("an Undo that fails says why in the same place, and can be dismissed", async () => {
+		const { user } = setup({ undo: () => refuse(422, "validation_failed") });
+		await user.click(button("New Goal"));
+		await create(user, "New laptop");
+		await user.click(button("Undo"));
+		const failure = await within(panel()).findByRole("alert");
+		expect(failure).toHaveTextContent("This change can't be undone any more.");
+		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+		await user.click(button("Dismiss"));
+		expect(screen.queryByRole("alert")).toBeNull();
+		await waitFor(() => expect(rowOf("New laptop")).toHaveFocus());
+	});
+
+	test("an Undo that meets a change asks, and Keep theirs ends it", async () => {
+		const { user } = setup({
+			undo: () =>
+				refuse(409, "version_conflict", {
+					details: {
+						current: goalItem("vacation", {
+							record: { name: "Goa", version: 7 },
+						}),
+					},
+				}),
+		});
+		await user.click(button("New Goal"));
+		await create(user, "New laptop");
+		await user.click(button("Undo"));
+		const view = await form("This Goal changed on another device");
+		expect(
+			within(view).getByText(
+				"It changed after you chose to undo it. Delete it anyway, or keep it as it is saved now.",
+			),
+		).toBeVisible();
+		expect(
+			within(view).getByRole("button", { name: "Delete anyway" }),
+		).toBeEnabled();
+		// The page's keys rest under it.
+		await user.keyboard("e");
+		expect(screen.queryByRole("dialog", { name: /^Edit/ })).toBeNull();
+		await user.click(within(view).getByRole("button", { name: "Keep it" }));
+		await waitFor(() =>
+			expect(screen.queryByText("New laptop created.")).toBeNull(),
+		);
+		expect(rowOf("New laptop")).toBeVisible();
+	});
+
+	describe("the first Goal (BR-F06-45)", () => {
+		const cards = () =>
+			screen.getAllByRole("listitem").map((each) => each.textContent);
+
+		test("the empty page has four ideas and New Goal", () => {
+			setup({ items: [] });
+			expect(cards()).toEqual([
+				"Emergency fund 3 months of your spending, about ₹90,000",
+				"Vacation A trip with a date",
+				"Car A bigger target, by what you can save",
+				"Something else Start from blank",
+			]);
+			expect(button("New Goal")).toBeEnabled();
+		});
+
+		test.each([
+			["Emergency fund", "Emergency fund", "90,000.00", "No plan"],
+			["Vacation", "Vacation", "", "By a date"],
+			["Car", "Car", "", "By a monthly amount"],
+			["Something else", "", "", "By a date"],
+		])("%s fills in the form", async (idea, name, target, plan) => {
+			const { user } = setup({ items: [] });
+			await user.click(
+				screen.getByRole("button", { name: new RegExp(`^${idea}`) }),
+			);
+			await form("New Goal");
+			expect(
+				screen.getByRole("textbox", { name: "What are you saving for?" }),
+			).toHaveValue(name);
+			expect(screen.getByRole("textbox", { name: "Target" })).toHaveValue(
+				target,
+			);
+			expect(screen.getByRole("radio", { name: plan })).toBeChecked();
+		});
+
+		test("New Goal after an idea was closed is blank again", async () => {
+			const { user } = setup({ items: [] });
+			await user.click(screen.getByRole("button", { name: /^Car/ }));
+			await form("New Goal");
+			await user.click(button("Cancel"));
+			await closed();
+			await user.click(button("New Goal"));
+			await form("New Goal");
+			expect(
+				screen.getByRole("textbox", { name: "What are you saving for?" }),
+			).toHaveValue("");
+		});
+
+		test("its card is gone after the save, so its row takes the focus", async () => {
+			const { user } = setup({ items: [] });
+			await user.click(
+				screen.getByRole("button", { name: /^Something else/ }),
+			);
+			await create(user, "Bike");
+			await waitFor(() => expect(rowOf("Bike")).toHaveFocus());
+			// Undone, the empty page is back.
+			await user.click(button("Undo"));
+			expect(await screen.findByText("No Goals yet.")).toBeVisible();
+			await waitFor(() => expect(button("New Goal")).toHaveFocus());
+		});
+
+		test("an Undo that fails on the empty page still shows", async () => {
+			let isGone = false;
+			const { user, queryClient } = setup({
+				items: [],
+				undo: () => {
+					isGone = true;
+					return refuse(404, "not_found");
+				},
+			});
+			await user.click(button("New Goal"));
+			await create(user, "Bike");
+			await user.click(button("Undo"));
+			await screen.findByRole("alert");
+			expect(isGone).toBe(true);
+			act(() => queryClient.setQueryData(goalKeys.list(), listOf([])));
+			expect(await screen.findByText("No Goals yet.")).toBeVisible();
+			expect(screen.getByRole("alert")).toHaveTextContent(
+				"This Goal was deleted on another device.",
+			);
+		});
+	});
+
+	test("with none active, the message offers New Goal too", async () => {
+		const { user } = setup({ items: [archived] });
+		const [, inMessage] = screen.getAllByRole("button", { name: "New Goal" });
+		await user.click(inMessage!);
+		expect(await form("New Goal")).toBeVisible();
+	});
+
+	test("there is no New Goal while loading or after a failed load", async () => {
+		renderPage({ answer: () => refuse(500, "internal") });
+		expect(screen.queryByRole("button", { name: "New Goal" })).toBeNull();
+		expect(await screen.findByText("Goals could not be loaded.")).toBeVisible();
+		expect(screen.queryByRole("button", { name: "New Goal" })).toBeNull();
+	});
+
+	describe("Edit", () => {
+		test("the panel's Edit, then its notice, the row and Undo", async () => {
+			const { user, patches, undos } = setup();
+			await user.click(rowOf("Vacation"));
+			await user.click(button("Edit"));
+			await form("Edit Vacation");
+			const name = screen.getByRole("textbox", { name: "Name" });
+			await user.clear(name);
+			await user.type(name, "Japan");
+			await user.click(button("Save changes"));
+			await closed();
+			expect(patches[0]?.map((each) => each.body)).toEqual([
+				{ name: "Japan" },
+			]);
+			expect(within(panel()).getByText("Japan saved.")).toBeVisible();
+			expect(isSelected("Japan")).toBe(true);
+			await waitFor(() => expect(button("Edit")).toHaveFocus());
+			await user.click(button("Undo"));
+			await waitFor(() => expect(rowOf("Vacation")).toHaveFocus());
+			expect(undos[0]?.body).toMatchObject({
+				goal: { id: VACATION.id, previous: { name: "Vacation" } },
+			});
+		});
+
+		test("E edits the selected Goal; without one, or typed in a box, nothing", async () => {
+			const { user } = setup();
+			await user.keyboard("e");
+			expect(screen.queryByRole("dialog")).toBeNull();
+			await user.click(rowOf("Vacation"));
+			await user.keyboard("e");
+			await form("Edit Vacation");
+			await user.keyboard("e");
+			expect(screen.getAllByRole("dialog")).toHaveLength(1);
+			expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(
+				"Vacatione",
+			);
+			// Escape closes the form and leaves the selection.
+			await user.keyboard("{Escape}");
+			await closed();
+			expect(isSelected("Vacation")).toBe(true);
+		});
+
+		test("E with a modifier is the browser's", async () => {
+			const { user } = setup();
+			await user.click(rowOf("Vacation"));
+			await user.keyboard("{Control>}e{/Control}");
+			await user.keyboard("{Alt>}e{/Alt}");
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+
+		test("E does nothing on a Goal that can't be edited", async () => {
+			const locked = goalItem("vacation", { item: { locked: true } });
+			const { user } = setup({ items: [locked, archived] });
+			await user.click(rowOf("Vacation"));
+			await user.keyboard("e");
+			expect(screen.queryByRole("dialog")).toBeNull();
+			await user.click(button("Archived · 1"));
+			await user.click(rowOf("Film camera"));
+			await user.keyboard("e");
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+
+		test("E is listed under Goals", async () => {
+			const { user } = setup();
+			await user.click(rowOf("Vacation"));
+			const listed = [...getHotkeyManager().registrations.state.values()].map(
+				(each) => each.options.meta,
+			);
+			expect(listed).toContainEqual({
+				name: "Edit the selected Goal",
+				group: "Goals",
+			});
+		});
+
+		// AC-F06-44
+		test("Set a date in the panel saves the date alone, and stays in the panel", async () => {
+			const { user, patches } = setup();
+			await user.click(rowOf("Emergency fund"));
+			await user.click(button("Set a date"));
+			await form("Edit Emergency fund");
+			expect(
+				screen.getByRole("button", { name: /Reach it by/ }),
+			).toHaveFocus();
+			await user.click(button("Save changes"));
+			await closed();
+			expect(patches[1]?.map((each) => each.body)).toEqual([
+				{ targetDate: "2027-05-31" },
+			]);
+			expect(within(panel()).getByText("Emergency fund saved.")).toBeVisible();
+		});
+
+		test("in the drawer, E and Edit open the form over it", async () => {
+			const { user } = setup({ docked: false });
+			await user.click(rowOf("Vacation"));
+			const drawer = await screen.findByRole("dialog", { name: "Goal" });
+			await user.click(within(drawer).getByRole("button", { name: "Edit" }));
+			await form("Edit Vacation");
+			await user.keyboard("{Escape}");
+			await closed();
+			expect(screen.getByRole("dialog", { name: "Goal" })).toBeVisible();
+			await user.keyboard("e");
+			const name = within(await form("Edit Vacation")).getByRole("textbox", {
+				name: "Name",
+			});
+			await user.type(name, " 2");
+			await user.click(button("Save changes"));
+			await closed();
+			const shown = screen.getByRole("dialog", { name: "Goal" });
+			expect(within(shown).getByText("Vacation 2 saved.")).toBeVisible();
+			expect(screen.getAllByText("Vacation 2 saved.")).toHaveLength(1);
+		});
+	});
+
+	describe("Choose a new date, in the row (BR-F06-22)", () => {
+		test("only a Goal whose date passed has it", () => {
+			setup({ items: [passed, VACATION, FUND] });
+			expect(
+				within(rowOf("Diwali gifts")).getByRole("button", {
+					name: "Choose a new date",
+				}),
+			).toBeVisible();
+			expect(within(rowOf("Vacation")).queryByRole("button")).toBeNull();
+			expect(within(rowOf("Emergency fund")).queryByRole("button")).toBeNull();
+		});
+
+		test("it opens Edit at the date without selecting the row", async () => {
+			const { user, patches } = setup({
+				items: [passed, VACATION],
+				docked: false,
+			});
+			await user.click(button("Choose a new date"));
+			await form("Edit Diwali gifts");
+			const date = screen.getByRole("button", { name: /Reach it by/ });
+			expect(date).toHaveFocus();
+			expect(date).toHaveTextContent("31 Oct 2026");
+			expect(screen.queryByRole("dialog", { name: "Goal" })).toBeNull();
+			await user.click(screen.getByRole("radio", { name: "No plan" }));
+			await user.click(button("Save changes"));
+			await closed();
+			expect(patches[0]?.map((each) => each.body)).toEqual([
+				{ targetDate: null },
+			]);
+			expect(screen.queryByRole("dialog")).toBeNull();
+			expect(screen.getByText("Diwali gifts saved.")).toBeVisible();
+		});
+
+		test("a locked Goal has none", () => {
+			setup({ items: [{ ...passed, locked: true }] });
+			expect(
+				screen.queryByRole("button", { name: "Choose a new date" }),
+			).toBeNull();
 		});
 	});
 });

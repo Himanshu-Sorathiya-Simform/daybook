@@ -3,6 +3,7 @@
 import { Lock } from "lucide-react";
 import { GridListItem as AriaGridListItem } from "react-aria-components";
 
+import { Button } from "@/components/actions/Button";
 import { Badge } from "@/components/data/Badge";
 import { GoalBar } from "@/components/data/GoalBar";
 import { GoalMark } from "@/components/data/GoalMark";
@@ -11,12 +12,17 @@ import type { GoalItem } from "@/lib/goals/answers";
 import { type GoalFormats, requiredLine } from "@/lib/goals/labels";
 import { LIST_TEXT } from "../lib/messages";
 import { endedAmount, endedLine, progressLine } from "../lib/rows";
-import { goalStatus } from "../lib/status";
+import { goalStatus, STATUS_ACTION_LABELS } from "../lib/status";
 
-export type GoalRowProps = { goal: GoalItem; formats: GoalFormats };
+export type GoalRowProps = {
+	goal: GoalItem;
+	formats: GoalFormats;
+	/** "Choose a new date", beside the status of a Goal whose date passed. */
+	onNewDate: () => void;
+};
 
 /** An active Goal's bar, percent and date, monthly need and status. */
-function ActiveFigures({ goal, formats }: Readonly<GoalRowProps>) {
+function ActiveFigures({ goal, formats, onNewDate }: Readonly<GoalRowProps>) {
 	const need = requiredLine(goal, formats);
 	const status = goalStatus(goal, formats);
 	return (
@@ -30,13 +36,24 @@ function ActiveFigures({ goal, formats }: Readonly<GoalRowProps>) {
 				{need !== null && <span>{need}</span>}
 			</span>
 			{status !== null && (
-				<span className="text-caption text-ink-2">
-					{status.lead !== "" && (
-						<strong className="text-ink font-semibold">
-							{status.lead}
-						</strong>
-					)}{" "}
-					{status.rest}
+				<span className="text-caption text-ink-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+					<span>
+						{status.lead !== "" && (
+							<strong className="text-ink font-semibold">
+								{status.lead}
+							</strong>
+						)}{" "}
+						{status.rest}
+					</span>
+					{status.action === "newDate" && (
+						<Button
+							variant="secondary"
+							size="sm"
+							onPress={onNewDate}
+						>
+							{STATUS_ACTION_LABELS.newDate}
+						</Button>
+					)}
 				</span>
 			)}
 		</>
@@ -62,10 +79,10 @@ function rowText(goal: GoalItem, f: GoalFormats): string {
 /**
  * One Goal in the list (BR-F06-22): its icon, name and badges and its amounts, then the bar,
  * the percent with the date, the monthly need and the status for an active Goal, or when it
- * ended and what is still in it. The status is always text, never a color alone. Pressing the
- * row selects the Goal.
+ * ended and what is still in it. The status is always text, never a color alone, and
+ * what it offers is a button of its own. Pressing the row selects the Goal.
  */
-export function GoalRow({ goal, formats }: Readonly<GoalRowProps>) {
+export function GoalRow({ goal, formats, onNewDate }: Readonly<GoalRowProps>) {
 	const isActive = goal.state === "active";
 	return (
 		<AriaGridListItem
@@ -108,6 +125,7 @@ export function GoalRow({ goal, formats }: Readonly<GoalRowProps>) {
 					<ActiveFigures
 						goal={goal}
 						formats={formats}
+						onNewDate={onNewDate}
 					/>
 				:	<span className="text-caption text-ink-2">
 						{endedLine(goal, formats)}

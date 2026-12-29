@@ -1,7 +1,9 @@
 "use client";
 
 import { Lock, X } from "lucide-react";
+import type { ReactNode } from "react";
 
+import { Button } from "@/components/actions/Button";
 import { IconButton } from "@/components/actions/IconButton";
 import { Badge } from "@/components/data/Badge";
 import { GoalBar } from "@/components/data/GoalBar";
@@ -9,10 +11,11 @@ import { GoalMark } from "@/components/data/GoalMark";
 import { Money } from "@/components/data/Money";
 import { moneyOf, percentOf } from "@/lib/budgets/labels";
 import type { GoalItem } from "@/lib/goals/answers";
+import { goalAccepts } from "@/lib/goals/changes";
 import type { GoalFormats } from "@/lib/goals/labels";
 import { useGoalTransactions } from "../hooks/useGoalTransactions";
-import { LIST_TEXT, PANEL_TEXT } from "../lib/messages";
-import { goalPlan } from "../lib/plan";
+import { LIST_TEXT, PANEL_TEXT, PLAN_ACTIONS } from "../lib/messages";
+import { goalPlan, keysHint } from "../lib/plan";
 import { dayOf } from "../lib/rows";
 import { goalStatus } from "../lib/status";
 import { MoneyInOut } from "./MoneyInOut";
@@ -24,6 +27,10 @@ export type GoalDetailProps = {
 	formats: GoalFormats;
 	/** How many Goals may be active, or `null` on Premium. */
 	limit: number | null;
+	/** The Undo notice, when it is about this Goal (BR-F06-31). */
+	notice?: ReactNode;
+	/** Opens Edit, on the date when `atDate`. */
+	onEdit: (atDate: boolean) => void;
 	onClose: () => void;
 };
 
@@ -35,14 +42,16 @@ const beside = (goal: GoalItem, f: GoalFormats): string =>
 
 /**
  * The selected Goal (BR-F06-23), from top to bottom: what it is, with Close details, which
- * stays in view while the rest scrolls; the amount in it with the bar; that it reached its
- * target; its plan; its progress chart; and its latest Transactions. The chart says once, with
+ * stays in view while the rest scrolls; the amount in it with the bar; the Undo notice; that
+ * it reached its target; its plan; its progress chart; its latest Transactions; and Edit. The chart says once, with
  * Retry, that they could not be read.
  */
 export function GoalDetail({
 	goal,
 	formats,
 	limit,
+	notice,
+	onEdit,
 	onClose,
 }: Readonly<GoalDetailProps>) {
 	const transactions = useGoalTransactions(goal.id);
@@ -114,6 +123,7 @@ export function GoalDetail({
 					/>
 				)}
 			</div>
+			{notice}
 			{reached && (
 				<PlanBox
 					lead={reached.lead}
@@ -124,6 +134,12 @@ export function GoalDetail({
 				<PlanBox
 					lead={plan.lead}
 					rest={plan.rest}
+					action={
+						plan.action && {
+							label: PLAN_ACTIONS[plan.action],
+							onPress: () => onEdit(true),
+						}
+					}
 				/>
 			)}
 			<ProgressChart
@@ -140,10 +156,18 @@ export function GoalDetail({
 					formats={formats}
 				/>
 			)}
+			{goalAccepts(goal).edit && (
+				<div className="flex flex-wrap gap-2">
+					<Button
+						variant="secondary"
+						onPress={() => onEdit(false)}
+					>
+						{PANEL_TEXT.edit}
+					</Button>
+				</div>
+			)}
 			<span className="flex-1" />
-			<p className="text-caption text-ink-3 max-md:hidden">
-				{PANEL_TEXT.keysHint}
-			</p>
+			<p className="text-caption text-ink-3 max-md:hidden">{keysHint(goal)}</p>
 		</div>
 	);
 }

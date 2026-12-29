@@ -639,3 +639,23 @@ describe("trailing", () => {
 		expect(screen.getByRole("textbox")).toHaveAccessibleName("Password");
 	});
 });
+
+describe("something before the box", () => {
+	test("shows in line with the box, and the label and hint stay the box's", () => {
+		render(
+			<TextInput
+				label="Name"
+				hint="Was Vacation"
+				leading={<svg data-testid="mark" />}
+			/>,
+		);
+		const box = screen.getByRole("textbox", { name: "Name" });
+		expect(box).toHaveAccessibleDescription("Was Vacation");
+		const mark = screen.getByTestId("mark");
+		expect(mark.compareDocumentPosition(box)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+		expect(mark.parentElement).toContainElement(box);
+		expect(mark.parentElement).not.toContainElement(screen.getByText("Name"));
+	});
+});

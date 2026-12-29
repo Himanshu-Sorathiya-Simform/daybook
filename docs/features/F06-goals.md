@@ -11,7 +11,7 @@ Free includes 3 active Goals; Premium is unlimited. When Premium lapses, nothing
 | Milestone  | M2 (Goals, states, money actions, pace, the cap). Stand-ins (D-241): before M4 no screen of this spec shows an Upgrade button, and no lapse can happen (F12), so only a test locks a Goal; before M5, writes are online only: offline, a dialog's save button rests with "You are offline. Connect to save.", a failed save keeps the dialog open, and no row or figure is pending |
 | Plan       | Free: 3 active Goals. Premium: unlimited (`goals.active.max`)                                                                                                                                                                                                                                                                                                                      |
 | Depends on | [F03](F03-transactions.md) (contributions and withdrawals), [P4](../platform/P4-capabilities.md) (the limit and its lock), [P2](../platform/P2-data-access-and-security.md); F12 (plan changes); F08, F09, F11, F13 read Goals                                                                                                                                                     |
-| Decisions  | D-21, D-25, D-29, D-97 to D-103, D-198, D-213, D-223, D-237, D-241, D-258 to D-269, D-580, D-629, D-678 to D-706                                                                                                                                                                                                                                                                   |
+| Decisions  | D-21, D-25, D-29, D-97 to D-103, D-198, D-213, D-223, D-237, D-241, D-258 to D-269, D-580, D-629, D-678 to D-707                                                                                                                                                                                                                                                                   |
 
 ## 1. User stories
 
@@ -175,7 +175,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
 
 **Undo** (D-685)
 
-- **BR-F06-31** After each confirmed write other than a delete or a choice of editable Goals, an inline notice with Undo confirms it, never a toast. It shows in the panel when it is about the selected Goal, and above the list otherwise, with Dismiss in both.
+- **BR-F06-31** After each confirmed write other than a delete or a choice of editable Goals, an inline notice with Undo confirms it, never a toast. It shows in the panel when it is about the selected Goal, and above the list otherwise, with Dismiss in both. When the button that had the focus is gone after a write, an Undo or a Dismiss, the focus moves to the Goal's row, or to New Goal when the Goal is gone (NFR-13).
     - **What is selected** (D-704): the Goal a write is about, when the panel is docked or a Goal was selected; its group opens when the write completed or archived it. A delete clears the selection, and Share out leaves it as it was.
     - **The words:** "Added ₹5,000.00 to Vacation." (and " It has reached its target." when it has just done so); "Took ₹2,000.00 out of Vacation." followed by " ₹2,000.00 is back in your unallocated savings.", " ₹2,000.00 recorded as spent at IndiGo." or " ₹2,000.00 moved to Emergency fund."; "Added ₹10,000.00 to 2 Goals."; "New laptop created." (and " ₹5,000.00 added from your unallocated savings."); "Vacation saved."; "Vacation completed." and "Vacation archived.", each with the same endings; "Vacation reopened."
     - **A delete** shows "Vacation deleted." or "Vacation deleted with its 3 Transactions.", with Dismiss and no Undo.
@@ -315,7 +315,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     4. "Target reached." with BR-F06-18's line and Mark as completed, for an unlocked `reached` Goal.
     5. **Add money** and **Take money out**, each only when the Goal accepts it (BR-F06-11) and, for the second, has money in it. Add money is the primary button, or Take money out where it is alone. Below 768 px they stay at the bottom of the sheet, at least 48 px tall.
     6. **The plan:**
-        - for a `monthly` Goal: "You're adding about ₹2,500.00 a month." ("Too early for a pace." for `early`, or BR-F06-34's "Nothing added…" line), then "March needs ₹6,250.00 a month from December, or ₹5,000.00 if you also add in November.", the last part only when this month's share is above 0, with "Change the date or target" when `behind`;
+        - for a `monthly` Goal: "You're adding about ₹2,500.00 a month." ("Too early for a pace." for `early`, or BR-F06-34's "Nothing added…" line), then "March needs ₹6,250.00 a month from December, or ₹5,000.00 if you also add in November.", the last part only when this month's share is above 0, with "Change the date or target" when `behind`. This button, Set a date and Choose a new date, here and beside a row's status, all open Edit with "By a date" chosen and "Reach it by" focused (D-707);
         - for `onTime`: "On time this month. You've added ₹5,000.00. Keep adding ₹5,000.00 a month to make March.";
         - for `noDate`: "You're adding about ₹5,000.00 a month. At your pace, about May 2028." with Set a date, which `idle` offers too;
         - for `due`, `passed` and an `early` Goal without a date, the status; `passed` offers Choose a new date;
@@ -333,10 +333,17 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
         - "By a date": "Reach it by", a date from tomorrow to 30 years ahead, starting at the last day of the month 6 months ahead;
         - "By a monthly amount" ("By amount" on phones): "I can save each month". The form turns it into a date, the last day of the month M + ⌈remaining ÷ amount⌉, and sends that; the amount itself is not stored. When nothing remains to save, it sends no date. Over 360 months is refused in the form;
         - "No plan", which sends no date.
-    - **What the plan means,** once the target is valid: "₹6,250.00 a month from December, or ₹5,000.00 if you also add this month." for a date; "8 months at ₹10,000.00, so you reach it by 31 Jul 2027." for an amount; "₹4,000.00 by 30 Nov." for a date this month; "You already have this much. It will be ready to mark as completed."; "Enter an amount to see the date."; or, with no plan, "No date and no monthly amount. Daybook shows when you'd reach it at your own pace." A dated plan adds, when they apply, "Your other Goals need ₹6,250.00 a month, so that's ₹16,250.00 in all." (the other active, unlocked `monthly` Goals) and "You've kept about ₹61,391.50 a month lately." (`keptMonthlyMinor` above 0).
+
+        On Edit it starts on "By a date" for a Goal with a date and on "No plan" for one without.
+
+    - **What the plan means,** once the target is valid: "₹6,250.00 a month from December, or ₹5,000.00 if you also add this month." for a date; "8 months at ₹10,000.00, so you reach it by 31 Jul 2027." for an amount; "₹4,000.00 by 30 Nov." for a date this month; "You already have this much. It will be ready to mark as completed."; "Enter an amount to see the date."; or, with no plan, "No date and no monthly amount. Daybook shows when you'd reach it at your own pace." A dated plan adds, when they apply, "Your other Goals need ₹6,250.00 a month, so that's ₹16,250.00 in all." (the other active, unlocked `monthly` Goals) and "You've kept about ₹61,391.50 a month lately." (`keptMonthlyMinor` above 0). In detail:
+        - "or ₹5,000.00 if you also add this month" is left out when this month's share is 0;
+        - with a monthly amount, "in all" counts the amount as typed, one month reads "1 month at ₹25,000.00", and an amount that takes over 360 months shows its message at once instead of a meaning;
+        - a passed date that has not been changed reads "Target date passed.";
+        - an opening amount that is not valid counts as nothing.
     - **"Already saved some?"**, optional, on New Goal only: the opening amount (BR-F06-41), with "Added today from your unallocated savings, ₹89,363.00.", without the figure when it is not above 0.
 
-    **On Edit** each changed field shows "Was Vacation" as its hint ("Was no date" for a date where there was none). Saving with nothing changed closes the form and sends nothing. The buttons are "Create Goal" and "Save changes".
+    **On Edit** each changed field shows "Was Vacation" as its hint ("Was no date" for a date where there was none, "Was Plane, teal" for the icon and color). The date's hint shows under the field of the chosen plan, or under the choice for "No plan". Saving with nothing changed closes the form and sends nothing. The buttons are "Create Goal" and "Save changes".
 
 - **BR-F06-28** **Complete and Archive** each ask where the money goes, with BR-F06-25's choices plus keeping it:
     - **Complete,** "Vacation reached its target": a full bar, "₹30,000.00 of ₹30,000.00", "Started 1 Sep 2026", then "What happens to the ₹30,000.00?": "Keep it here until I spend it", "Vacation moves to Completed. You can still take the money out from there." (the default); "I've spent it", "Adds the expense and empties the Goal."; "Return it to my unallocated savings", "It stays yours to spend or save."; "Move it to another Goal" (or "Move it to Emergency fund" when there is only one). The buttons are "Not now" and "Mark as completed".
@@ -687,6 +694,7 @@ There is no `GET /api/goals/[id]` (D-687): the list holds every Goal whole, and 
 - **AC-F06-41** (client integration) Deleting golden Vacation shows To Goals of October 7,000.00 → 5,000.00 and of September 8,000.00 → 5,000.00. When one month's summary fails, its line is left out and the delete still works.
 - **AC-F06-42** (client integration) An opening amount of 89,363.01 shows the over-saving warning and 89,363.00 does not; both save.
 - **AC-F06-43** (unit) The progress chart of a Goal that has its target ends today with no dashed or dotted line, whatever its target date. With a date later this month it has the dashed line and no dotted one. (D-705)
+- **AC-F06-44** (client integration) For golden Vacation without a date, Set a date opens Edit with "By a date" chosen, "Reach it by" focused on 31 May 2027 and the hint "Was no date". Saving sends only the date, at the version the form opened with. (D-707)
 
 ## 15. Illustrations
 
