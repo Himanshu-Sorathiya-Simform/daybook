@@ -1,3 +1,5 @@
+"use client";
+
 import { GOAL_ICON_MARKS } from "@/components/data/goalIcons";
 import { cn } from "@/lib/cn";
 import { goalColor } from "@/lib/goals/labels";

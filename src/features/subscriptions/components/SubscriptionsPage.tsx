@@ -16,6 +16,7 @@ import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { cn } from "@/lib/cn";
 import { useOpenParam } from "@/hooks/useOpenParam";
 import { asOfText } from "@/lib/date-format";
+import { pageShape } from "@/lib/page-shape";
 import type { ExpenseCategory, MonthItem } from "@/lib/subscriptions/model";
 import { useQuickWrites } from "../hooks/useQuickWrites";
 import {
@@ -35,7 +36,6 @@ import type { PanelActionKey, StatusAction } from "../lib/panel";
 import { DEFAULT_SORTING } from "../lib/table";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 import {
-	pageShape,
 	shownView,
 	SUBSCRIPTION_VIEWS,
 	type SubscriptionsView,
