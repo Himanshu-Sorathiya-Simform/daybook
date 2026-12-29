@@ -5,6 +5,9 @@ import type { GoalColor } from "@/lib/goals/model";
 export type GoalBarProps = {
 	/** Progress against the target in tenths of a percent: 167 is 16.7%. */
 	percentTenths: number;
+	/** What an amount being typed would add, in tenths of a percent: a hatched part after the
+	 * progress (BR-F06-26). */
+	addedTenths?: number;
 	color: GoalColor;
 	className?: string;
 };
@@ -16,25 +19,38 @@ export type GoalBarProps = {
  */
 export function GoalBar({
 	percentTenths,
+	addedTenths = 0,
 	color,
 	className,
 }: Readonly<GoalBarProps>) {
 	const filled = Math.min(Math.max(percentTenths, 0), 1000);
+	const added = Math.min(Math.max(addedTenths, 0), 1000 - filled);
+	const paint = goalColor(color);
 	return (
 		<div
 			aria-hidden="true"
 			className={cn(
-				"bg-track h-2 w-full overflow-hidden rounded-full",
+				"bg-track flex h-2 w-full overflow-hidden rounded-full",
 				className,
 			)}
 		>
 			{filled > 0 && (
 				<div
 					data-part="fill"
-					className="h-full min-w-0.75 rounded-full"
+					className={cn(
+						"h-full min-w-0.75",
+						added > 0 ? "rounded-l-full" : "rounded-full",
+					)}
+					style={{ width: `${filled / 10}%`, background: paint }}
+				/>
+			)}
+			{added > 0 && (
+				<div
+					data-part="added"
+					className="h-full min-w-0.75"
 					style={{
-						width: `${filled / 10}%`,
-						background: goalColor(color),
+						width: `${added / 10}%`,
+						background: `repeating-linear-gradient(135deg, ${paint} 0 3px, transparent 3px 6px)`,
 					}}
 				/>
 			)}

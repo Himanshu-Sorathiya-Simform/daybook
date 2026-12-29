@@ -15,6 +15,7 @@ import { goalAccepts } from "@/lib/goals/changes";
 import type { GoalFormats } from "@/lib/goals/labels";
 import { useGoalTransactions } from "../hooks/useGoalTransactions";
 import { LIST_TEXT, PANEL_TEXT, PLAN_ACTIONS } from "../lib/messages";
+import { canAddMoney, canTakeOut } from "../lib/money";
 import { goalPlan, keysHint } from "../lib/plan";
 import { dayOf } from "../lib/rows";
 import { goalStatus } from "../lib/status";
@@ -29,6 +30,8 @@ export type GoalDetailProps = {
 	limit: number | null;
 	/** The Undo notice, when it is about this Goal (BR-F06-31). */
 	notice?: ReactNode;
+	onAddMoney: () => void;
+	onTakeOut: () => void;
 	/** Opens Edit, on the date when `atDate`. */
 	onEdit: (atDate: boolean) => void;
 	onClose: () => void;
@@ -43,7 +46,8 @@ const beside = (goal: GoalItem, f: GoalFormats): string =>
 /**
  * The selected Goal (BR-F06-23), from top to bottom: what it is, with Close details, which
  * stays in view while the rest scrolls; the amount in it with the bar; the Undo notice; that
- * it reached its target; its plan; its progress chart; its latest Transactions; and Edit. The chart says once, with
+ * it reached its target; Add money and Take money out, which on a phone stay at the bottom of
+ * the sheet; its plan; its progress chart; its latest Transactions; and Edit. The chart says once, with
  * Retry, that they could not be read.
  */
 export function GoalDetail({
@@ -51,6 +55,8 @@ export function GoalDetail({
 	formats,
 	limit,
 	notice,
+	onAddMoney,
+	onTakeOut,
 	onEdit,
 	onClose,
 }: Readonly<GoalDetailProps>) {
@@ -63,6 +69,8 @@ export function GoalDetail({
 			goalStatus(goal, formats)
 		:	null;
 	const plan = goalPlan(goal, formats, limit);
+	const canAdd = canAddMoney(goal);
+	const canTake = canTakeOut(goal);
 	return (
 		<div className="flex min-h-full flex-col gap-4">
 			<div className="bg-section sticky -top-5 z-10 -mt-5 flex items-center pt-5">
@@ -129,6 +137,27 @@ export function GoalDetail({
 					lead={reached.lead}
 					rest={reached.rest}
 				/>
+			)}
+			{(canAdd || canTake) && (
+				<div className="max-md:bg-page max-md:border-line flex flex-wrap gap-2 max-md:sticky max-md:-bottom-5 max-md:z-10 max-md:order-last max-md:-mx-5.5 max-md:-mb-5 max-md:flex-nowrap max-md:border-t max-md:px-5.5 max-md:pt-3 max-md:pb-5">
+					{canAdd && (
+						<Button
+							className="justify-center max-md:order-last max-md:min-h-12 max-md:flex-1"
+							onPress={onAddMoney}
+						>
+							{PANEL_TEXT.add}
+						</Button>
+					)}
+					{canTake && (
+						<Button
+							variant={canAdd ? "secondary" : "primary"}
+							className="justify-center max-md:min-h-12 max-md:flex-1"
+							onPress={onTakeOut}
+						>
+							{PANEL_TEXT.takeOut}
+						</Button>
+					)}
+				</div>
 			)}
 			{plan && (
 				<PlanBox

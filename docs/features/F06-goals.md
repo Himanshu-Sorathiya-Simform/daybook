@@ -11,7 +11,7 @@ Free includes 3 active Goals; Premium is unlimited. When Premium lapses, nothing
 | Milestone  | M2 (Goals, states, money actions, pace, the cap). Stand-ins (D-241): before M4 no screen of this spec shows an Upgrade button, and no lapse can happen (F12), so only a test locks a Goal; before M5, writes are online only: offline, a dialog's save button rests with "You are offline. Connect to save.", a failed save keeps the dialog open, and no row or figure is pending |
 | Plan       | Free: 3 active Goals. Premium: unlimited (`goals.active.max`)                                                                                                                                                                                                                                                                                                                      |
 | Depends on | [F03](F03-transactions.md) (contributions and withdrawals), [P4](../platform/P4-capabilities.md) (the limit and its lock), [P2](../platform/P2-data-access-and-security.md); F12 (plan changes); F08, F09, F11, F13 read Goals                                                                                                                                                     |
-| Decisions  | D-21, D-25, D-29, D-97 to D-103, D-198, D-213, D-223, D-237, D-241, D-258 to D-269, D-580, D-629, D-678 to D-707                                                                                                                                                                                                                                                                   |
+| Decisions  | D-21, D-25, D-29, D-97 to D-103, D-198, D-213, D-223, D-237, D-241, D-258 to D-269, D-580, D-629, D-678 to D-708                                                                                                                                                                                                                                                                   |
 
 ## 1. User stories
 
@@ -132,7 +132,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
 
 - **BR-F06-24** **Add money** opens from the panel, for an active, unlocked Goal: "Add money to Vacation".
     - **Amount,** focused, starting at the suggestion (BR-F06-42), under F03's amount rules.
-    - **Quick amounts,** up to three, without repeats and only when above zero, in this order: this month's share, "₹5,000.00 keeps March on time" (a `monthly` Goal); the pace, at most what remains, "₹5,000.00, your usual month" (a Goal without a date); the last contribution when it is less than what remains, "₹3,000.00 like last time"; and what remains, "₹25,000.00 finishes it". The last contribution comes from the Goal's Transactions, and its chip is left out while they load or when they fail.
+    - **Quick amounts,** up to three, without repeats, only when above zero and at most the largest amount of one Transaction (MON-5), in this order: this month's share, "₹5,000.00 keeps March on time" (a `monthly` Goal); the pace, at most what remains, "₹5,000.00, your usual month" (a Goal without a date); the last contribution when it is less than what remains, "₹3,000.00 like last time"; and what remains, "₹25,000.00 finishes it". The last contribution comes from the Goal's Transactions, and its chip is left out while they load or when they fail.
     - **What changes,** once the amount is valid: the Goal's amount and percent, "Needed to make March" (or "Target reached"), and unallocated savings, each before and after.
     - **The over-saving warning** (BR-F06-17).
     - **"Today, 2 Nov"** with "Change date or add a note", which shows Date ("Today or one of the 10 days before.") and Note. There is no time field: the Transaction has the current time, on the chosen date.
@@ -147,7 +147,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     - **Every row** is an ordinary Transaction: source `manual`, the same `occurredAt`, `occurredOn` and `createdAt`, no note. The rows are not linked: changing one later never changes the other (D-681).
     - **The amount** is at most what is in the Goal, else 422 on `amountMinor`: "You can take out at most ₹5,000.00 from Vacation." Under the field stand "₹5,000.00 is in Vacation." and "Take all of it", which fills it in. The field starts empty.
     - **The same Goal** as `goalId` is 422 on `to.goalId`.
-    - **The choices** stand under "Where is it going?". Payee suggests the user's payees as F03's dialog does (D-698). There is no date field: the rows are dated now.
+    - **The choices** stand under "Where is it going?". The chosen one's boxes (Payee and Category, or Which Goal) stand right under it, and Tab goes from the choice to them. Payee suggests the user's payees as F03's dialog does, and one that is chosen fills its last category (D-698). There is no date field: the rows are dated now.
     - **What changes** shows the Goal, "Spending in November" for an expense, from F03's summary (D-697), and unallocated savings ("no change" when it stays the same).
     - **The button** reads "Take out ₹2,000.00", "Take out and add expense" or "Move ₹2,000.00", or "Take money out" without a valid amount.
 
@@ -156,7 +156,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     - **The dialog,** "Share out your savings", shows "Unallocated now", then each such Goal in the page's order with its bar, "16.7% → 33.3%", why the amount was suggested, and an amount; then "Going to Goals" and "Left unallocated". The reasons are "₹5,000.00 keeps March on time", "on time this month", "due by 30 Nov", "your usual month is ₹5,000.00" and "no usual amount yet".
     - **It starts** with each Goal's suggestion, in the page's order, never more in all than the unallocated savings: once they run out, the rest start at 0 (BR-F06-42). "Clear amounts" empties them. An empty amount is 0 and is not sent.
     - **The button** reads "Add ₹10,000.00 to 2 Goals", or "Add to Goals", resting, while the total is 0. A total above the unallocated savings shows "This is more than your unallocated savings. You can still save it."
-- **BR-F06-42** **The suggested amount** for a Goal is, at most what remains: all that remains when its status is `dueThisMonth`; else this month's share when it has one; else the pace less what this month already has, at least 0; and 0 for a Goal with no pace yet.
+- **BR-F06-42** **The suggested amount** for a Goal is, at most what remains: all that remains when its status is `dueThisMonth`; else this month's share when it has one; else the pace less what this month already has, at least 0; and 0 for a Goal with no pace yet. The dialogs start with at most the largest amount of one Transaction (MON-5).
 - **BR-F06-44** **Checks shared by the money requests,** share out, take out and `money` alike. Share out and take out run them in F03's order, and `money` in BR-F06-47's: the shape; the profile lock; an answer for ids already written; the currency; the dates (F03's future limit and entry window, on the request's one date); the Goals, locked in id order, then their state and floor; the writes.
     - **A retry:** when every id the request names is already one of the user's Transactions, it answers 200 with those rows and writes nothing (API-5). When only some are, one belongs to someone else, or a row is not on the Goal the request names for it, it is 409 `id_conflict`. The ids are read again once the Goals are locked, before their state and floor are judged, so two copies of one request at once write it once and both answer 200.
     - **Ids** within one request must differ: 422 `validation_failed`.
@@ -396,6 +396,10 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
 
 - **BR-F06-49** **Month figures in the dialogs** (D-697). To Goals of a month a delete changes, and a month's spending, are not in the Goals answer. They come from `/api/transactions/summary` for that month, read when the dialog needs them. While one loads its line is a skeleton; when it fails the line is left out, and the write is still allowed.
 - **BR-F06-46** Dates and amounts follow the profile's formats, as Transactions and Subscriptions do (F02, BR-F02-19; D-618). This spec's rupee examples show `en-IN`.
+- **BR-F06-50** **Save again in a money dialog** (Add money, Take money out and Share out, D-708). While one is open its Transactions keep their ids, so a Save after no answer never moves the money twice.
+    - **The same values:** the server answers with what the first Save wrote (BR-F06-44), and the write is confirmed as usual.
+    - **Values changed in between,** when the first Save did get through: nothing more is written. The dialog stays open with its values and says "Your earlier try was saved. Check the amounts, and save again only if you want this as well." The figures are read again, and the next Save is a new write with new ids. The dialog knows it from a 409 `id_conflict`, or from an answer whose rows have the `createdAt` of an earlier press that sent other values.
+    - **Read again after a refusal:** a 422, a 404 or this case means that the page is behind, so the Goals and what depends on them are read again and the open dialog shows the new figures. A Goal that is gone leaves the dialog open with the figures it had and the message; a Goal that no longer takes money leaves "Which Goal" and Share out's list.
 
 ## 5. Calculations
 
@@ -531,6 +535,7 @@ Amounts in the server's own messages are written in the profile's currency and n
 | State change                  | `changedAt` over 5 minutes ahead                   | The change time can't be in the future.                                                                               |
 | Edit                          | Completed or archived                              | Reopen Vacation to change it.                                                                                         |
 | Add money                     | Completed or archived                              | Vacation is completed. Reopen it to add money. / Vacation is archived. Reopen it to add money.                        |
+| Any money dialog              | An earlier Save got through (BR-F06-50)            | Your earlier try was saved. Check the amounts, and save again only if you want this as well.                          |
 | Edit or delete a Transaction  | Its Goal is completed or archived                  | F03's messages                                                                                                        |
 | Any write                     | Locked                                             | Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals.                                            |
 | Choose                        | Not exactly L, or an id that is not an active Goal | Choose exactly 3 Goals.                                                                                               |
@@ -695,6 +700,8 @@ There is no `GET /api/goals/[id]` (D-687): the list holds every Goal whole, and 
 - **AC-F06-42** (client integration) An opening amount of 89,363.01 shows the over-saving warning and 89,363.00 does not; both save.
 - **AC-F06-43** (unit) The progress chart of a Goal that has its target ends today with no dashed or dotted line, whatever its target date. With a date later this month it has the dashed line and no dotted one. (D-705)
 - **AC-F06-44** (client integration) For golden Vacation without a date, Set a date opens Edit with "By a date" chosen, "Reach it by" focused on 31 May 2027 and the hint "Was no date". Saving sends only the date, at the version the form opened with. (D-707)
+- **AC-F06-45** (client integration) Take ₹2,000.00 out of golden Vacation as spent, with no answer, then change it to "Back to my unallocated savings" and save again: when the first Save got through, the dialog stays open and says so, no notice shows, and the Save after that sends new ids. With nothing changed in between, the second Save has the same ids and confirms the write. (D-708)
+- **AC-F06-46** (client integration) With nothing selected, Share out's notice "Added ₹10,000.00 to 2 Goals." shows above the list also when the panel is docked, and Undo sends both Transactions in one request. (D-704)
 
 ## 15. Illustrations
 

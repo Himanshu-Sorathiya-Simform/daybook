@@ -25,6 +25,24 @@ describe("label", () => {
 		expect(screen.getByRole("textbox", { name: "Amount" })).toHaveFocus();
 	});
 
+	test("can be read out and not shown, in a row that names it", () => {
+		render(
+			<AmountInput
+				label="Amount for Vacation"
+				isLabelHidden
+				currency="INR"
+				numberLocale={IN}
+			/>,
+		);
+
+		expect(screen.getByRole("textbox")).toHaveAccessibleName(
+			"Amount for Vacation",
+		);
+		expect(screen.getByText("Amount for Vacation").parentElement).toHaveClass(
+			"sr-only",
+		);
+	});
+
 	test("does not read the currency sign as part of the name", () => {
 		render(
 			<AmountInput

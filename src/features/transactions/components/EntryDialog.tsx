@@ -21,8 +21,11 @@ import { useFocusFirstInvalid } from "@/hooks/useFocusFirstInvalid";
 import { useOnline } from "@/hooks/useOnline";
 import { shortcutLabel } from "@/lib/shortcut-label";
 import { formatDayHeader, formatTime } from "@/lib/date-format";
+import { tidyAmount } from "@/lib/amount";
 import type { WeekStart } from "@/lib/geo";
 import { todayIn } from "@/lib/time";
+import { categoryTiles } from "@/lib/transactions/category-tiles";
+import { counterOf, entryDateLabel } from "@/lib/transactions/entry-fields";
 import { useEntryPayeeFill } from "../hooks/useEntryPayeeFill";
 import { useEntrySave } from "../hooks/useEntrySave";
 import { useEntryWrite } from "../hooks/useEntryWrite";
@@ -30,9 +33,7 @@ import { useDeleteDialogOpen } from "../hooks/useTransactionDeletes";
 import type { SaveKind } from "../hooks/useEntryDialog";
 import {
 	calendarBounds,
-	categoryTiles,
 	checkEntry,
-	counterOf,
 	createBody,
 	editBody,
 	editCalendarNote,
@@ -43,13 +44,11 @@ import {
 	type EntryLocale,
 	type EntryMode,
 	type EntryType,
-	entryDateLabel,
 	hasFixedDate,
 	isChanged,
 	modeValues,
 	nextValues,
 	rowWindow,
-	tidyAmount,
 } from "../lib/entry";
 import type { TransactionAnswer } from "../lib/types";
 import { ChargeNotice } from "./ChargeNotice";

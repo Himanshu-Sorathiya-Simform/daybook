@@ -2,4 +2,8 @@ import { GOALS_PATH } from "@/lib/api/goals";
 
 /** The routes the page writes to (F06 section 11). A create is `GOALS_PATH` itself. */
 export const goalPath = (id: string) => `${GOALS_PATH}/${id}`;
+export const takeOutPath = (id: string) => `${goalPath(id)}/take-out`;
+export const SHARE_PATH = `${GOALS_PATH}/share`;
+/** Add money writes an ordinary contribution (BR-F06-24). */
+export const TRANSACTIONS_PATH = "/api/transactions";
 export const UNDO_PATH = `${GOALS_PATH}/undo`;

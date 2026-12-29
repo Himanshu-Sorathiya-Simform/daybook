@@ -2,8 +2,9 @@ import { describe, expect, test } from "vitest";
 
 import { goalItem, GOLDEN_FORMATS } from "@/lib/goals/__tests__/fixtures";
 import type { GoalWritten } from "@/lib/goals/answers";
+import type { Transaction } from "@/lib/transactions/model";
 import { type GoalEditInput, goalUndoSchema } from "@/lib/goals/schemas";
-import { confirmedNotice } from "../notices";
+import { confirmedNotice, writtenGoal } from "../notices";
 import { moved } from "./transactions";
 
 const f = GOLDEN_FORMATS;
@@ -126,5 +127,126 @@ describe("an edit (BR-F06-31, BR-F06-32)", () => {
 		const notice = edited({ color: "teal", targetDate: "2027-03-31" });
 		expect(notice.text).toBe("Vacation saved.");
 		expect(notice.undo).toBeNull();
+	});
+});
+
+describe("money (BR-F06-31, BR-F06-32)", () => {
+	const wrote = (transactions: Transaction[]) => ({
+		goals: [],
+		transactions,
+		currency: "INR" as const,
+	});
+	const added = (minor: number, before = VACATION) =>
+		confirmedNotice(
+			{ kind: "add", before, saved: moved(1, "2026-11-02", minor) },
+			f,
+		);
+	const tookOut = (...second: Transaction[]) =>
+		confirmedNotice(
+			{
+				kind: "take-out",
+				before: VACATION,
+				saved: wrote([moved(1, "2026-11-02", -200000), ...second]),
+			},
+			f,
+		);
+	const expense: Transaction = {
+		...moved(2, "2026-11-02", 200000),
+		type: "expense",
+		payee: "IndiGo",
+		category: "travel",
+		goalId: null,
+		goal: null,
+		version: 4,
+	};
+	const contribution: Transaction = {
+		...moved(2, "2026-11-02", 200000),
+		goal: { id: "e", name: "Emergency fund", icon: "shield", color: "blue" },
+	};
+
+	test("added", () => {
+		const notice = added(500000);
+		expect(notice).toEqual({
+			goalId: VACATION.id,
+			text: "Added ₹5,000.00 to Vacation.",
+			undo: {
+				body: {
+					transactions: [{ id: moved(1, "2026-11-02", 1).id, version: 1 }],
+					goal: null,
+				},
+				changes: { goals: "same", rows: "goal" },
+			},
+		});
+		expect(goalUndoSchema.safeParse(notice.undo?.body).success).toBe(true);
+	});
+
+	test.each([
+		["a paisa short", 2499999, false],
+		["exactly", 2500000, true],
+		["past it", 2600000, true],
+	])("the target, %s", (_name, minor, isReached) => {
+		expect(added(minor).text.endsWith(" It has reached its target.")).toBe(
+			isReached,
+		);
+	});
+
+	test("a Goal that had its target has not just reached it", () => {
+		const full = goalItem("vacation", { money: { progressMinor: 3000000 } });
+		expect(added(100, full).text).toBe("Added ₹1.00 to Vacation.");
+	});
+
+	test("taken out, and where it went", () => {
+		expect(tookOut().text).toBe(
+			"Took ₹2,000.00 out of Vacation. ₹2,000.00 is back in your unallocated savings.",
+		);
+		expect(tookOut(expense).text).toBe(
+			"Took ₹2,000.00 out of Vacation. ₹2,000.00 recorded as spent at IndiGo.",
+		);
+		expect(tookOut(contribution).text).toBe(
+			"Took ₹2,000.00 out of Vacation. ₹2,000.00 moved to Emergency fund.",
+		);
+	});
+
+	test("Undo takes back both rows at their versions, and an expense reaches further", () => {
+		const { undo } = tookOut(expense);
+		expect(undo?.body.transactions).toEqual([
+			{ id: moved(1, "2026-11-02", 1).id, version: 1 },
+			{ id: expense.id, version: 4 },
+		]);
+		expect(undo?.changes).toEqual({ goals: "same", rows: "expense" });
+		expect(tookOut(contribution).undo?.changes.rows).toBe("goal");
+		expect(tookOut().undo?.body.transactions).toHaveLength(1);
+	});
+
+	test("shared out: the total the server wrote, about no one Goal", () => {
+		const share = (...rows: Transaction[]) =>
+			confirmedNotice({ kind: "share", saved: wrote(rows) }, f);
+		const two = share(
+			moved(1, "2026-11-02", 500000),
+			moved(2, "2026-11-02", 500000),
+		);
+		expect(two).toMatchObject({
+			goalId: null,
+			text: "Added ₹10,000.00 to 2 Goals.",
+			undo: { changes: { goals: "same", rows: "goal" } },
+		});
+		expect(two.undo?.body.transactions).toHaveLength(2);
+		expect(share(moved(1, "2026-11-02", 100)).text).toBe(
+			"Added ₹1.00 to 1 Goal.",
+		);
+	});
+
+	test("the Goal a write is about", () => {
+		const saved = wrote([]);
+		expect(writtenGoal({ kind: "share", saved })).toBeNull();
+		expect(writtenGoal({ kind: "take-out", before: VACATION, saved })).toBe(
+			VACATION.id,
+		);
+		expect(
+			writtenGoal({
+				kind: "create",
+				saved: answer({ record: { id: "new" } }),
+			}),
+		).toBe("new");
 	});
 });

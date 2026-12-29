@@ -29,6 +29,7 @@ export const SUMMARY_TEXT = {
 	everything: "Everything you've saved",
 	inGoals: "In Goals",
 	unallocated: "Unallocated",
+	shareOut: "Share it out",
 	overAllocated: "More is set aside in Goals than you've saved.",
 } as const;
 
@@ -52,6 +53,8 @@ export const PANEL_TEXT = {
 		"Money you haven't set aside is your unallocated savings.",
 	],
 	selectHint: "Select a Goal to see its progress. Up and down arrows move.",
+	add: "Add money",
+	takeOut: "Take money out",
 	edit: "Edit",
 	moneyTitle: "Money in and out",
 	moneyLoading: "Loading money in and out",
@@ -112,9 +115,59 @@ export const FORM_TEXT = {
 	opening: "Already saved some?",
 } as const;
 
+/** The words Add money, Take money out and Share out have in common (BR-F06-24 to BR-F06-26). */
+export const MONEY_TEXT = {
+	amount: "Amount",
+	whatChanges: "What changes",
+	/** Read out in place of the arrow between two figures. */
+	becomes: "becomes",
+	noChange: "no change",
+	loading: "Loading",
+	unallocated: "Unallocated savings",
+} as const;
+
+/** Add money's own words (BR-F06-24). */
+export const ADD_TEXT = {
+	title: (name: string) => `Add money to ${name}`,
+	quick: "Quick amounts",
+	more: "Change date or add a note",
+	date: "Date",
+	note: "Note",
+	reached: "Target reached",
+} as const;
+
+/** Take money out's own words (BR-F06-25). */
+export const TAKE_OUT_TEXT = {
+	title: (name: string) => `Take money out of ${name}`,
+	all: "Take all of it",
+	where: "Where is it going?",
+	unallocated: "Back to my unallocated savings",
+	unallocatedNote:
+		"It stays yours to spend or save. It isn't counted as spending.",
+	expense: "I spent it",
+	expenseNote: "Also adds the expense, so you enter it once.",
+	anotherGoal: "To another Goal",
+	goalNote: "Moves it in one step.",
+	whichGoal: "Which Goal",
+} as const;
+
+/** Share out's own words (BR-F06-26). */
+export const SHARE_TEXT = {
+	title: "Share out your savings",
+	now: "Unallocated now",
+	amountFor: (name: string) => `Amount for ${name}`,
+	going: "Going to Goals",
+	left: "Left unallocated",
+	clear: "Clear amounts",
+	over: "This is more than your unallocated savings. You can still save it.",
+} as const;
+
 /** What a write that failed says (BR-F06-29, BR-F06-31). */
 export const WRITE_TEXT = {
 	failed: "The Goal could not be saved. Check your connection and try again. Your changes are still here.",
+	/** An earlier press got through without an answer, and its values were changed since (D-708). */
+	earlierSaved:
+		"Your earlier try was saved. Check the amounts, and save again only if you want this as well.",
 	undoFailed: "The Goal could not be saved. Check your connection and try again.",
 	undoChanged: "This was changed on another device, so it can't be undone.",
 } as const;

@@ -12,6 +12,9 @@ import { cn } from "@/lib/cn";
 export type FieldProps = {
 	/** The visible label. Every Daybook field has one; a placeholder is never the label. */
 	label: string;
+	/** Only for a field in a row whose own text already names it, such as a list of amounts: the
+	 * label is read out and not shown. */
+	isLabelHidden?: boolean | undefined;
 	hint?: string | undefined;
 	/** The field's error. It replaces the hint and is read out with the control. Usually text;
 	 * it may hold a link that answers it, such as sign-up's "Log in instead.". */
@@ -31,6 +34,7 @@ export type FieldProps = {
  */
 export function Field({
 	label,
+	isLabelHidden = false,
 	hint,
 	error,
 	optional,
@@ -40,7 +44,9 @@ export function Field({
 }: Readonly<FieldProps>) {
 	return (
 		<div className={cn("flex flex-col gap-1.25", className)}>
-			<div className="flex items-baseline gap-1.5">
+			<div
+				className={isLabelHidden ? "sr-only" : "flex items-baseline gap-1.5"}
+			>
 				<AriaLabel className="text-caption text-ink font-semibold">
 					{label}
 				</AriaLabel>

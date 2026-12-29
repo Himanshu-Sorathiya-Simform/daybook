@@ -1,16 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
 import { isUuidV7, uuidV7Time } from "@/lib/ids";
 import { TRANSACTION_MESSAGES } from "@/lib/transactions/schemas";
 import {
 	calendarBounds,
-	categoryTiles,
 	changedFields,
 	chargeNotice,
 	chargeNoticeLink,
 	checkEntry,
-	counterOf,
 	createBody,
 	duplicateValues,
 	editBody,
@@ -19,7 +16,6 @@ import {
 	ENTRY_TITLES,
 	type EntryLocale,
 	type EntryValues,
-	entryDateLabel,
 	hasFixedDate,
 	isChanged,
 	modeValues,
@@ -28,12 +24,9 @@ import {
 	rowWindow,
 	SERVER_FIELDS,
 	startValues,
-	tidyAmount,
-	WINDOW_DAYS,
-	windowStart,
 } from "../entry";
 import { DIALOG_FIELDS } from "../write-errors";
-import { GOLDEN_CATEGORIES, row } from "./fixtures";
+import { row } from "./fixtures";
 
 // The golden clock (TST-3): 2026-11-02 12:00 in Asia/Kolkata.
 const NOW = new Date("2026-11-02T06:30:00.000Z");
@@ -156,17 +149,6 @@ describe("isChanged (D-551)", () => {
 	});
 });
 
-describe("the entry window (BR-F03-08, TIME-7)", () => {
-	test("is today and the 10 days before", () => {
-		expect(WINDOW_DAYS).toBe(10);
-		expect(windowStart("2026-11-02")).toBe("2026-10-23");
-	});
-
-	test("crosses a month and a year", () => {
-		expect(windowStart("2026-01-05")).toBe("2025-12-26");
-	});
-});
-
 describe("calendarBounds (BR-F03-08, BR-F03-11, D-238)", () => {
 	test("a new Transaction's calendar is today and the 10 days before", () => {
 		expect(calendarBounds("2026-11-02", null, "2026-11-02")).toEqual({
@@ -213,211 +195,6 @@ describe("calendarBounds (BR-F03-08, BR-F03-11, D-238)", () => {
 		expect(calendarBounds("2026-10-10", window, "2030-01-01")).toEqual(
 			calendarBounds("2026-10-10", window, "2026-11-02"),
 		);
-	});
-});
-
-describe("entryDateLabel (BR-F03-75)", () => {
-	const locale = { today: "2026-11-02", dateLocale: "en-IN" };
-
-	// AC-F03-62
-	test("today reads Today, 2 Nov", () => {
-		expect(entryDateLabel("2026-11-02", locale)).toBe("Today, 2 Nov");
-	});
-
-	test("yesterday reads Yesterday, 1 Nov", () => {
-		expect(entryDateLabel("2026-11-01", locale)).toBe("Yesterday, 1 Nov");
-	});
-
-	test("an earlier day reads in F02's day format", () => {
-		expect(entryDateLabel("2026-10-31", locale)).toBe("Sat, 31 Oct");
-	});
-
-	test("a day in another year adds the year", () => {
-		expect(
-			entryDateLabel("2025-12-31", {
-				today: "2026-01-02",
-				dateLocale: "en-IN",
-			}),
-		).toBe("Wed, 31 Dec, 2025");
-	});
-
-	test("yesterday across a year reads Yesterday with the day alone", () => {
-		expect(
-			entryDateLabel("2025-12-31", {
-				today: "2026-01-01",
-				dateLocale: "en-IN",
-			}),
-		).toBe("Yesterday, 31 Dec 2025");
-	});
-
-	test("follows the profile's date locale", () => {
-		expect(
-			entryDateLabel("2026-10-31", {
-				today: "2026-11-02",
-				dateLocale: "de-DE",
-			}),
-		).toBe("Sa., 31. Okt.");
-		expect(
-			entryDateLabel("2026-11-02", {
-				today: "2026-11-02",
-				dateLocale: "de-DE",
-			}),
-		).toBe("Today, 2. Nov.");
-	});
-});
-
-describe("categoryTiles (BR-F03-75, D-550)", () => {
-	// AC-F03-62
-	test("Expense on golden data: the 6 used, then Utilities, then + 8 more", () => {
-		expect(categoryTiles("expense", GOLDEN_CATEGORIES, null, false)).toEqual({
-			tiles: [
-				"food",
-				"entertainment",
-				"housing",
-				"shopping",
-				"transportation",
-				"health",
-				"utilities",
-			],
-			rest: 8,
-		});
-	});
-
-	// AC-F03-62
-	test("Income on golden data: all 5, and nothing more", () => {
-		expect(categoryTiles("income", GOLDEN_CATEGORIES, null, false)).toEqual({
-			tiles: ["salary", "freelance", "investments", "gifts", "other_income"],
-			rest: 0,
-		});
-	});
-
-	test("Refund takes the expense tiles", () => {
-		expect(categoryTiles("refund", GOLDEN_CATEGORIES, null, false)).toEqual(
-			categoryTiles("expense", GOLDEN_CATEGORIES, null, false),
-		);
-	});
-
-	test("before the counts load, the first 7 in CAT order", () => {
-		expect(categoryTiles("expense", undefined, null, false)).toEqual({
-			tiles: EXPENSE_CATEGORIES.slice(0, 7),
-			rest: 8,
-		});
-	});
-
-	test("with more than 7 used, the 7 most used", () => {
-		const used = EXPENSE_CATEGORIES.slice()
-			.reverse()
-			.map((key) => ({ key }));
-
-		expect(categoryTiles("expense", used, null, false).tiles).toEqual(
-			EXPENSE_CATEGORIES.slice().reverse().slice(0, 7),
-		);
-	});
-
-	test("the chosen category joins the tiles when it is not among them", () => {
-		expect(categoryTiles("expense", GOLDEN_CATEGORIES, "loans", false)).toEqual({
-			tiles: [
-				"food",
-				"entertainment",
-				"housing",
-				"shopping",
-				"transportation",
-				"health",
-				"utilities",
-				"loans",
-			],
-			rest: 7,
-		});
-	});
-
-	test("the chosen category among the tiles adds nothing", () => {
-		expect(
-			categoryTiles("expense", GOLDEN_CATEGORIES, "food", false).tiles,
-		).toHaveLength(7);
-	});
-
-	test("a chosen category of another type is not shown", () => {
-		expect(categoryTiles("income", GOLDEN_CATEGORIES, "food", false)).toEqual(
-			categoryTiles("income", GOLDEN_CATEGORIES, null, false),
-		);
-	});
-
-	test("expanded, the rest follow in CAT order and no tile shown moves", () => {
-		const { tiles, rest } = categoryTiles(
-			"expense",
-			GOLDEN_CATEGORIES,
-			null,
-			true,
-		);
-
-		expect(tiles).toEqual([
-			"food",
-			"entertainment",
-			"housing",
-			"shopping",
-			"transportation",
-			"health",
-			"utilities",
-			"education",
-			"travel",
-			"insurance",
-			"personal_care",
-			"gifts_donations",
-			"fees_taxes",
-			"loans",
-			"other",
-		]);
-		expect(rest).toBe(8);
-	});
-
-	// D-550: a choice made while the list is open never moves.
-	test("expanded, a chosen tile outside the 7 keeps its place in CAT order", () => {
-		expect(categoryTiles("expense", GOLDEN_CATEGORIES, "loans", true)).toEqual(
-			categoryTiles("expense", GOLDEN_CATEGORIES, null, true),
-		);
-		expect(
-			categoryTiles("expense", GOLDEN_CATEGORIES, "loans", true).tiles.indexOf(
-				"loans",
-			),
-		).toBe(13);
-	});
-
-	test("expanded, + N more still counts what the 7 leave out, for Show fewer", () => {
-		expect(categoryTiles("expense", GOLDEN_CATEGORIES, "loans", true).rest).toBe(
-			8,
-		);
-	});
-
-	test("income counts never become expense tiles", () => {
-		const used = [{ key: "salary" as const }, { key: "food" as const }];
-
-		expect(categoryTiles("expense", used, null, false).tiles[0]).toBe("food");
-		expect(categoryTiles("expense", used, null, false).tiles).not.toContain(
-			"salary",
-		);
-	});
-
-	test("every income category shows at once", () => {
-		expect(categoryTiles("income", [], null, false).tiles).toEqual(
-			INCOME_CATEGORIES,
-		);
-	});
-});
-
-describe("counterOf (BR-F03-48)", () => {
-	test("the description's shows from 91 characters", () => {
-		expect(counterOf("description", "a".repeat(90))).toBeUndefined();
-		expect(counterOf("description", "a".repeat(91))).toBe("91 / 120");
-	});
-
-	test("the note's always shows", () => {
-		expect(counterOf("note", "")).toBe("0 / 500");
-		expect(counterOf("note", "a\nb")).toBe("3 / 500");
-	});
-
-	test("counts code points, as the server does (D-230)", () => {
-		expect(counterOf("description", `${"a".repeat(89)}😀😀`)).toBe("91 / 120");
-		expect(counterOf("note", "😀")).toBe("1 / 500");
 	});
 });
 
@@ -711,27 +488,6 @@ describe("createBody (BR-F03-06, BR-F03-20)", () => {
 			createBody(values, checked, IN, NOW).id,
 		);
 	});
-});
-
-describe("tidyAmount (BR-F03-04)", () => {
-	test.each([
-		["1240.5", "1,240.50"],
-		["123456", "1,23,456.00"],
-		["  7 ", "7.00"],
-	])("%j shows as %j after blur", (text, shown) => {
-		expect(tidyAmount(text, IN)).toBe(shown);
-	});
-
-	test("a German amount keeps its own signs", () => {
-		expect(tidyAmount("1240,5", DE)).toBe("1.240,50");
-	});
-
-	test.each(["", "abc", "0", "1.234"])(
-		"%j, which is not an amount, stays as typed",
-		(text) => {
-			expect(tidyAmount(text, IN)).toBe(text);
-		},
-	);
 });
 
 describe("SERVER_FIELDS (BR-F03-48)", () => {

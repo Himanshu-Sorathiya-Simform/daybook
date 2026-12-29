@@ -5,7 +5,12 @@ import { describe, expect, test } from "vitest";
 import { goalKeys } from "@/lib/api/goals";
 import { readListQuery } from "@/server/dal/transactions/query";
 import { GOLDEN_GOALS } from "../../../../../seed/golden";
-import { goalTransactionsOptions, goalTransactionsPath } from "../queries";
+import {
+	goalTransactionsOptions,
+	goalTransactionsPath,
+	monthSummaryOptions,
+	monthSummaryPath,
+} from "../queries";
 
 const ID = GOLDEN_GOALS.vacation.id;
 const search = (path: string) => new URL(path, "https://daybook.test").searchParams;
@@ -47,5 +52,25 @@ describe("goalTransactionsOptions", () => {
 			goalKeys.transactions(ID),
 		);
 		expect(goalTransactionsOptions(null).queryFn).toBe(skipToken);
+	});
+});
+
+describe("a month's summary (BR-F06-49, D-697)", () => {
+	test.each([
+		["2026-11", "2026-11-01", "2026-11-30"],
+		["2028-02", "2028-02-01", "2028-02-29"],
+	] as const)("%s is asked for whole, as the API reads it", (month, from, to) => {
+		const path = monthSummaryPath(month, "INR");
+		expect(path).toBe(`/api/transactions/summary?from=${from}&to=${to}`);
+		expect(readListQuery(search(path), "INR").filter).toEqual({ from, to });
+	});
+
+	test("is read again with every Transactions read, and asks for nothing without a month", () => {
+		expect(monthSummaryOptions("2026-11", "INR").queryKey).toEqual([
+			"transactions",
+			"monthSummary",
+			"2026-11",
+		]);
+		expect(monthSummaryOptions(null, "INR").queryFn).toBe(skipToken);
 	});
 });

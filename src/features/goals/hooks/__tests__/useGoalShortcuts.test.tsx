@@ -18,7 +18,12 @@ function setup({
 	goal = VACATION,
 	isCovered = false,
 }: Partial<Pick<Options, "goal" | "isCovered">> = {}) {
-	const handlers = { onEdit: vi.fn(), onClear: vi.fn() };
+	const handlers = {
+		onAddMoney: vi.fn(),
+		onTakeOut: vi.fn(),
+		onEdit: vi.fn(),
+		onClear: vi.fn(),
+	};
 	render(
 		<Page
 			goal={goal}
@@ -46,32 +51,64 @@ describe("the selected Goal's keys (BR-F06-39)", () => {
 		expect(onEdit).toHaveBeenCalledTimes(2);
 	});
 
-	test.each([
-		["locked", goalItem("vacation", { item: { locked: true } })],
-		["completed", goalItem("vacation", { item: { state: "completed" } })],
-		["archived", goalItem("vacation", { item: { state: "archived" } })],
-	])("a %s Goal has Escape alone", async (_name, goal) => {
-		const { user, onEdit, onClear } = setup({ goal });
-		await user.keyboard("e{Escape}");
-		expect(onEdit).not.toHaveBeenCalled();
-		expect(onClear).toHaveBeenCalledOnce();
+	test("A adds money and T takes it out, once each however long they are held", async () => {
+		const { user, onAddMoney, onTakeOut } = setup();
+		await user.keyboard("{a>3/}");
+		expect(onAddMoney).toHaveBeenCalledExactlyOnceWith(VACATION);
+		expect(onTakeOut).not.toHaveBeenCalled();
+		await user.keyboard("{t>3/}");
+		expect(onTakeOut).toHaveBeenCalledExactlyOnceWith(VACATION);
+		expect(onAddMoney).toHaveBeenCalledOnce();
 	});
+
+	test("with a modifier key none of them acts", async () => {
+		const { user, onAddMoney, onTakeOut, onEdit } = setup();
+		await user.keyboard(
+			"{Control>}a{/Control}{Control>}t{/Control}{Control>}e{/Control}",
+		);
+		for (const handler of [onAddMoney, onTakeOut, onEdit])
+			expect(handler).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		["locked", { locked: true }, 0, 0, 0],
+		["completed", { state: "completed" }, 0, 1, 0],
+		["completed, empty", { state: "completed", progressMinor: 0 }, 0, 0, 0],
+		["archived", { state: "archived" }, 0, 1, 0],
+		["active, empty", { progressMinor: 0 }, 1, 0, 1],
+	] as const)(
+		"a Goal that is %s has only the keys its panel offers",
+		async (_name, item, add, take, edit) => {
+			const { user, onAddMoney, onTakeOut, onEdit, onClear } = setup({
+				goal: goalItem("vacation", { item }),
+			});
+			await user.keyboard("ate{Escape}");
+			expect(onAddMoney).toHaveBeenCalledTimes(add);
+			expect(onTakeOut).toHaveBeenCalledTimes(take);
+			expect(onEdit).toHaveBeenCalledTimes(edit);
+			expect(onClear).toHaveBeenCalledOnce();
+		},
+	);
 
 	test.each([
 		["nothing is selected", { goal: null }],
 		["a dialog or the conflict view is up", { isCovered: true }],
-	])("while %s neither acts", async (_name, options) => {
-		const { user, onEdit, onClear } = setup(options);
-		await user.keyboard("e{Escape}");
+	])("while %s none acts", async (_name, options) => {
+		const { user, onAddMoney, onTakeOut, onEdit, onClear } = setup(options);
+		await user.keyboard("ate{Escape}");
 		expect(onEdit).not.toHaveBeenCalled();
 		expect(onClear).not.toHaveBeenCalled();
+		expect(onAddMoney).not.toHaveBeenCalled();
+		expect(onTakeOut).not.toHaveBeenCalled();
 	});
 
 	test("typing in a text field is typing", async () => {
-		const { user, onEdit, onClear } = setup();
+		const { user, onAddMoney, onTakeOut, onEdit, onClear } = setup();
 		await user.click(screen.getByRole("textbox", { name: "Search" }));
-		await user.keyboard("e{Escape}");
+		await user.keyboard("ate{Escape}");
 		expect(onEdit).not.toHaveBeenCalled();
 		expect(onClear).not.toHaveBeenCalled();
+		expect(onAddMoney).not.toHaveBeenCalled();
+		expect(onTakeOut).not.toHaveBeenCalled();
 	});
 });

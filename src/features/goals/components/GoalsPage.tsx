@@ -24,7 +24,7 @@ import { useGoalShortcuts } from "../hooks/useGoalShortcuts";
 import { useLostFocus } from "../hooks/useLostFocus";
 import type { GoalPreset } from "../lib/ideas";
 import { PAGE_TEXT } from "../lib/messages";
-import type { Confirmed } from "../lib/notices";
+import { type Confirmed, writtenGoal } from "../lib/notices";
 import { activeCountText, emptyBody } from "../lib/summary";
 import {
 	GOAL_VIEWS,
@@ -33,6 +33,7 @@ import {
 	VIEW_COOKIE,
 	VIEW_KEY,
 } from "../lib/view";
+import { AddMoneyDialog, type MoneyDialogProps } from "./AddMoneyDialog";
 import { ConflictDialog } from "./ConflictDialog";
 import { GoalFormDialog } from "./GoalFormDialog";
 import { GoalIdeas } from "./GoalIdeas";
@@ -41,6 +42,8 @@ import { GoalPanel } from "./GoalPanel";
 import { GoalsHeader } from "./GoalsHeader";
 import { GoalsSkeleton } from "./GoalsSkeleton";
 import { GoalsSummary } from "./GoalsSummary";
+import { ShareOutDialog } from "./ShareOutDialog";
+import { TakeOutDialog } from "./TakeOutDialog";
 
 export type GoalsPageProps = {
 	/** The profile's formats and its today, from the server render (TIME-5). */
@@ -53,7 +56,17 @@ export type GoalsPageProps = {
 	initialWide?: boolean;
 };
 
-type OpenForm = { goal: GoalItem | null; preset?: GoalPreset; atDate?: boolean };
+/** The dialog that is open: New Goal or Edit, Add money, Take money out or Share out. */
+type OpenDialog =
+	| {
+			kind: "form";
+			/** `null` for New Goal. */
+			goal: GoalItem | null;
+			preset?: GoalPreset;
+			atDate?: boolean;
+	  }
+	| { kind: "add" | "take-out"; goal: GoalItem }
+	| { kind: "share"; goal: null };
 
 /**
  * The Goals page (F06 section 6), from top to bottom: the header, the summary and the list
@@ -64,8 +77,9 @@ type OpenForm = { goal: GoalItem | null; preset?: GoalPreset; atDate?: boolean }
  * - **The panel** (BR-F06-23): beside the list from 1180 px, where Up and Down select; below, a
  *   drawer while a Goal is selected, where they only move focus. It is left out while loading,
  *   on error and with no Goal. `?open=<id>` selects a Goal, opening its group when it ended.
- * - **Writes:** New Goal and Edit are one form (BR-F06-27). A confirmed one shows the notice
- *   with Undo, in the panel when it is about the selected Goal, else above the list.
+ * - **Writes:** New Goal and Edit are one form (BR-F06-27); Add money, Take money out and Share
+ *   out move money (BR-F06-24 to BR-F06-26). A confirmed one shows the notice with Undo, in the
+ *   panel when it is about the selected Goal, else above the list.
  */
 export function GoalsPage({
 	locale,
@@ -116,28 +130,34 @@ export function GoalsPage({
 		choose(null);
 	};
 
-	// The form while it is open: about a Goal, or `null` for New Goal.
-	const [form, setForm] = useState<OpenForm | null>(null);
+	const [dialog, setDialog] = useState<OpenDialog | null>(null);
 	const notices = useGoalNotice(locale);
 	const add = (preset?: GoalPreset) =>
-		setForm({ goal: null, ...(preset ? { preset } : {}) });
-	const edit = (goal: GoalItem, atDate: boolean) => setForm({ goal, atDate });
+		setDialog({ kind: "form", goal: null, ...(preset ? { preset } : {}) });
+	const edit = (goal: GoalItem, atDate: boolean) =>
+		setDialog({ kind: "form", goal, atDate });
+	const addMoney = (goal: GoalItem) => setDialog({ kind: "add", goal });
+	const takeOut = (goal: GoalItem) => setDialog({ kind: "take-out", goal });
 	/** A confirmed write shows its notice, and its Goal becomes the selection when the panel is
-	 * docked or something was selected (D-704). */
+	 * docked or something was selected. Share out is about several, and leaves it (D-704). */
 	const confirmed = (write: Confirmed) => {
 		notices.confirm(write);
-		if (docked || selected !== null) choose(write.saved.goal.id);
+		const goalId = writtenGoal(write);
+		if (goalId !== null && (docked || selected !== null)) choose(goalId);
 	};
 	useGoalShortcuts({
 		goal: list?.items.find((goal) => goal.id === selected) ?? null,
-		isCovered: form !== null || notices.conflict !== null,
+		isCovered: dialog !== null || notices.conflict !== null,
+		onAddMoney: addMoney,
+		onTakeOut: takeOut,
 		onEdit: (goal) => edit(goal, false),
 		onClear: close,
 	});
 
 	// The notice shows in the panel while its Goal is selected, else above the list (BR-F06-31).
 	const { notice } = notices;
-	const isInPanel = notice !== null && notice.goalId === selected;
+	const isInPanel =
+		notice !== null && notice.goalId !== null && notice.goalId === selected;
 	const noticeNode = notice && (
 		<UndoNotice
 			text={notice.failure ?? notice.text}
@@ -150,8 +170,11 @@ export function GoalsPage({
 	const noticeAbove = isInPanel ? null : noticeNode;
 	useLostFocus(
 		column,
-		`${form !== null} ${notice?.id ?? 0}`,
-		notice?.goalId ?? form?.goal?.id ?? null,
+		`${dialog !== null} ${notice?.id ?? 0}`,
+		// With no Goal of its own, Share out leaves the focus to New Goal.
+		notice && notice.goalId === null ?
+			""
+		:	(notice?.goalId ?? dialog?.goal?.id ?? null),
 	);
 
 	const body = () => {
@@ -161,6 +184,7 @@ export function GoalsPage({
 					<GoalsSummary
 						list={list}
 						formats={locale}
+						onShareOut={() => setDialog({ kind: "share", goal: null })}
 					/>
 					{noticeAbove}
 					<GoalList
@@ -245,17 +269,19 @@ export function GoalsPage({
 					selected={selected}
 					formats={locale}
 					notice={isInPanel ? noticeNode : null}
+					onAddMoney={addMoney}
+					onTakeOut={takeOut}
 					onEdit={edit}
 					onClose={close}
 				/>
 			)}
-			{list && form && (
-				<GoalFormDialog
-					{...form}
+			{list && dialog && (
+				<OpenedDialog
+					dialog={dialog}
+					firstDayOfWeek={firstDayOfWeek}
 					list={list}
 					formats={locale}
-					firstDayOfWeek={firstDayOfWeek}
-					onClose={() => setForm(null)}
+					onClose={() => setDialog(null)}
 					onSaved={confirmed}
 				/>
 			)}
@@ -268,4 +294,48 @@ export function GoalsPage({
 			)}
 		</div>
 	);
+}
+
+/** The dialog that is open, over the page. */
+function OpenedDialog({
+	dialog,
+	firstDayOfWeek,
+	...rest
+}: Readonly<
+	{ dialog: OpenDialog; firstDayOfWeek: WeekStart } & Omit<
+		MoneyDialogProps,
+		"goal"
+	>
+>) {
+	switch (dialog.kind) {
+		case "form": {
+			const { goal, preset, atDate } = dialog;
+			return (
+				<GoalFormDialog
+					{...rest}
+					goal={goal}
+					{...(preset ? { preset } : {})}
+					atDate={atDate ?? false}
+					firstDayOfWeek={firstDayOfWeek}
+				/>
+			);
+		}
+		case "add":
+			return (
+				<AddMoneyDialog
+					{...rest}
+					goal={dialog.goal}
+					firstDayOfWeek={firstDayOfWeek}
+				/>
+			);
+		case "take-out":
+			return (
+				<TakeOutDialog
+					{...rest}
+					goal={dialog.goal}
+				/>
+			);
+		case "share":
+			return <ShareOutDialog {...rest} />;
+	}
 }

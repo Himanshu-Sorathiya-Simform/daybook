@@ -267,13 +267,20 @@ describe("the button under the plan (BR-F06-23, D-707)", () => {
 });
 
 test("the hint names only the keys that act (BR-F06-23, step 10)", () => {
-	expect(keysHint({ state: "active", locked: false })).toBe(
-		"E to edit · Esc to close",
+	expect(keysHint({ state: "active", locked: false, progressMinor: 1 })).toBe(
+		"A to add money · T to take money out · E to edit · Esc to close",
+	);
+	expect(keysHint({ state: "active", locked: false, progressMinor: 0 })).toBe(
+		"A to add money · E to edit · Esc to close",
 	);
 	for (const goal of [
-		{ state: "active", locked: true },
-		{ state: "completed", locked: false },
-		{ state: "archived", locked: false },
+		{ state: "active", locked: true, progressMinor: 1 },
+		{ state: "completed", locked: false, progressMinor: 0 },
+		{ state: "archived", locked: false, progressMinor: 0 },
 	] as const)
 		expect(keysHint(goal)).toBe("Esc to close");
+	for (const state of ["completed", "archived"] as const)
+		expect(keysHint({ state, locked: false, progressMinor: 1 })).toBe(
+			"T to take money out · Esc to close",
+		);
 });

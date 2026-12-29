@@ -178,11 +178,11 @@ describe("golden at 2 November (BR-F06-22)", () => {
 		);
 	});
 
-	test("New Goal is the page's only button: no part of it does nothing yet", () => {
+	test("the page's buttons, each of which does something", () => {
 		renderPage({ seed: GOLDEN_GOAL_LIST });
 		expect(
 			screen.getAllByRole("button").map((each) => each.textContent),
-		).toEqual(["New Goal"]);
+		).toEqual(["New Goal", "Share it out"]);
 	});
 
 	test("Premium counts without a limit", () => {
@@ -196,6 +196,8 @@ describe("golden at 2 November (BR-F06-22)", () => {
 		expect(screen.getByRole("radio", { name: "List" })).toHaveFocus();
 		await user.tab();
 		expect(screen.getByRole("button", { name: "New Goal" })).toHaveFocus();
+		await user.tab();
+		expect(screen.getByRole("button", { name: "Share it out" })).toHaveFocus();
 		await user.tab();
 		expect(rowOf("Vacation")).toHaveFocus();
 		await user.keyboard("{ArrowDown}");
@@ -562,7 +564,8 @@ describe("selection and the panel (BR-F06-23, BR-F06-39)", () => {
 
 		test("Enter and Space select the focused row", async () => {
 			const { user } = docked();
-			// Past the view switch and New Goal.
+			// Past the view switch, New Goal and Share it out.
+			await user.tab();
 			await user.tab();
 			await user.tab();
 			await user.tab();
@@ -611,10 +614,10 @@ describe("selection and the panel (BR-F06-23, BR-F06-39)", () => {
 			});
 		});
 
-		test("the other keys do nothing yet, and never jump to a row", async () => {
+		test("Delete does nothing yet, and letters never jump to a row", async () => {
 			const { user } = docked();
 			await user.click(rowOf("Vacation"));
-			await user.keyboard("at{Delete}{Backspace}");
+			await user.keyboard("vm{Delete}{Backspace}");
 			expect(shownGoal()).toBe("Vacation");
 			expect(rowOf("Vacation")).toHaveFocus();
 		});
@@ -1548,5 +1551,365 @@ describe("creating and editing", () => {
 				screen.queryByRole("button", { name: "Choose a new date" }),
 			).toBeNull();
 		});
+	});
+});
+
+describe("moving money (BR-F06-24 to BR-F06-26, BR-F06-31, BR-F06-32)", () => {
+	const VACATION = goalItem("vacation");
+	const FUND = goalItem("emergencyFund");
+	const SUMMARY = { savedMinor: 1500000, unallocatedAllTimeMinor: 8936300 };
+
+	/** A page on a small server that moves the money it is sent. */
+	function setup({
+		docked = true,
+		wide = true,
+		items = [VACATION, FUND],
+		unallocated = SUMMARY.unallocatedAllTimeMinor,
+		undo = () => ok({ goals: [], deletedTransactions: 1, currency: "INR" }),
+	}: {
+		docked?: boolean;
+		wide?: boolean;
+		items?: GoalItem[];
+		unallocated?: number;
+		undo?: () => Response;
+	} = {}) {
+		media({ wide, docked });
+		const first = listOf(items, { unallocatedAllTimeMinor: unallocated });
+		let saved = first;
+		const view = renderPage({ seed: first, answer: () => ok(saved) });
+		/** Moves `minor` into a Goal, or out of it below 0. */
+		const move = (goalId: string, minor: number, fromUnallocated = true) => {
+			const { summary } = saved;
+			saved = listOf(
+				saved.items.map((goal) =>
+					goal.id === goalId ?
+						{
+							...goal,
+							progressMinor: goal.progressMinor + minor,
+							remainingMinor: Math.max(0, goal.remainingMinor - minor),
+						}
+					:	goal,
+				),
+				{
+					...summary,
+					unallocatedAllTimeMinor:
+						summary.unallocatedAllTimeMinor
+						- (fromUnallocated ? minor : 0),
+				},
+			);
+		};
+		const row = (
+			id: string,
+			goalId: string,
+			minor: number,
+			createdAt: string,
+		) => ({
+			...moved(1, "2026-11-02", minor, goalId),
+			id,
+			createdAt,
+		});
+		type Sent = {
+			id: string;
+			goalId: string;
+			amountMinor: number;
+			createdAt: string;
+		};
+		const adds = route(network, "post", "/api/transactions", ({ body }) => {
+			const { id, goalId, amountMinor, createdAt } = body as Sent;
+			move(goalId, amountMinor);
+			return ok(
+				{ ...row(id, goalId, amountMinor, createdAt), currency: "INR" },
+				201,
+			);
+		});
+		const takes = items.map((goal) =>
+			route(network, "post", `/api/goals/${goal.id}/take-out`, ({ body }) => {
+				const { withdrawalId, amountMinor, createdAt } = body as Sent & {
+					withdrawalId: string;
+				};
+				move(goal.id, -amountMinor);
+				return ok(
+					{
+						goals: [],
+						transactions: [
+							row(withdrawalId, goal.id, -amountMinor, createdAt),
+						],
+						currency: "INR",
+					},
+					201,
+				);
+			}),
+		);
+		const shares = route(network, "post", "/api/goals/share", ({ body }) => {
+			const { items: sent, createdAt } = body as Sent & { items: Sent[] };
+			for (const { goalId, amountMinor } of sent) move(goalId, amountMinor);
+			return ok(
+				{
+					goals: [],
+					transactions: sent.map(({ id, goalId, amountMinor }) =>
+						row(id, goalId, amountMinor, createdAt),
+					),
+					currency: "INR",
+				},
+				201,
+			);
+		});
+		const undos = route(network, "post", "/api/goals/undo", () => {
+			const answer = undo();
+			if (answer.ok) saved = first;
+			return answer;
+		});
+		return { ...view, adds, takes, shares, undos };
+	}
+
+	const panel = () => screen.getByRole("complementary", { name: "Goal" });
+	const button = (name: string) => screen.getByRole("button", { name });
+	const amount = () => screen.getByRole("textbox", { name: "Amount" });
+	const closed = () =>
+		waitFor(() =>
+			expect(
+				screen.queryByRole("dialog", { name: /money|savings/ }),
+			).toBeNull(),
+		);
+	const isSelected = (name: string) =>
+		rowOf(name).getAttribute("aria-selected") === "true";
+	const ADDED = "Added ₹5,000.00 to Vacation.";
+	const TOOK =
+		"Took ₹2,000.00 out of Vacation. ₹2,000.00 is back in your unallocated savings.";
+	const SHARED = "Added ₹10,000.00 to 2 Goals.";
+
+	test("Add money: the notice is in the panel, the figures follow, and Undo takes it back", async () => {
+		const { user, adds, undos } = setup();
+		await user.click(rowOf("Vacation"));
+		await user.click(button("Add money"));
+		expect(
+			screen.getByRole("dialog", { name: "Add money to Vacation" }),
+		).toBeVisible();
+		await user.click(button("Add ₹5,000.00"));
+		await closed();
+		expect(await within(panel()).findByText(ADDED)).toBeVisible();
+		await waitFor(() =>
+			expect(rowOf("Vacation")).toHaveTextContent("₹10,000.00"),
+		);
+		expect(screen.getByText("₹84,363.00")).toBeVisible();
+		await user.click(button("Undo"));
+		await waitFor(() => expect(screen.queryByText(ADDED)).toBeNull());
+		const { id } = adds[0]?.body as { id: string };
+		expect(undos[0]?.body).toEqual({
+			transactions: [{ id, version: 1 }],
+			goal: null,
+		});
+		await waitFor(() =>
+			expect(rowOf("Vacation")).toHaveTextContent("₹5,000.00 of"),
+		);
+		expect(isSelected("Vacation")).toBe(true);
+	});
+
+	test.each(["Cancel", "Add ₹5,000.00"])(
+		"with the dialog open and the focus on %s, A, T and E do nothing",
+		async (name) => {
+			const { user } = setup();
+			await user.click(rowOf("Vacation"));
+			await user.click(button("Add money"));
+			act(() => button(name).focus());
+			await user.keyboard("tea");
+			expect(
+				screen.getAllByRole("dialog").map((each) => each.textContent),
+			).toEqual([expect.stringContaining("Add money to Vacation")]);
+		},
+	);
+
+	test("Take money out, and the focus goes back to its button", async () => {
+		const { user, takes } = setup();
+		await user.click(rowOf("Vacation"));
+		await user.click(button("Take money out"));
+		await user.type(amount(), "2000");
+		await user.click(button("Take out ₹2,000.00"));
+		await closed();
+		expect(await within(panel()).findByText(TOOK)).toBeVisible();
+		expect(takes[0]).toHaveLength(1);
+		await waitFor(() => expect(button("Take money out")).toHaveFocus());
+	});
+
+	test("taking the last of it: the button goes, and the focus finds the row", async () => {
+		const { user } = setup();
+		await user.click(rowOf("Vacation"));
+		await user.click(button("Take money out"));
+		await user.click(button("Take all of it"));
+		await user.click(button("Take out ₹5,000.00"));
+		await closed();
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("button", { name: "Take money out" }),
+			).toBeNull(),
+		);
+		await waitFor(() => expect(rowOf("Vacation")).toHaveFocus());
+	});
+
+	test("Share it out with nothing selected: the notice is above the list, docked too", async () => {
+		const { user, shares, undos } = setup();
+		await user.click(button("Share it out"));
+		await user.click(button("Add ₹10,000.00 to 2 Goals"));
+		await closed();
+		const notice = await screen.findByText(SHARED);
+		expect(notice).toBeVisible();
+		expect(panel()).not.toContainElement(notice);
+		expect(screen.getByRole("heading", { name: "Your Goals" })).toBeVisible();
+		await user.click(button("Undo"));
+		await waitFor(() => expect(screen.queryByText(SHARED)).toBeNull());
+		const { items } = shares[0]?.body as { items: { id: string }[] };
+		expect(undos[0]?.body).toEqual({
+			transactions: items.map(({ id }) => ({ id, version: 1 })),
+			goal: null,
+		});
+	});
+
+	test("Share it out leaves the selection as it was, and its notice out of the panel", async () => {
+		const { user } = setup();
+		await user.click(rowOf("Emergency fund"));
+		await user.click(button("Share it out"));
+		await user.click(button("Add ₹10,000.00 to 2 Goals"));
+		await closed();
+		expect(panel()).not.toContainElement(await screen.findByText(SHARED));
+		expect(isSelected("Emergency fund")).toBe(true);
+		expect(isSelected("Vacation")).toBe(false);
+	});
+
+	test("shared until none needs more: its button goes, and New Goal takes the focus", async () => {
+		const nearly = goalItem("vacation", { money: { progressMinor: 2999900 } });
+		const { user } = setup({ items: [nearly] });
+		await user.click(button("Share it out"));
+		const box = screen.getByRole("textbox", { name: "Amount for Vacation" });
+		await user.clear(box);
+		await user.type(box, "1");
+		await user.click(button("Add ₹1.00 to 1 Goal"));
+		await closed();
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("button", { name: "Share it out" }),
+			).toBeNull(),
+		);
+		await waitFor(() => expect(button("New Goal")).toHaveFocus());
+	});
+
+	test("New Goal takes it also when a Goal's own dialog was open before", async () => {
+		const nearly = goalItem("vacation", { money: { progressMinor: 2999900 } });
+		const { user } = setup({ items: [nearly] });
+		await user.click(rowOf("Vacation"));
+		await user.click(button("Add money"));
+		await user.click(button("Cancel"));
+		await closed();
+		await user.click(button("Share it out"));
+		const box = screen.getByRole("textbox", { name: "Amount for Vacation" });
+		await user.clear(box);
+		await user.type(box, "1");
+		await user.click(button("Add ₹1.00 to 1 Goal"));
+		await closed();
+		await waitFor(() => expect(button("New Goal")).toHaveFocus());
+	});
+
+	test.each([
+		["nothing unallocated", 0, [VACATION], true],
+		["more set aside than saved", -1, [VACATION], false],
+		[
+			"every Goal has its target",
+			8936300,
+			[goalItem("vacation", { money: { progressMinor: 3000000 } })],
+			false,
+		],
+		[
+			"every Goal is locked",
+			8936300,
+			[goalItem("vacation", { item: { locked: true } })],
+			false,
+		],
+		["only an ended Goal", 8936300, [completed], false],
+	])(
+		"with %s, Share it out is offered: %#",
+		(_name, unallocated, items, shown) => {
+			setup({ items, unallocated });
+			expect(
+				screen.queryByRole("button", { name: "Share it out" }) !== null,
+			).toBe(shown);
+			expect(
+				screen.queryByText("More is set aside in Goals than you've saved.")
+					!== null,
+			).toBe(unallocated < 0);
+		},
+	);
+
+	test("A and T open them for the selected Goal, and rest while one is open", async () => {
+		const { user } = setup();
+		await user.keyboard("a");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await user.click(rowOf("Vacation"));
+		await user.keyboard("a");
+		expect(
+			await screen.findByRole("dialog", { name: "Add money to Vacation" }),
+		).toBeVisible();
+		await user.keyboard("{Escape}");
+		await closed();
+		await user.keyboard("t");
+		expect(
+			await screen.findByRole("dialog", {
+				name: "Take money out of Vacation",
+			}),
+		).toBeVisible();
+		await user.click(
+			screen.getByRole("radio", { name: "Back to my unallocated savings" }),
+		);
+		await user.keyboard("a");
+		expect(screen.getAllByRole("dialog")).toHaveLength(1);
+		expect(screen.getByRole("dialog")).toHaveAccessibleName(
+			"Take money out of Vacation",
+		);
+	});
+
+	test("on a phone, from the sheet: the dialog closes and the sheet has the notice", async () => {
+		const { user } = setup({ wide: false, docked: false });
+		await user.click(rowOf("Vacation"));
+		const sheet = await screen.findByRole("dialog", { name: "Goal" });
+		await user.click(within(sheet).getByRole("button", { name: "Add money" }));
+		await user.click(
+			await screen.findByRole("button", { name: "Add ₹5,000.00" }),
+		);
+		await closed();
+		expect(
+			await within(screen.getByRole("dialog", { name: "Goal" })).findByText(
+				ADDED,
+			),
+		).toBeVisible();
+	});
+
+	test("a row that changed since can't be undone, and the notice says so", async () => {
+		const { user } = setup({
+			undo: () =>
+				refuse(409, "version_conflict", { details: { current: {} } }),
+		});
+		await user.click(rowOf("Vacation"));
+		await user.click(button("Add money"));
+		await user.click(button("Add ₹5,000.00"));
+		await closed();
+		await user.click(await screen.findByRole("button", { name: "Undo" }));
+		expect(
+			await screen.findByText(
+				"This was changed on another device, so it can't be undone.",
+			),
+		).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+	});
+
+	test("reaching the target says so", async () => {
+		const { user } = setup();
+		await user.click(rowOf("Vacation"));
+		await user.click(button("Add money"));
+		await user.click(await screen.findByRole("radio", { name: /finishes it/ }));
+		await user.click(button("Add ₹25,000.00"));
+		await closed();
+		expect(
+			await screen.findByText(
+				"Added ₹25,000.00 to Vacation. It has reached its target.",
+			),
+		).toBeVisible();
 	});
 });

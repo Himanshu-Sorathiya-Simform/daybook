@@ -9,6 +9,7 @@ import {
 	parseUrlAmount,
 	writeUrlAmount,
 	type AmountError,
+	tidyAmount,
 } from "@/lib/amount";
 import { CURRENCY_EXPONENTS, maxMinor, type CurrencyCode } from "@/lib/currency";
 
@@ -862,6 +863,31 @@ describe("parseNumericQuery (BR-F03-35)", () => {
 		"treats %j in %s as text: %s",
 		(q, currency) => {
 			expect(parseNumericQuery(q, currency)).toBeNull();
+		},
+	);
+});
+
+describe("tidyAmount (BR-F03-04)", () => {
+	test.each([
+		["1240.5", "1,240.50"],
+		["123456", "1,23,456.00"],
+		["  7 ", "7.00"],
+	])("%j shows as %j after blur", (text, shown) => {
+		expect(tidyAmount(text, { currency: "INR", numberLocale: IN })).toBe(shown);
+	});
+
+	test("a German amount keeps its own signs", () => {
+		expect(tidyAmount("1240,5", { currency: "EUR", numberLocale: DE })).toBe(
+			"1.240,50",
+		);
+	});
+
+	test.each(["", "abc", "0", "1.234"])(
+		"%j, which is not an amount, stays as typed",
+		(text) => {
+			expect(tidyAmount(text, { currency: "INR", numberLocale: IN })).toBe(
+				text,
+			);
 		},
 	);
 });

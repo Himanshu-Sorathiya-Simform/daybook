@@ -1,5 +1,3 @@
-import { startOfMinute } from "date-fns";
-
 import { amountMessage, formatAmountInput, parseAmount } from "@/lib/amount";
 import { moneyOf } from "@/lib/budgets/labels";
 import { lastDayOf, monthOf, shiftMonth } from "@/lib/budgets/months";
@@ -17,9 +15,10 @@ import {
 } from "@/lib/goals/schemas";
 import { divideUp } from "@/lib/money";
 import { normalizeText } from "@/lib/text";
-import { todayIn } from "@/lib/time";
 import { BLANK, type GoalPreset, type PlanKind } from "./ideas";
 import { type GoalLook, lookText, suggestLook } from "./look";
+import { datedNow } from "./money";
+import { placeUnder } from "./place";
 
 /** The Goal form's logic (BR-F06-27): what it opens with, what its boxes mean, what each says,
  * and what it sends. The figures are the server's own functions (BR-F06-29). */
@@ -365,8 +364,7 @@ export function createBody(
 				opening: {
 					id: openingId,
 					amountMinor: openingMinor,
-					occurredAt: startOfMinute(now).toISOString(),
-					occurredOn: todayIn(f.timezone, now),
+					...datedNow(now, f),
 				},
 			}
 		:	{}),
@@ -408,12 +406,5 @@ export function placeMessages(
 		:	{ targetDate: plan === "amount" ? "monthly" : "date" }),
 		"opening.amountMinor": "opening",
 	};
-	const placed: FormMessages = {};
-	let line: string | null = null;
-	for (const [path, message] of Object.entries(fields)) {
-		const box = boxes[path];
-		if (box) placed[box] = message;
-		else line ??= message;
-	}
-	return { fields: placed, line };
+	return placeUnder(fields, boxes);
 }

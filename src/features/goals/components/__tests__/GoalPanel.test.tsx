@@ -49,6 +49,8 @@ function show(
 	);
 	const onClose = vi.fn();
 	const onEdit = vi.fn();
+	const onAddMoney = vi.fn();
+	const onTakeOut = vi.fn();
 	const items = goal ? [goal] : GOLDEN_GOAL_LIST.items;
 	render(
 		<AppProviders
@@ -61,12 +63,21 @@ function show(
 				selected={goal?.id ?? null}
 				formats={GOLDEN_FORMATS}
 				notice={notice}
+				onAddMoney={onAddMoney}
+				onTakeOut={onTakeOut}
 				onEdit={onEdit}
 				onClose={onClose}
 			/>
 		</AppProviders>,
 	);
-	return { reads, onClose, onEdit, user: userEvent.setup() };
+	return {
+		reads,
+		onClose,
+		onEdit,
+		onAddMoney,
+		onTakeOut,
+		user: userEvent.setup(),
+	};
 }
 
 const panel = () => screen.getByRole("complementary", { name: "Goal" });
@@ -142,11 +153,17 @@ describe("golden Vacation", () => {
 				.map((each) => each.getAttribute("aria-label") ?? each.textContent),
 		).toEqual([
 			"Close details",
+			"Add money",
+			"Take money out",
 			"Change the date or target",
 			"View as table",
 			"Edit",
 		]);
-		expect(within(panel()).getByText("E to edit · Esc to close")).toBeVisible();
+		expect(
+			within(panel()).getByText(
+				"A to add money · T to take money out · E to edit · Esc to close",
+			),
+		).toBeVisible();
 		await user.click(screen.getByRole("button", { name: "Close details" }));
 		expect(onClose).toHaveBeenCalledOnce();
 	});
@@ -207,11 +224,52 @@ describe("what it offers (BR-F06-23, D-707)", () => {
 				},
 			}),
 		],
-	])("a %s Goal can't be edited, and its hint says only Esc", (_name, goal) => {
+	])("a %s Goal can't be edited or added to", (_name, goal) => {
 		show(goal);
 		expect(button("Edit")).toBeNull();
 		expect(button("Change the date or target")).toBeNull();
-		expect(within(panel()).getByText("Esc to close")).toBeVisible();
+		expect(button("Add money")).toBeNull();
+		expect(
+			within(panel()).getByText(
+				goal.locked ? "Esc to close" : "T to take money out · Esc to close",
+			),
+		).toBeVisible();
+	});
+
+	test("Add money and Take money out are about the Goal, the first the primary", async () => {
+		const goal = goalItem("vacation");
+		const { onAddMoney, onTakeOut, user } = show(goal);
+		await user.click(button("Add money")!);
+		expect(onAddMoney).toHaveBeenCalledExactlyOnceWith(goal);
+		expect(onTakeOut).not.toHaveBeenCalled();
+		await user.click(button("Take money out")!);
+		expect(onTakeOut).toHaveBeenCalledExactlyOnceWith(goal);
+		expect(button("Add money")).toHaveClass("bg-accent");
+		expect(button("Take money out")).not.toHaveClass("bg-accent");
+	});
+
+	test.each([
+		["active and empty", {}, 0, ["Add money"]],
+		["locked", { locked: true }, 500000, []],
+		["completed", { state: "completed" }, 500000, ["Take money out"]],
+		["completed and empty", { state: "completed" }, 0, []],
+		["archived", { state: "archived" }, 500000, ["Take money out"]],
+	] as const)(
+		"%s: only what the Goal takes, the one alone the primary",
+		(_name, item, progressMinor, shown) => {
+			show(goalItem("vacation", { money: { progressMinor }, item }));
+			const buttons = screen.queryAllByRole("button", { name: /money/ });
+			expect(buttons.map((each) => each.textContent)).toEqual(shown);
+			for (const each of buttons) expect(each).toHaveClass("bg-accent");
+		},
+	);
+
+	test("on a phone they stay at the bottom of the sheet, 48 px tall", () => {
+		show(goalItem("vacation"), { isDocked: false });
+		const add = button("Add money")!;
+		expect(add.parentElement).toHaveClass("max-md:sticky", "max-md:order-last");
+		expect(add).toHaveClass("max-md:min-h-12");
+		expect(button("Take money out")).toHaveClass("max-md:min-h-12");
 	});
 
 	test("the notice sits between the amount and the plan", () => {

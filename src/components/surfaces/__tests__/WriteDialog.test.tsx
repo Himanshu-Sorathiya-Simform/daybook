@@ -68,6 +68,28 @@ describe("WriteDialog", () => {
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
+	test("a lesser action stands first in the footer, and sends nothing", async () => {
+		const onClear = vi.fn();
+		const { user, onConfirm } = show({
+			footerStart: (
+				<button
+					type="button"
+					onClick={onClear}
+				>
+					Clear amounts
+				</button>
+			),
+		});
+		expect(
+			within(dialog())
+				.getAllByRole("button")
+				.map((each) => each.getAttribute("aria-label") ?? each.textContent),
+		).toEqual(["Close", "Clear amounts", "Cancel", "Add"]);
+		await user.click(screen.getByRole("button", { name: "Clear amounts" }));
+		expect(onClear).toHaveBeenCalledOnce();
+		expect(onConfirm).not.toHaveBeenCalled();
+	});
+
 	test("closed, it shows nothing", () => {
 		show({ isOpen: false });
 		expect(screen.queryByRole("dialog")).toBeNull();

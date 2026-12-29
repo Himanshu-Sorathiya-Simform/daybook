@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useOnce } from "@/hooks/useOnce";
 import type { GoalItem } from "@/lib/goals/answers";
+import { WRITE_TEXT } from "../lib/messages";
 import { CONFLICT_TEXT, type ConflictFields } from "../lib/conflict";
 import type { Confirmed } from "../lib/notices";
 import { refreshAfterGoalWrite } from "../lib/refresh";
@@ -36,17 +37,25 @@ export type GoalWriteOptions = {
 	onSaved: (confirmed: Confirmed) => void;
 	/** A 422's messages, by path. Answers the first that no box of the dialog takes. */
 	onFields: (fields: Record<string, string>) => string | null;
+	/** An earlier try of this dialog was saved (D-708): the next one needs new ids. */
+	onRepeat?: () => void;
 };
 
 /**
  * What every Goal dialog does with a write (F06 sections 6 to 8): one at a time, also when
  * pressed twice in a frame (D-575). A confirmed one reports itself and closes the dialog. A
  * refusal keeps it open: messages under its boxes, or its own line, `failure`. A 404 says the
- * Goal was deleted on another device and reads the page again. A 409 is `conflict`: Keep mine
+ * Goal was deleted on another device. That, and any refusal that means the page is behind, reads
+ * it again. A 409 is `conflict`: Keep mine
  * sends the same write against the saved Goal, Keep theirs reads the page again and closes the
  * dialog, and closing the view goes back to it.
  */
-export function useGoalWrite({ onClose, onSaved, onFields }: GoalWriteOptions) {
+export function useGoalWrite({
+	onClose,
+	onSaved,
+	onFields,
+	onRepeat,
+}: GoalWriteOptions) {
 	const queryClient = useQueryClient();
 	const sending = useOnce();
 	const [failure, setFailure] = useState<string | null>(null);
@@ -64,11 +73,22 @@ export function useGoalWrite({ onClose, onSaved, onFields }: GoalWriteOptions) {
 		// Any other refusal shows where the write started.
 		setRefused(null);
 		if (outcome.kind === "fields") setFailure(onFields(outcome.fields));
-		else if (outcome.kind !== "handled") setFailure(outcome.message);
-		if (outcome.kind === "gone")
+		else if (outcome.kind === "repeat" && onRepeat) {
+			onRepeat();
+			setFailure(WRITE_TEXT.earlierSaved);
+		} else if (outcome.kind !== "handled") setFailure(outcome.message);
+		// The page checks with the server's own rules, so a refusal of what it let through means
+		// that it is behind: money moved, or a Goal ended or was deleted elsewhere.
+		const isGone = outcome.kind === "gone";
+		const isStale =
+			isGone
+			|| outcome.kind === "fields"
+			|| outcome.kind === "repeat"
+			|| (outcome.kind === "line" && outcome.isStale);
+		if (isStale)
 			await refreshAfterGoalWrite(queryClient, {
-				goals: "count",
-				rows: "goal",
+				goals: isGone ? "count" : "state",
+				rows: isGone ? "goal" : "expense",
 			});
 	};
 

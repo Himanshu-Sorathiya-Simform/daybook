@@ -6,6 +6,7 @@ import { goalAccepts } from "@/lib/goals/changes";
 import { type GoalFormats, requiredLine, targetMonthName } from "@/lib/goals/labels";
 import type { PaceStatus } from "@/lib/goals/model";
 import type { PLAN_ACTIONS } from "./messages";
+import { canAddMoney, canTakeOut } from "./money";
 import { dayOf } from "./rows";
 import { goalStatus, nothingAddedText } from "./status";
 
@@ -35,8 +36,15 @@ function needText(goal: GoalItem, f: GoalFormats): string {
 }
 
 /** The panel's hint, naming only the keys that act on this Goal (BR-F06-23, step 10). */
-export function keysHint(goal: Pick<GoalItem, "state" | "locked">): string {
-	return [goalAccepts(goal).edit && "E to edit", "Esc to close"]
+export function keysHint(
+	goal: Pick<GoalItem, "state" | "locked" | "progressMinor">,
+): string {
+	return [
+		canAddMoney(goal) && "A to add money",
+		canTakeOut(goal) && "T to take money out",
+		goalAccepts(goal).edit && "E to edit",
+		"Esc to close",
+	]
 		.filter(Boolean)
 		.join(" · ");
 }

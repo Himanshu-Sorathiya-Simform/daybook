@@ -1,12 +1,19 @@
+import { Button } from "@/components/actions/Button";
 import { Money } from "@/components/data/Money";
 import { Section } from "@/components/surfaces/Section";
 import { moneyOf } from "@/lib/budgets/labels";
 import type { GoalList } from "@/lib/goals/answers";
 import type { GoalFormats } from "@/lib/goals/labels";
 import { SUMMARY_TEXT } from "../lib/messages";
+import { canShareOut } from "../lib/share";
 import { inGoalsPercent, savedLine } from "../lib/summary";
 
-export type GoalsSummaryProps = { list: GoalList; formats: GoalFormats };
+export type GoalsSummaryProps = {
+	list: GoalList;
+	formats: GoalFormats;
+	/** Opens Share out. */
+	onShareOut: () => void;
+};
 
 /** Everything saved, as its part in Goals and its unallocated part; an empty track when nothing
  * is saved. It carries no words: the figures under it say the same. */
@@ -39,9 +46,14 @@ function SplitBar({
 /**
  * The summary (BR-F06-22): what is saved in Goals with what is left and what went in lately;
  * beside it, below it when the space is narrow, everything saved, split between Goals and
- * unallocated. A negative unallocated figure says that more is set aside than was saved.
+ * unallocated, with "Share it out" while a Goal still needs money (BR-F06-26). A negative
+ * unallocated figure says that more is set aside than was saved instead.
  */
-export function GoalsSummary({ list, formats }: Readonly<GoalsSummaryProps>) {
+export function GoalsSummary({
+	list,
+	formats,
+	onShareOut,
+}: Readonly<GoalsSummaryProps>) {
 	const { summary } = list;
 	const unallocated = summary.unallocatedAllTimeMinor;
 	const { currency, numberLocale } = formats;
@@ -99,6 +111,15 @@ export function GoalsSummary({ list, formats }: Readonly<GoalsSummaryProps>) {
 						<p className="text-caption text-ink-2">
 							{SUMMARY_TEXT.overAllocated}
 						</p>
+					)}
+					{canShareOut(list) && (
+						<Button
+							variant="secondary"
+							className="mt-1 justify-center self-start max-md:w-full"
+							onPress={onShareOut}
+						>
+							{SUMMARY_TEXT.shareOut}
+						</Button>
 					)}
 				</div>
 			</div>

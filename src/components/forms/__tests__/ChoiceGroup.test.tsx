@@ -625,3 +625,77 @@ describe("options", () => {
 		expect(onChange).toHaveBeenCalledWith("a");
 	});
 });
+
+describe("the chosen option's own boxes", () => {
+	function Where({ start = "spent" }: { start?: string }) {
+		const [value, setValue] = useState(start);
+		return (
+			<ChoiceGroup
+				label="Where is it going?"
+				options={[
+					{ value: "back", label: "Back" },
+					{ value: "spent", label: "I spent it" },
+					{ value: "goal", label: "To another Goal" },
+				]}
+				value={value}
+				onChange={setValue}
+				detail={value === "spent" ? <input aria-label="Payee" /> : null}
+			/>
+		);
+	}
+	const group = () =>
+		screen.getByRole("radiogroup", { name: "Where is it going?" });
+	const option = (name: string) => screen.getByRole("radio", { name });
+	const placeOf = (name: string) =>
+		option(name).closest("[class*=flex-col]")?.className.includes("order-2");
+
+	test("without any, the group is laid out by itself, with nothing around it", () => {
+		const { container } = render(<Controlled className="mt-4" />);
+		expect(container.children).toHaveLength(1);
+		expect(container.firstElementChild).toBe(screen.getByRole("radiogroup"));
+		expect(container.firstElementChild).toHaveClass("flex", "flex-col", "mt-4");
+		expect(container.querySelector(".contents")).toBeNull();
+	});
+
+	test("stand outside the group, drawn after the chosen option and before the next", () => {
+		render(<Where />);
+		// The options and the boxes are ordered in one box, so nothing between may be one.
+		for (
+			let each = option("Back").closest("[class*=flex-col]")?.parentElement;
+			each && each !== group().parentElement;
+			each = each.parentElement
+		)
+			expect(each).toHaveClass("contents");
+		const payee = screen.getByRole("textbox", { name: "Payee" });
+		expect(group()).not.toContainElement(payee);
+		expect(payee.parentElement).toHaveClass("order-1");
+		expect(["Back", "I spent it", "To another Goal"].map(placeOf)).toEqual([
+			false,
+			false,
+			true,
+		]);
+	});
+
+	test("Tab goes from the chosen option to its box, and the arrows in it stay there", async () => {
+		const user = userEvent.setup();
+		render(<Where />);
+		await user.tab();
+		expect(option("I spent it")).toHaveFocus();
+		await user.tab();
+		expect(screen.getByRole("textbox", { name: "Payee" })).toHaveFocus();
+		await user.keyboard("{ArrowDown}{ArrowUp}{ArrowUp}");
+		expect(option("I spent it")).toBeChecked();
+	});
+
+	test("come and go without the focus leaving the choices", async () => {
+		const user = userEvent.setup();
+		render(<Where start="back" />);
+		await user.tab();
+		await user.keyboard("{ArrowDown}");
+		expect(option("I spent it")).toHaveFocus();
+		expect(screen.getByRole("textbox", { name: "Payee" })).toBeVisible();
+		await user.keyboard("{ArrowDown}");
+		expect(option("To another Goal")).toHaveFocus();
+		expect(screen.queryByRole("textbox", { name: "Payee" })).toBeNull();
+	});
+});

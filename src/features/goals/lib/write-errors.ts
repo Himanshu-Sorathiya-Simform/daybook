@@ -9,11 +9,15 @@ import { WRITE_TEXT } from "./messages";
 export type GoalWriteOutcome =
 	/** 422 with messages under fields. */
 	| { kind: "fields"; fields: Record<string, string> }
-	/** The dialog's own line: it stays open with its values. */
-	| { kind: "line"; message: string }
+	/** The dialog's own line: it stays open with its values. `isStale` is whether the page shows
+	 * something that has changed since, such as a Goal that was completed. */
+	| { kind: "line"; message: string; isStale: boolean }
+	/** 409 `id_conflict`: an earlier try got through, and what it named was changed since (D-708). */
+	| { kind: "repeat"; message: string }
 	/** 409 with the Goal as it is saved now: the conflict view (BR-F06-29). */
 	| { kind: "conflict"; current: GoalItem }
-	/** 404: the Goal was deleted on another device. */
+	/** 404, or 422 `parent_missing`: the Goal, or the one money moves to, was deleted on another
+	 * device. */
 	| { kind: "gone"; message: string }
 	/** A 401 or `profile_required`, which the app already answers (STATE-4). */
 	| { kind: "handled" };
@@ -35,22 +39,30 @@ function currentGoal(error: ApiRequestError): GoalItem | null {
 const wordsOf = (error: ApiRequestError, otherwise: string) =>
 	(error.status === null ? null : reasonOf(error, error.status)) ?? otherwise;
 
+/** The answer to a repeated request held what an earlier press wrote, with other values (D-708). */
+export class EarlierTryError extends Error {}
+
 /**
  * What a refused write from a dialog shows. No answer, a 5xx or one without words is "The Goal
  * could not be saved. … Your changes are still here." A 403 at the limit, a currency that no
- * longer matches, a 429 and any other refusal show the server's own message. An error that is
- * not an API error is a bug, and is thrown on.
+ * longer matches, a 429 and any other refusal show the server's own message. Any other error is a
+ * bug, and is thrown on.
  */
 export function readGoalWriteError(error: unknown): GoalWriteOutcome {
+	if (error instanceof EarlierTryError)
+		return { kind: "repeat", message: WRITE_TEXT.earlierSaved };
 	if (!(error instanceof ApiRequestError)) throw error;
 	if (isHandled(error)) return { kind: "handled" };
-	if (error.status === 404)
+	if (error.status === 404 || error.code === "parent_missing")
 		return { kind: "gone", message: GOAL_MESSAGES.notFound };
 	const current = error.code === "version_conflict" ? currentGoal(error) : null;
 	if (current) return { kind: "conflict", current };
 	if (error.status === 422 && Object.keys(error.fields).length > 0)
 		return { kind: "fields", fields: error.fields };
-	return { kind: "line", message: wordsOf(error, WRITE_TEXT.failed) };
+	const message = wordsOf(error, WRITE_TEXT.failed);
+	return error.code === "id_conflict" ?
+			{ kind: "repeat", message }
+		:	{ kind: "line", message, isStale: error.status === 422 };
 }
 
 /** What a refused Undo means: it has no dialog, so the notice reads why (BR-F06-31). `isStale`

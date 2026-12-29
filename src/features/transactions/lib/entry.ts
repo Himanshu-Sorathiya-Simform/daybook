@@ -3,10 +3,16 @@ import type { z } from "zod";
 import { amountMessage, formatAmountInput, parseAmount } from "@/lib/amount";
 import type { CategoryKey } from "@/lib/categories";
 import type { CurrencyCode } from "@/lib/currency";
-import { formatDayHeader, formatShortDate } from "@/lib/date-format";
+import { formatShortDate } from "@/lib/date-format";
 import { uuidV7 } from "@/lib/ids";
-import { codePointLength, optionalTextSchema, textSchema } from "@/lib/text";
-import { shiftDays, todayIn } from "@/lib/time";
+import { optionalTextSchema, textSchema } from "@/lib/text";
+import { todayIn } from "@/lib/time";
+import {
+	ENTRY_FIELD_TEXT,
+	noteSchema,
+	TEXT_LIMITS,
+	windowStart,
+} from "@/lib/transactions/entry-fields";
 import { categoriesFor, isGoalType } from "@/lib/transactions/model";
 import { PAYEE_MAX } from "@/lib/transactions/payees";
 import { localTime, toOccurred } from "@/lib/transactions/occurred";
@@ -53,9 +59,6 @@ export type EntryLocale = {
 	timezone: string;
 };
 
-/** The entry window's ends on `today`: today and the 10 days before (BR-F03-08, TIME-7). */
-export const WINDOW_DAYS = 10;
-
 /** F03 section 8's entry dialog messages that the page writes itself. */
 export const ENTRY_TEXT = {
 	newTitle: "New Transaction",
@@ -72,11 +75,8 @@ export const ENTRY_TEXT = {
 	show: "Show",
 	offline: "You are offline. Connect to save.",
 	timeRequired: "Enter a time.",
-	dateHint: "Today or one of the 10 days before.",
-	calendarNote:
-		"You can choose today or one of the 10 days before. Arrow keys move, Enter picks.",
 	descriptionHint: "Shown under the payee in your list.",
-	noteHint: "Only shown in the details. Line breaks are fine.",
+	...ENTRY_FIELD_TEXT,
 	discardTitle: "Discard changes?",
 	discardBody: "What you've typed here won't be saved.",
 } as const;
@@ -227,11 +227,6 @@ export function isChanged(values: EntryValues, start: EntryValues): boolean {
 	);
 }
 
-/** The first day a new Transaction can take on `today` (BR-F03-08). */
-export function windowStart(today: string): string {
-	return shiftDays(today, -WINDOW_DAYS);
-}
-
 /**
  * The first and last day the calendar offers (BR-F03-08, BR-F03-11): a new Transaction's window
  * ending today, or an edit's own window, widened to the stored date, which after a time zone
@@ -249,78 +244,11 @@ export function calendarBounds(
 	};
 }
 
-/** The date button's words (BR-F03-75): "Today, 2 Nov", "Yesterday, 1 Nov", or F02's day
- * format, "Sat, 31 Oct". */
-export function entryDateLabel(
-	date: string,
-	locale: { today: string; dateLocale: string },
-): string {
-	if (date === locale.today) return `Today, ${formatShortDate(date, locale)}`;
-	if (date === shiftDays(locale.today, -1)) {
-		return `Yesterday, ${formatShortDate(date, locale)}`;
-	}
-	return formatDayHeader(date, locale);
-}
-
-/** How many category tiles show before "+ N more" (BR-F03-75). */
-const TOP_TILES = 7;
-
-export type CategoryTiles = {
-	tiles: CategoryKey[];
-	/** How many the collapsed tiles leave out: "+ 8 more". Zero when every category shows
-	 * at once. */
-	rest: number;
-};
-
-/**
- * The category tiles (BR-F03-75, D-550): the type's 7 most used categories in the order of
- * `/api/payees`'s `categories`, filled up in CAT order. Expanded, the rest follow in CAT
- * order, and a choice among them stays where it is. Collapsed, a chosen category outside the
- * 7 shows after them.
- */
-export function categoryTiles(
-	type: EntryType,
-	used: readonly { key: CategoryKey }[] | undefined,
-	chosen: CategoryKey | null,
-	expanded: boolean,
-): CategoryTiles {
-	const all = categoriesFor(type);
-	const fromUse = (used ?? [])
-		.map(({ key }) => key)
-		.filter((key) => all.includes(key));
-	const top = [...fromUse, ...all.filter((key) => !fromUse.includes(key))].slice(
-		0,
-		TOP_TILES,
-	);
-	const rest = all.filter((key) => !top.includes(key));
-	if (expanded) return { tiles: [...top, ...rest], rest: rest.length };
-	const extra = chosen !== null && rest.includes(chosen) ? [chosen] : [];
-	return { tiles: [...top, ...extra], rest: rest.length - extra.length };
-}
-
-/** A field's running count (BR-F03-48): the description's from 91 code points, the
- * note's always. The payee's is `payeeCounter`. */
-export function counterOf(
-	field: "description" | "note",
-	text: string,
-): string | undefined {
-	const length = codePointLength(text);
-	const { max, from } = COUNTERS[field];
-	return length >= from ? `${length} / ${max}` : undefined;
-}
-
-const COUNTERS = {
-	description: { max: 120, from: 91 },
-	note: { max: 500, from: 0 },
-} as const;
-
 const payeeSchema = textSchema({
 	max: PAYEE_MAX,
 	messages: { required: M.payeeRequired },
 });
-const descriptionSchema = optionalTextSchema({ max: COUNTERS.description.max });
-const noteSchema = optionalTextSchema({ max: COUNTERS.note.max, multiline: true });
-
+const descriptionSchema = optionalTextSchema({ max: TEXT_LIMITS.description.max });
 /** The entry's checks: the messages under its fields, or the body's parts once none is left. */
 export type EntryCheck =
 	| { ok: false; fields: Partial<Record<EntryField, string>> }
@@ -488,13 +416,6 @@ export function changedFields(
 	if (body.description !== undefined) fields.push("description");
 	if (body.note !== undefined) fields.push("note");
 	return fields;
-}
-
-/** The amount as the field shows it after blur, with the user's grouping (BR-F03-04), or the
- * text unchanged while it does not read as an amount. */
-export function tidyAmount(text: string, locale: EntryLocale): string {
-	const amount = parseAmount(text, locale);
-	return amount.ok ? formatAmountInput(amount.minor, locale) : text;
 }
 
 /** The dialog field a refusal's path belongs under (BR-F03-48). `goalId` has none until M2. */

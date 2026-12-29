@@ -2,7 +2,11 @@ import { describe, expect, test } from "vitest";
 
 import { type ApiErrorKind, ApiRequestError } from "@/lib/api/client";
 import { goalItem } from "@/lib/goals/__tests__/fixtures";
-import { readGoalUndoError, readGoalWriteError } from "../write-errors";
+import {
+	EarlierTryError,
+	readGoalUndoError,
+	readGoalWriteError,
+} from "../write-errors";
 
 const CURRENT = goalItem("vacation", { record: { version: 9 } });
 const FAILED =
@@ -41,6 +45,7 @@ describe("a refused write from a dialog (F06 sections 7 and 8)", () => {
 			expect(readGoalWriteError(unanswered(kind))).toEqual({
 				kind: "line",
 				message: FAILED,
+				isStale: false,
 			});
 		},
 	);
@@ -49,6 +54,38 @@ describe("a refused write from a dialog (F06 sections 7 and 8)", () => {
 		expect(readGoalWriteError(refusal(status, "internal"))).toEqual({
 			kind: "line",
 			message: FAILED,
+			isStale: false,
+		});
+	});
+
+	test("an earlier press that got through says so, and that the values are still there", () => {
+		expect(readGoalWriteError(new EarlierTryError())).toEqual({
+			kind: "repeat",
+			message:
+				"Your earlier try was saved. Check the amounts, and save again only if you want this as well.",
+		});
+		expect(readGoalWriteError(refusal(409, "id_conflict"))).toEqual({
+			kind: "repeat",
+			message: "The server's words.",
+		});
+	});
+
+	test("a Goal that ended meanwhile is said in the server's words, and the page is behind", () => {
+		expect(readGoalWriteError(refusal(422, "goal_read_only"))).toEqual({
+			kind: "line",
+			message: "The server's words.",
+			isStale: true,
+		});
+	});
+
+	test("the Goal it moves to is gone", () => {
+		expect(
+			readGoalWriteError(
+				refusal(422, "parent_missing", { fields: { goalId: "x" } }),
+			),
+		).toEqual({
+			kind: "gone",
+			message: "This Goal was deleted on another device.",
 		});
 	});
 
@@ -63,11 +100,11 @@ describe("a refused write from a dialog (F06 sections 7 and 8)", () => {
 		[403, "premium_required"],
 		[422, "currency_mismatch"],
 		[429, "rate_limited"],
-		[409, "id_conflict"],
 	])("a %i %s is the server's own words", (status, code) => {
 		expect(readGoalWriteError(refusal(status, code))).toEqual({
 			kind: "line",
 			message: "The server's words.",
+			isStale: status === 422,
 		});
 	});
 
@@ -109,7 +146,11 @@ describe("a refused write from a dialog (F06 sections 7 and 8)", () => {
 			readGoalWriteError(
 				refusal(409, "version_conflict", { details: { current } }),
 			),
-		).toEqual({ kind: "line", message: "The server's words." });
+		).toEqual({
+			kind: "line",
+			message: "The server's words.",
+			isStale: false,
+		});
 	});
 
 	test("another 409 with a Goal in it is no conflict", () => {
@@ -117,7 +158,7 @@ describe("a refused write from a dialog (F06 sections 7 and 8)", () => {
 			readGoalWriteError(
 				refusal(409, "id_conflict", { details: { current: CURRENT } }),
 			).kind,
-		).toBe("line");
+		).toBe("repeat");
 	});
 
 	test("a bug is thrown on, not shown as a lost connection", () => {

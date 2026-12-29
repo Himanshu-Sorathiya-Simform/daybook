@@ -21,6 +21,8 @@ export type WriteDialogProps = {
 	dismissLabel: string;
 	confirmLabel: string;
 	confirmVariant?: ButtonProps["variant"];
+	/** A lesser action at the start of the footer, such as "Clear amounts". */
+	footerStart?: ReactNode;
 	/** The write can go once online: the dialog has what it needs. */
 	isReady: boolean;
 	onConfirm: () => void;
@@ -46,6 +48,7 @@ export function WriteDialog({
 	dismissLabel,
 	confirmLabel,
 	confirmVariant = "primary",
+	footerStart,
 	isReady,
 	onConfirm,
 	offlineNote,
@@ -65,6 +68,7 @@ export function WriteDialog({
 			isPending={isPending}
 			footer={
 				<>
+					{footerStart}
 					<span className="flex-1" />
 					<Button
 						variant="secondary"
