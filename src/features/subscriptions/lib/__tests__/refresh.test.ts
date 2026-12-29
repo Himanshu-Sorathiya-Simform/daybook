@@ -20,6 +20,7 @@ const KEYS = {
 	transactions: [QUERY_ROOTS.transactions, "list", {}],
 	payees: [QUERY_ROOTS.payees, "list"],
 	budgets: [QUERY_ROOTS.budgets, "month", "2026-11"],
+	goals: [QUERY_ROOTS.goals, "list"],
 	dashboardMonth: [QUERY_ROOTS.dashboard, "month", "2026-11"],
 	dashboardOtherMonth: [QUERY_ROOTS.dashboard, "month", "2026-10"],
 	dashboardDay: [QUERY_ROOTS.dashboard, "day", "2026-11-01"],
@@ -38,7 +39,7 @@ const SUBSCRIPTIONS: Name[] = [
 	"charges",
 	"duplicates",
 ];
-const CHARGE_READS: Name[] = ["transactions", "payees", "budgets"];
+const CHARGE_READS: Name[] = ["transactions", "payees", "budgets", "goals"];
 /** Every Dashboard read, which any Subscription write refreshes (F08 section 12, D-295). */
 const DASHBOARD: Name[] = ["dashboardMonth", "dashboardOtherMonth", "dashboardDay"];
 

@@ -255,7 +255,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     | `behind`  | `monthly`, otherwise                                                 | "Behind. At your pace, about Sep 2027, 6 months late." or, with no projected month, "Behind. Nothing added in the last 3 full months." |
     | `noDate`  | No target date, and the pace is above 0                              | "At your pace, about May 2028."                                                                                                        |
     | `idle`    | No target date, otherwise                                            | "Nothing added in the last 3 full months."                                                                                             |
-    - A `noDate` Goal whose projected month is beyond the limit, and a `behind` one with a pace above zero in the same case, read "At your pace, over 50 years."
+    - A `noDate` Goal whose projected month is beyond the limit, and a `behind` one with a pace above zero in the same case, read "At your pace, over 50 years.", after "Behind." for the second.
     - "Nothing added in the last 3 full months." names the months the pace covers: "in the last full month" for one, "in the last 2 full months" for two. With money taken out and a negative pace it reads "More taken out than added" in place of "Nothing added".
     - A locked Goal reads "Locked. Its Transactions can't change." instead.
     - A month is named "March", and "March 2028" when it is 12 or more months away and in another year.

@@ -41,7 +41,8 @@ export function chargesChanged({
  * - every Subscriptions read: the list, the months and the charge reads;
  * - every Dashboard read, whose Coming up widget and monthly cost come from the Subscriptions
  *   and whose figures from their charges (D-295);
- * - when charges changed, also every Transactions read, payees and every Budgets read;
+ * - when charges changed, also every Transactions read, payees, every Budgets read and every
+ *   Goals read;
  * - when the number of Subscriptions changed, the profile, whose currency lock counts them
  *   (BR-F02-14).
  * Insights and the demo status join when their roots exist. The answer settles

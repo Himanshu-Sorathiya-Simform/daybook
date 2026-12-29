@@ -34,7 +34,7 @@ function colourClasses(css: string): [string, string][] {
 	return pairs;
 }
 
-describe.each(["colors.css", "categories.css"])("%s", (file) => {
+describe.each(["colors.css", "categories.css", "goals.css"])("%s", (file) => {
 	const css = read(file);
 
 	test("light and dark define the same variables", () => {

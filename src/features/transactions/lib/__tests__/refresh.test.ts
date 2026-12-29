@@ -37,6 +37,8 @@ const KEYS = {
 	budgetHistory: [QUERY_ROOTS.budgets, "history", "food", "2026-10", 6],
 	subscriptions: [QUERY_ROOTS.subscriptions, "list"],
 	subscriptionCharges: [QUERY_ROOTS.subscriptions, "charges", "abc"],
+	goalList: [QUERY_ROOTS.goals, "list"],
+	goalTransactions: [QUERY_ROOTS.goals, "transactions", "abc"],
 	dashboardMonth: [QUERY_ROOTS.dashboard, "month", "2026-11"],
 	dashboardOtherMonth: [QUERY_ROOTS.dashboard, "month", "2026-10"],
 	dashboardDay: [QUERY_ROOTS.dashboard, "day", "2026-11-01"],
@@ -322,6 +324,25 @@ describe("refreshAfterTransactionWrite (F03 section 12, STATE-5)", () => {
 			expect(fetched.get("budgetHistory")).toBe(1);
 		},
 	);
+
+	// F03 section 12: a Goal's rows move its progress, and every other row what is unallocated.
+	// AC-F06-37: none of them refetches /api/me, whose locks a Transaction cannot change.
+	test.each([
+		{ kind: "create", row: WRITTEN },
+		{ kind: "edit", row: WRITTEN },
+		{
+			kind: "create",
+			row: row({ id: idOf(24), type: "goal_contribution", category: null }),
+		},
+		{ kind: "delete", id: idOf(24) },
+		{ kind: "delete", id: idOf(24), charge: true },
+	] as const)("a $kind refetches every Goals read, not /api/me", async (write) => {
+		const { queryClient, fetched } = seeded();
+		await refreshAfterTransactionWrite(queryClient, write);
+		expect(fetched.get("goalList")).toBe(1);
+		expect(fetched.get("goalTransactions")).toBe(1);
+		expect(fetched.get("me")).toBeUndefined();
+	});
 
 	// F08 section 12, D-295: every month, because comparisons and the 12-month chart read others.
 	test.each([

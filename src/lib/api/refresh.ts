@@ -10,6 +10,7 @@ import { QUERY_ROOTS } from "./query-keys";
  * - Subscriptions: this month's charged figure, charge counts, the calendar and the timelines;
  * - every Transactions read, and payees, which a new charge's payee joins;
  * - every Budgets read, whose spending a charge moves;
+ * - every Goals read, whose unallocated savings any spending moves (F06 section 12);
  * - every Dashboard read, whose spending, Budgets and renewals all draw on charges (D-295).
  * Analytics and Insights join when their roots exist. The answer settles once every refetch
  * has.
@@ -23,6 +24,7 @@ export async function refreshAfterChargeChange(
 			QUERY_ROOTS.transactions,
 			QUERY_ROOTS.payees,
 			QUERY_ROOTS.budgets,
+			QUERY_ROOTS.goals,
 			QUERY_ROOTS.dashboard,
 		].map((root) => queryClient.invalidateQueries({ queryKey: [root] })),
 	);

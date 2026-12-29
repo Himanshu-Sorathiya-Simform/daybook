@@ -12,6 +12,7 @@ describe("QUERY_ROOTS (STATE-5)", () => {
 			transactionViews: "transactionViews",
 			budgets: "budgets",
 			subscriptions: "subscriptions",
+			goals: "goals",
 			dashboard: "dashboard",
 			layout: "layout",
 		});

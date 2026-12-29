@@ -5,7 +5,7 @@ import { testNetwork } from "@/hooks/__tests__/helpers";
 import type { ListAnswer } from "@/lib/transactions/answers";
 import type { Transaction } from "@/lib/transactions/model";
 import { ApiRequestError } from "../client";
-import { MAX_PAGES, fetchEveryPage } from "../pages";
+import { fetchEveryPage, MAX_PAGES, ROWS_PER_PAGE, rowsPagePath } from "../pages";
 
 const network = testNetwork();
 
@@ -45,6 +45,30 @@ function serve(pages: ReturnType<typeof listPage>[]) {
 const path = (cursor: string | null) =>
 	cursor === null ? "/api/pages" : `/api/pages?cursor=${cursor}`;
 const run = (signal = new AbortController().signal) => fetchEveryPage(path, signal);
+
+describe("rowsPagePath (BR-F05-48)", () => {
+	test("a page holds 100 rows, the most a request may ask for (API-7)", () => {
+		expect(ROWS_PER_PAGE).toBe(100);
+	});
+
+	test("the filter comes first, then the fixed parameters", () => {
+		expect(rowsPagePath(["from=2026-11-01", "type=expense"], null)).toBe(
+			"/api/transactions?from=2026-11-01&type=expense&group=none&limit=100",
+		);
+	});
+
+	test("no filter leaves no stray separator", () => {
+		expect(rowsPagePath([], null)).toBe(
+			"/api/transactions?group=none&limit=100",
+		);
+	});
+
+	test("the cursor comes last, encoded", () => {
+		expect(rowsPagePath(["goal=a"], "x+y=&z")).toBe(
+			"/api/transactions?goal=a&group=none&limit=100&cursor=x%2By%3D%26z",
+		);
+	});
+});
 
 describe("fetchEveryPage (BR-F05-48, D-617)", () => {
 	// AC-F05-33

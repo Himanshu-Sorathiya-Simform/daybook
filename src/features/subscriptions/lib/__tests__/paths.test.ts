@@ -5,7 +5,6 @@ import { type Cursor, encodeCursor } from "@/server/dal/transactions/cursor";
 import { readListQuery } from "@/server/dal/transactions/query";
 import { GOLDEN_SUBSCRIPTIONS } from "../../../../../seed/golden";
 import {
-	CHARGES_PAGE_SIZE,
 	duplicatesPath,
 	monthChargesPath,
 	monthsPath,
@@ -52,10 +51,6 @@ describe("the Subscription routes (F05 section 11)", () => {
 });
 
 describe("whole sets of charges (BR-F05-48)", () => {
-	test("a page holds 100 rows, the most a request may ask for (API-7)", () => {
-		expect(CHARGES_PAGE_SIZE).toBe(100);
-	});
-
 	describe("a month's charges", () => {
 		test("November 2026 runs from its first to its last day, deleted Subscriptions' included", () => {
 			expect(monthChargesPath("2026-11", null)).toBe(
