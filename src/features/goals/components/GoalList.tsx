@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { GridList as AriaGridList } from "react-aria-components";
 
 import { DisclosureGroup } from "@/components/data/DisclosureGroup";
@@ -15,13 +15,17 @@ import { pickedId, selectedIn } from "@/lib/selection";
 import { LIST_TEXT, PAGE_TEXT } from "../lib/messages";
 import { groupGoals, stillInText } from "../lib/rows";
 import { toGoText } from "../lib/summary";
+import type { GoalsView } from "../lib/view";
 import { GoalRow } from "./GoalRow";
+import { GoalTimeline } from "./GoalTimeline";
 
 export type EndedState = Exclude<GoalState, "active">;
 
 export type GoalListProps = {
 	items: readonly GoalItem[];
 	formats: GoalFormats;
+	/** How the active Goals show. The ended ones are always rows. */
+	view: GoalsView;
 	/** Which of Completed and Archived are open. */
 	open: Record<EndedState, boolean>;
 	onOpenChange: (state: EndedState, isOpen: boolean) => void;
@@ -70,13 +74,14 @@ function Rows({
 }
 
 /**
- * The Goals as a list (BR-F06-22): the active ones under "Active · 2" with what is left to go,
+ * The Goals (BR-F06-22): the active ones, as rows or on the Timeline, under "Active · 2" with what is left to go,
  * or a line saying there are none; then Completed and Archived, each only when it has Goals,
  * collapsed until pressed, and naming the money still in it while collapsed.
  */
 export function GoalList({
 	items,
 	formats,
+	view,
 	open,
 	onOpenChange,
 	selected,
@@ -85,7 +90,8 @@ export function GoalList({
 }: Readonly<GoalListProps>) {
 	// The rows' holder as state, so the shortcuts listen on it once it is on the page.
 	const [holder, setHolder] = useState<HTMLDivElement | null>(null);
-	const groups = groupGoals(items);
+	// Kept while the Goals are the same, so selecting one does not lay the Timeline out again.
+	const groups = useMemo(() => groupGoals(items), [items]);
 	const { active } = groups;
 	const ended = (["completed", "archived"] as const).filter(
 		(state) => groups[state].length > 0,
@@ -113,13 +119,21 @@ export function GoalList({
 						label={`${LIST_TEXT.active} · ${active.length}`}
 						{...(toGo === null ? {} : { figures: toGo })}
 					/>
-					<Rows
-						label={LIST_TEXT.active}
-						goals={active}
-						formats={formats}
-						selected={selected}
-						onSelect={onSelect}
-					/>
+					{view === "timeline" ?
+						<GoalTimeline
+							goals={active}
+							formats={formats}
+							selected={selected}
+							onSelect={onSelect}
+						/>
+					:	<Rows
+							label={LIST_TEXT.active}
+							goals={active}
+							formats={formats}
+							selected={selected}
+							onSelect={onSelect}
+						/>
+					}
 				</Section>
 			:	<Section>
 					<EmptyState

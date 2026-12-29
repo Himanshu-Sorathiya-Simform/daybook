@@ -7,7 +7,6 @@ import { Badge } from "@/components/data/Badge";
 import { GoalBar } from "@/components/data/GoalBar";
 import { GoalMark } from "@/components/data/GoalMark";
 import { Money } from "@/components/data/Money";
-import { RetryLine } from "@/components/feedback/RetryLine";
 import { moneyOf, percentOf } from "@/lib/budgets/labels";
 import type { GoalItem } from "@/lib/goals/answers";
 import type { GoalFormats } from "@/lib/goals/labels";
@@ -18,6 +17,7 @@ import { dayOf } from "../lib/rows";
 import { goalStatus } from "../lib/status";
 import { MoneyInOut } from "./MoneyInOut";
 import { PlanBox } from "./PlanBox";
+import { ProgressChart } from "./ProgressChart";
 
 export type GoalDetailProps = {
 	goal: GoalItem;
@@ -36,7 +36,8 @@ const beside = (goal: GoalItem, f: GoalFormats): string =>
 /**
  * The selected Goal (BR-F06-23), from top to bottom: what it is, with Close details, which
  * stays in view while the rest scrolls; the amount in it with the bar; that it reached its
- * target; its plan; and its latest Transactions. A failed read says so once, with Retry.
+ * target; its plan; its progress chart; and its latest Transactions. The chart says once, with
+ * Retry, that they could not be read.
  */
 export function GoalDetail({
 	goal,
@@ -125,18 +126,20 @@ export function GoalDetail({
 					rest={plan.rest}
 				/>
 			)}
-			{failed ?
-				<RetryLine
-					message={PANEL_TEXT.progressFailed}
-					retryLabel={PANEL_TEXT.retry}
-					onRetry={() => void transactions.refetch()}
-				/>
-			:	<MoneyInOut
+			<ProgressChart
+				goal={goal}
+				rows={transactions.data}
+				failed={failed}
+				onRetry={() => void transactions.refetch()}
+				formats={formats}
+			/>
+			{!failed && (
+				<MoneyInOut
 					goal={goal}
 					rows={transactions.data}
 					formats={formats}
 				/>
-			}
+			)}
 			<span className="flex-1" />
 			<p className="text-caption text-ink-3 max-md:hidden">
 				{PANEL_TEXT.keysHint}

@@ -9,6 +9,8 @@ import { useGoals } from "@/hooks/useGoals";
 import { useOnline } from "@/hooks/useOnline";
 import { useOpenParam } from "@/hooks/useOpenParam";
 import { arrowsFor } from "@/hooks/useRowArrows";
+import { useStoredChoice } from "@/hooks/useStoredChoice";
+import { useWideWindow } from "@/hooks/useWideWindow";
 import { cn } from "@/lib/cn";
 import { asOfText } from "@/lib/date-format";
 import type { GoalFormats } from "@/lib/goals/labels";
@@ -17,6 +19,13 @@ import { useGoalSelection } from "../hooks/useGoalSelection";
 import { useGoalShortcuts } from "../hooks/useGoalShortcuts";
 import { PAGE_TEXT } from "../lib/messages";
 import { activeCountText, emptyBody } from "../lib/summary";
+import {
+	GOAL_VIEWS,
+	type GoalsView,
+	shownView,
+	VIEW_COOKIE,
+	VIEW_KEY,
+} from "../lib/view";
 import { GoalList } from "./GoalList";
 import { GoalPanel } from "./GoalPanel";
 import { GoalsHeader } from "./GoalsHeader";
@@ -26,6 +35,10 @@ import { GoalsSummary } from "./GoalsSummary";
 export type GoalsPageProps = {
 	/** The profile's formats and its today, from the server render (TIME-5). */
 	locale: GoalFormats;
+	/** The view this device last showed and whether its window was 768 px or wider, from its
+	 * cookies, for the server's draw (D-629). */
+	initialView?: GoalsView;
+	initialWide?: boolean;
 };
 
 /**
@@ -33,14 +46,27 @@ export type GoalsPageProps = {
  * (BR-F06-22). Loading shows a skeleton; a user with no Goal, the empty message alone
  * (BR-F06-45); a failed load, or no connection with nothing saved, the error with Retry.
  * Offline, the saved list stays with "as of" beside the title.
+ * - **The view:** List or Timeline from 768 px, remembered on the device; below, the List.
  * - **The panel** (BR-F06-23): beside the list from 1180 px, where Up and Down select; below, a
  *   drawer while a Goal is selected, where they only move focus. It is left out while loading,
  *   on error and with no Goal. `?open=<id>` selects a Goal, opening its group when it ended.
  */
-export function GoalsPage({ locale }: Readonly<GoalsPageProps>) {
+export function GoalsPage({
+	locale,
+	initialView = "list",
+	initialWide = false,
+}: Readonly<GoalsPageProps>) {
 	const online = useOnline();
 	const query = useGoals();
 	const [open, setOpen] = useState({ completed: false, archived: false });
+	const [stored, setStored] = useStoredChoice<GoalsView>(
+		VIEW_KEY,
+		GOAL_VIEWS,
+		"list",
+		initialView,
+		VIEW_COOKIE,
+	);
+	const view = shownView(stored, useWideWindow(initialWide));
 	const list = query.data;
 	const { failed, isEmpty, showPanel } = pageShape(
 		list,
@@ -84,6 +110,7 @@ export function GoalsPage({ locale }: Readonly<GoalsPageProps>) {
 					/>
 					<GoalList
 						items={list.items}
+						view={view}
 						formats={locale}
 						open={open}
 						onOpenChange={(state, isOpen) =>
@@ -136,6 +163,11 @@ export function GoalsPage({ locale }: Readonly<GoalsPageProps>) {
 				<GoalsHeader
 					count={list && !isEmpty ? activeCountText(list.summary) : null}
 					asOf={asOfText(online, query.dataUpdatedAt, locale)}
+					view={view}
+					onViewChange={setStored}
+					hasSwitch={
+						list?.items.some((goal) => goal.state === "active") ?? false
+					}
 				/>
 				{body()}
 			</div>

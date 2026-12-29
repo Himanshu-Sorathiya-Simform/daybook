@@ -9,6 +9,8 @@ export const PAGE_TEXT = {
 	emptyBody: "Save toward a trip, a car or an emergency fund.",
 	noActive: "No active Goals.",
 	noActiveBody: "Reopen one below, or start a new one.",
+	viewLabel: "Show Goals as",
+	viewNames: { list: "List", timeline: "Timeline" },
 } as const;
 
 /** The list's own words (BR-F06-22). */
@@ -54,6 +56,28 @@ export const PANEL_TEXT = {
 	moneyLoading: "Loading money in and out",
 	added: "Added",
 	takenOut: "Taken out",
-	progressFailed: "Progress could not be loaded.",
+} as const;
+
+/** The progress chart's own words (BR-F06-38). */
+export const CHART_TEXT = {
+	soFar: "So far",
+	ended: "How it went",
+	today: "Today",
+	viewAsTable: "View as table",
+	viewAsChart: "View as chart",
+	/** The table's name for screen readers. */
+	caption: "Progress by month",
+	columns: ["Month", "Added", "Taken out", "Total"],
+	none: "Nothing added yet. Your progress shows here after the first amount.",
+	loading: "Loading progress",
+	failed: "Progress could not be loaded.",
 	retry: "Retry",
 } as const;
+
+/** The key under the Timeline (BR-F06-37). */
+export const TIMELINE_KEY = [
+	"Bar: saving so far",
+	"Dots: at your pace",
+	"Mark: your date",
+	"Line: today",
+] as const;

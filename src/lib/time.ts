@@ -55,6 +55,13 @@ export function daysInRange(from: string, to: string): number {
 	return differenceInCalendarDays(readDate(to), readDate(from), { in: UTC }) + 1;
 }
 
+/** Counts calendar days from `from`: 0 for the day itself, 1 for the next, below zero before it.
+ * It reads `from` once, for a caller that places many dates against one, as a chart does. */
+export function daysAfter(from: string): (date: string) => number {
+	const start = readDate(from);
+	return (date) => differenceInCalendarDays(readDate(date), start, { in: UTC });
+}
+
 /** The calendar date `months` before `date`, as `YYYY-MM-DD`. A day the earlier month lacks
  * clamps to its last day, as date-fns `subMonths` does: 2026-05-31 minus 3 months is
  * 2026-02-28 (BR-F03-62). */

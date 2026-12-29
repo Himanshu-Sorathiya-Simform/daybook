@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
+	daysAfter,
 	daysInRange,
 	isIsoDate,
 	monthsBefore,
@@ -265,5 +266,24 @@ describe("msUntilMidnight (BR-F05-33)", () => {
 		expect(msUntilMidnight(new Date("2026-12-31T23:00:00Z"), "UTC")).toBe(
 			3_600_000,
 		);
+	});
+});
+
+describe("daysAfter", () => {
+	test.each([
+		["the day itself", "2026-11-02", 0],
+		["the next day", "2026-11-03", 1],
+		["the day before", "2026-11-01", -1],
+		["a year on", "2027-11-02", 365],
+		["across a leap day", "2028-11-02", 731],
+		["years before", "2023-11-02", -1096],
+	])("counts to %s", (_, date, days) => {
+		expect(daysAfter("2026-11-02")(date)).toBe(days);
+	});
+
+	test("one counter answers many dates, and agrees with daysInRange", () => {
+		const count = daysAfter("2026-01-31");
+		for (const date of ["2026-02-28", "2026-03-29", "2026-10-25", "2026-02-01"])
+			expect(count(date)).toBe(daysInRange("2026-01-31", date) - 1);
 	});
 });

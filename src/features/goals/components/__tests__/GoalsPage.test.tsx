@@ -26,7 +26,8 @@ import {
 } from "@/lib/goals/__tests__/fixtures";
 import type { GoalItem, GoalList, GoalSummary } from "@/lib/goals/answers";
 import { moved, pageOf } from "../../lib/__tests__/transactions";
-import { GoalsPage } from "../GoalsPage";
+import { VIEW_KEY } from "../../lib/view";
+import { GoalsPage, type GoalsPageProps } from "../GoalsPage";
 
 const network = testNetwork();
 afterEach(() => resetPageTest(network, "daybook_view_goals"));
@@ -63,6 +64,7 @@ const archived = goalItem("vacation", {
 function page(
 	queryClient: ReturnType<typeof testClient>,
 	{ Url } = urlHarness("", "/goals"),
+	device: Pick<GoalsPageProps, "initialView" | "initialWide"> = {},
 ) {
 	return (
 		<Url>
@@ -70,7 +72,10 @@ function page(
 				navigate={vi.fn()}
 				queryClient={queryClient}
 			>
-				<GoalsPage locale={GOLDEN_FORMATS} />
+				<GoalsPage
+					locale={GOLDEN_FORMATS}
+					{...device}
+				/>
 			</AppProviders>
 		</Url>
 	);
@@ -184,6 +189,8 @@ describe("golden at 2 November (BR-F06-22)", () => {
 
 	test("the arrows move between the rows", async () => {
 		const { user } = renderPage({ seed: GOLDEN_GOAL_LIST });
+		await user.tab();
+		expect(screen.getByRole("radio", { name: "List" })).toHaveFocus();
 		await user.tab();
 		expect(rowOf("Vacation")).toHaveFocus();
 		await user.keyboard("{ArrowDown}");
@@ -489,7 +496,7 @@ describe("selection and the panel (BR-F06-23, BR-F06-39)", () => {
 	const shownGoal = () =>
 		screen.queryByRole("heading", {
 			level: 3,
-			name: /^(?!How Goals work|Money in)/,
+			name: /^(?!How Goals work|Money in|On the way to|So far|How it went)/,
 		})?.textContent ?? null;
 	const isSelected = (name: string) =>
 		rowOf(name).getAttribute("aria-selected") === "true";
@@ -550,6 +557,8 @@ describe("selection and the panel (BR-F06-23, BR-F06-39)", () => {
 
 		test("Enter and Space select the focused row", async () => {
 			const { user } = docked();
+			// Past the view switch.
+			await user.tab();
 			await user.tab();
 			await user.keyboard("{Enter}");
 			expect(shownGoal()).toBe("Vacation");
@@ -770,6 +779,345 @@ describe("selection and the panel (BR-F06-23, BR-F06-39)", () => {
 				queryClient.refetchQueries({ queryKey: goalKeys.list() }),
 			);
 			expect(shownGoal()).toBeNull();
+		});
+	});
+});
+
+// D-689, D-629
+describe("List and Timeline (BR-F06-22, BR-F06-37)", () => {
+	const all = listOf([...GOLDEN_GOAL_LIST.items, completed, archived]);
+	const choice = (name: string) => screen.getByRole("radio", { name });
+	const shows = () => (key() ? "timeline" : "list");
+	const key = () => screen.queryByText("Dots: at your pace");
+	const wide = (options: Parameters<typeof renderPage>[0] = {}) => {
+		media({ wide: true, docked: true });
+		return renderPage({ seed: all, ...options });
+	};
+
+	test("List at first; a choice shows at once and is remembered", async () => {
+		const { user } = wide();
+		expect(
+			screen.getByRole("radiogroup", { name: "Show Goals as" }),
+		).toBeVisible();
+		expect(
+			screen
+				.getAllByRole("radio")
+				.map((each) => each.closest("label")?.textContent),
+		).toEqual(["List", "Timeline"]);
+		expect(choice("List")).toBeChecked();
+		expect(shows()).toBe("list");
+		await user.click(choice("Timeline"));
+		expect(choice("Timeline")).toBeChecked();
+		expect(shows()).toBe("timeline");
+		expect(window.localStorage.getItem("daybook.goals.view")).toBe("timeline");
+		expect(document.cookie).toContain("daybook_view_goals=timeline");
+		expect(document.cookie).toContain("daybook_wide=wide");
+		await user.click(choice("List"));
+		expect(shows()).toBe("list");
+		expect(document.cookie).toContain("daybook_view_goals=list");
+	});
+
+	test.each([
+		["timeline", true, "timeline"],
+		["list", true, "list"],
+		["calendar", true, "list"],
+		["", true, "list"],
+		["timeline", false, "list"],
+	])("remembered %j, wide %s: %s", (stored, isWide, view) => {
+		media({ wide: isWide });
+		window.localStorage.setItem(VIEW_KEY, stored);
+		renderPage({ seed: all });
+		expect(shows()).toBe(view);
+		expect(window.localStorage.getItem(VIEW_KEY)).toBe(stored);
+	});
+
+	test("below 768 px CSS hides the switch, and the cookie says narrow", () => {
+		media({ wide: false });
+		renderPage({ seed: all });
+		expect(
+			screen
+				.getByRole("radiogroup", { name: "Show Goals as" })
+				.closest(".max-md\\:hidden"),
+		).not.toBeNull();
+		expect(document.cookie).toContain("daybook_wide=narrow");
+	});
+
+	test("storage that refuses a write still switches the view", async () => {
+		const { user } = wide();
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("full", "QuotaExceededError");
+		});
+		await user.click(choice("Timeline"));
+		expect(shows()).toBe("timeline");
+	});
+
+	test("there is no switch without an active Goal, while loading or with none", async () => {
+		const group = () => screen.queryByRole("radiogroup");
+		const ended = wide({ seed: listOf([completed, archived]) });
+		expect(group()).toBeNull();
+		ended.unmount();
+		const empty = wide({ seed: listOf([]) });
+		expect(group()).toBeNull();
+		empty.unmount();
+		media({ wide: true, docked: true });
+		renderPage({ answer: async () => (await delay("infinite"), ok({})) });
+		expect(group()).toBeNull();
+	});
+
+	test("the Timeline takes the active rows' place alone, under the same heading", async () => {
+		const { user } = wide();
+		await user.click(choice("Timeline"));
+		expect(screen.getByText("Active · 2")).toBeVisible();
+		expect(rowNames("Active")).toEqual(["Vacation", "Emergency fund"]);
+		await user.click(screen.getByRole("button", { name: /^Completed · / }));
+		// An ended Goal is a row in both views.
+		expect(rowOf("New phone")).toHaveTextContent("Reached ₹30,000.00");
+		expect(rowNames("Active")).toEqual(["Vacation", "Emergency fund"]);
+	});
+
+	test("a selection stays when the view changes, both ways", async () => {
+		const { user } = wide();
+		await user.click(rowOf("Vacation"));
+		await user.click(choice("Timeline"));
+		expect(rowOf("Vacation")).toHaveAttribute("aria-selected", "true");
+		expect(rowOf("Emergency fund")).toHaveAttribute("aria-selected", "false");
+		await user.click(rowOf("Emergency fund"));
+		await user.click(choice("List"));
+		expect(rowOf("Emergency fund")).toHaveAttribute("aria-selected", "true");
+	});
+
+	test("on the Timeline: press, press again, the arrows and Escape", async () => {
+		const { user } = wide();
+		await user.click(choice("Timeline"));
+		await user.click(rowOf("Vacation"));
+		await user.keyboard("{ArrowDown}");
+		expect(rowOf("Emergency fund")).toHaveFocus();
+		expect(rowOf("Emergency fund")).toHaveAttribute("aria-selected", "true");
+		await user.keyboard("{Escape}");
+		expect(rowOf("Emergency fund")).toHaveAttribute("aria-selected", "false");
+		await user.click(rowOf("Vacation"));
+		await user.click(rowOf("Vacation"));
+		expect(rowOf("Vacation")).toHaveAttribute("aria-selected", "false");
+	});
+
+	test("letters never jump to a row", async () => {
+		const { user } = wide();
+		await user.click(choice("Timeline"));
+		await user.click(rowOf("Vacation"));
+		await user.keyboard("e");
+		expect(rowOf("Vacation")).toHaveFocus();
+	});
+
+	test("from 768 to 1180 px a row opens the drawer and gets the focus back", async () => {
+		media({ wide: true });
+		const { user } = renderPage({ seed: all });
+		await user.click(choice("Timeline"));
+		await user.click(rowOf("Vacation"));
+		expect(screen.getByRole("dialog", { name: "Goal" })).toBeVisible();
+		await user.click(screen.getByRole("button", { name: "Close details" }));
+		await waitFor(() => expect(rowOf("Vacation")).toHaveFocus());
+	});
+
+	test("a link to a completed Goal opens its group and leaves the Timeline", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		wide({ search: `?open=${completed.id}` });
+		expect(shows()).toBe("timeline");
+		expect(rowOf("New phone")).toHaveAttribute("aria-selected", "true");
+	});
+
+	test("a row is named with everything its picture says", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		wide();
+		expect(rowOf("Vacation")).toHaveAccessibleName(
+			"Vacation, ₹25,000.00 to go. Behind. At your pace, about Sept 2027, 6 months late. Your date: 31 Mar 2027.",
+		);
+		for (const text of [
+			"₹25,000.00 to go",
+			"31 Mar 2027",
+			"Sept 2027 at your pace, 6 months late",
+		])
+			expect(within(rowOf("Vacation")).getByText(text)).toBeVisible();
+	});
+
+	test("its marks: a bar, dots, the month reached and the date, along one axis", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		const { container } = wide();
+		const part = (row: string, name: string) =>
+			rowOf(row).querySelector<HTMLElement>(`[data-part="${name}"]`);
+		// 1 September 2026 to 30 June 2028 is 668 days; today is the 62nd after the first.
+		expect(part("Vacation", "bar")!.style.left).toBe("0%");
+		expect(part("Vacation", "bar")!.style.width).toBe("9.28%");
+		expect(part("Vacation", "bar")!.style.background).toBe("var(--goal-teal)");
+		// 30 September 2027 is the 394th.
+		expect(part("Vacation", "dots")!.style.left).toBe("9.28%");
+		expect(part("Vacation", "dots")!.style.width).toBe("49.7%");
+		expect(part("Vacation", "reached")!.style.left).toBe("58.98%");
+		// 31 March 2027 is the 211th.
+		expect(part("Vacation", "date")!.style.left).toBe("31.59%");
+		expect(part("Emergency fund", "date")).toBeNull();
+		const today = container.querySelectorAll<HTMLElement>('[data-part="today"]');
+		expect([...today].map((each) => each.style.left)).toEqual(["9.28%"]);
+		expect(
+			[...container.querySelectorAll('[data-part="tick"]')].map(
+				(tick) => tick.textContent,
+			),
+		).toEqual([
+			"Sept 2026",
+			"Dec",
+			"Mar 2027",
+			"Jun",
+			"Sept",
+			"Dec",
+			"Mar 2028",
+		]);
+	});
+
+	test("a bar starts where its Goal does", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		const later = goalItem("emergencyFund", {
+			record: { createdAt: "2026-10-01T06:00:00.000Z" },
+		});
+		wide({ seed: listOf([goalItem("vacation"), later]) });
+		const bar =
+			rowOf("Emergency fund").querySelector<HTMLElement>('[data-part="bar"]')!;
+		// The 30th day to the 62nd, on an axis of its own length.
+		const [left, width] = [bar.style.left, bar.style.width].map(parseFloat);
+		expect(left! + width!).toBeCloseTo((left! / 30) * 62, 1);
+		expect(left).toBeGreaterThan(0);
+	});
+
+	test("a row's texts stay apart when read as one", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		wide();
+		expect(rowOf("Vacation").textContent).toContain(
+			"Vacation ₹25,000.00 to go 31 Mar 2027 Sept 2027 at your pace",
+		);
+	});
+
+	test("past 36 months: no ring and no mark, only the date at the edge", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		const far = goalItem("vacation", {
+			record: { targetDate: "2036-11-30" },
+			item: { projectedMonth: "2034-01" },
+		});
+		wide({ seed: listOf([far]) });
+		const row = rowOf("Vacation");
+		expect(row.querySelector('[data-part="dots"]')).not.toBeNull();
+		expect(row.querySelector('[data-part="reached"]')).toBeNull();
+		expect(row.querySelector('[data-part="date"]')).toBeNull();
+		expect(within(row).getByText("30 Nov 2036")).toBeVisible();
+	});
+
+	test("a Goal without a pace has no dots", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		const idle = goalItem("emergencyFund", {
+			money: { recentMonthsMinor: [0, 0, 0] },
+		});
+		wide({ seed: listOf([idle]) });
+		const row = rowOf("Emergency fund");
+		expect(row.querySelector('[data-part="dots"]')).toBeNull();
+		expect(row.querySelector('[data-part="bar"]')).not.toBeNull();
+	});
+
+	/** The share of the axis kept free before a text, or after it when it ends at its place. */
+	const roomFor = (row: string, text: string) => {
+		const line = within(rowOf(row)).getByText(text).parentElement!;
+		return {
+			room: (line.firstElementChild as HTMLElement).style.flexBasis,
+			isAfter: line.classList.contains("flex-row-reverse"),
+			hasGap: line.classList.contains("ps-2"),
+		};
+	};
+
+	test("a date ahead starts at its mark, and a passed one ends there", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		const passed = goalItem("vacation", {
+			record: {
+				id: "0192f1a0-0000-7000-8001-0000000000d1",
+				name: "Course fee",
+				targetDate: "2026-10-20",
+			},
+		});
+		wide({ seed: listOf([passed, ...GOLDEN_GOAL_LIST.items]) });
+		expect(roomFor("Vacation", "31 Mar 2027")).toMatchObject({
+			room: "31.59%",
+			isAfter: false,
+		});
+		// 20 October is the 49th day of 668.
+		expect(roomFor("Course fee", "20 Oct")).toMatchObject({
+			room: "92.66%",
+			isAfter: true,
+		});
+	});
+
+	test("a note starts under the month it names, or just past the line of today", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		const idle = goalItem("emergencyFund", {
+			money: { recentMonthsMinor: [0, 0, 0] },
+		});
+		wide({ seed: listOf([goalItem("vacation"), idle]) });
+		expect(
+			roomFor("Vacation", "Sept 2027 at your pace, 6 months late").hasGap,
+		).toBe(false);
+		expect(
+			roomFor("Emergency fund", "Nothing added in the last 2 full months."),
+		).toMatchObject({ isAfter: false, hasGap: true });
+	});
+
+	test("the key says what each mark is", () => {
+		window.localStorage.setItem(VIEW_KEY, "timeline");
+		wide();
+		expect(key()!.parentElement).toHaveTextContent(
+			"Bar: saving so farDots: at your paceMark: your dateLine: today",
+		);
+	});
+
+	describe("the server's draw", () => {
+		const server = (device: Parameters<typeof page>[2]) => {
+			const queryClient = testClient();
+			queryClient.setQueryData(goalKeys.list(), all);
+			return {
+				queryClient,
+				html: renderToString(
+					page(queryClient, urlHarness("", "/goals"), device),
+				),
+			};
+		};
+
+		test.each([
+			["timeline", true, true],
+			["timeline", false, false],
+			["list", true, false],
+			["timeline", undefined, false],
+			[undefined, undefined, false],
+		] as const)("cookies %s and wide %s: Timeline %s", (view, isWide, drawn) => {
+			const { html } = server({
+				...(view === undefined ? {} : { initialView: view }),
+				...(isWide === undefined ? {} : { initialWide: isWide }),
+			});
+			expect(html.includes("Dots: at your pace")).toBe(drawn);
+			expect(html).toContain("Vacation");
+		});
+
+		test("a remembered Timeline is the browser's first draw too", async () => {
+			media({ wide: true, docked: true });
+			const device = { initialView: "timeline", initialWide: true } as const;
+			const { queryClient, html } = server(device);
+			const container = document.createElement("div");
+			document.body.append(container);
+			container.innerHTML = html;
+			const onRecoverableError = vi.fn();
+			const root = await act(async () =>
+				hydrateRoot(
+					container,
+					page(queryClient, urlHarness("", "/goals"), device),
+					{ onRecoverableError },
+				),
+			);
+			expect(onRecoverableError).not.toHaveBeenCalled();
+			expect(shows()).toBe("timeline");
+			act(() => root.unmount());
+			container.remove();
 		});
 	});
 });

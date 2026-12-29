@@ -52,7 +52,7 @@ export function nothingAddedText(
 }
 
 /** ", 6 months late": how far the projected month is past the target's, or nothing. */
-function lateness({
+export function latenessText({
 	projectedMonth,
 	targetDate,
 }: Pick<GoalItem, "projectedMonth" | "targetDate">): string {
@@ -109,7 +109,7 @@ export function goalStatus(goal: GoalItem, f: GoalFormats): GoalStatus | null {
 				"Behind.",
 				pace === null ?
 					nothingAddedText(goal, f)
-				:	`${pace}${lateness(goal)}.`,
+				:	`${pace}${latenessText(goal)}.`,
 			);
 		case "noDate":
 			return says("", `${pace}.`);

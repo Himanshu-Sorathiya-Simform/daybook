@@ -127,10 +127,14 @@ describe("golden Vacation", () => {
 		]);
 	});
 
-	test("the only button is Close details, and the hint names only Esc", async () => {
+	test("its buttons are Close details and View as table, and the hint names only Esc", async () => {
 		const { onClose, user } = show(goalItem("vacation"));
-		const buttons = within(panel()).getAllByRole("button");
-		expect(buttons).toHaveLength(1);
+		await screen.findByRole("img");
+		expect(
+			within(panel())
+				.getAllByRole("button")
+				.map((each) => each.getAttribute("aria-label") ?? each.textContent),
+		).toEqual(["Close details", "View as table"]);
 		expect(within(panel()).getByText("Esc to close")).toBeVisible();
 		await user.click(screen.getByRole("button", { name: "Close details" }));
 		expect(onClose).toHaveBeenCalledOnce();
@@ -309,6 +313,178 @@ describe("Money in and out", () => {
 		expect(await screen.findByRole("alert")).toBeVisible();
 		expect(loading()).toBeNull();
 		expect(reads).toHaveLength(0);
+	});
+});
+
+describe("the progress chart (BR-F06-38)", () => {
+	const chart = () => screen.queryByRole("img");
+	const part = (name: string) =>
+		chart()!.querySelector<SVGElement>(`[data-part="${name}"]`);
+	const line = (name: string) => {
+		const each = part(name)!;
+		return ["x1", "y1", "x2", "y2"].map((end) => each.getAttribute(end));
+	};
+	const keyLines = (title: string) =>
+		within(screen.getByRole("region", { name: title }))
+			.queryAllByRole("listitem")
+			.map((each) => each.textContent);
+
+	test("golden Vacation: the title, the picture's name and the key", async () => {
+		show(goalItem("vacation"));
+		expect(await screen.findByRole("img")).toHaveAccessibleName(
+			"Saved so far, ₹5,000.00. What it takes, ₹30,000.00 by 31 Mar 2027. At your pace, ₹15,000.00 by then.",
+		);
+		expect(keyLines("On the way to 31 Mar 2027")).toEqual([
+			"Saved so far, ₹5,000.00",
+			"What it takes, ₹30,000.00 by 31 Mar 2027",
+			"At your pace, ₹15,000.00 by then",
+		]);
+	});
+
+	test("its lines meet today at what is saved, in the Goal's color", async () => {
+		show(goalItem("vacation"), {
+			answer: () => ok(pageOf([moved(1, "2026-10-01", 500000)])),
+		});
+		await screen.findByRole("img");
+		// 1 September to 31 March is 211 days: 1 October is the 30th, today the 62nd.
+		expect(part("saved")).toHaveAttribute(
+			"d",
+			"M0 1000 H142.2 V848.5 H293.8 V848.5",
+		);
+		expect(part("saved")!.style.stroke).toBe("var(--goal-teal)");
+		expect(line("takes")).toEqual(["29.38%", "84.85%", "100%", "9.09%"]);
+		expect(line("pace")).toEqual(["29.38%", "84.85%", "100%", "54.55%"]);
+		expect(line("today")).toEqual(["29.38%", "9.09%", "29.38%", "100%"]);
+		expect(part("now")).toHaveAttribute("cx", "29.38%");
+		expect(part("target")).toHaveAttribute("cy", "9.09%");
+		for (const text of ["Sept 2026", "Today", "31 Mar 2027"])
+			expect(screen.getByText(text)).toBeInTheDocument();
+	});
+
+	test("the hairlines at zero and at the top run the whole width", async () => {
+		show(goalItem("vacation"));
+		const [top, zero] = (await screen.findByRole("img")).querySelectorAll(
+			"line:not([data-part])",
+		);
+		const ends = (each: Element) =>
+			["x1", "y1", "x2", "y2"].map((end) => each.getAttribute(end));
+		expect(ends(top!)).toEqual(["0%", "9.09%", "100%", "9.09%"]);
+		expect(ends(zero!)).toEqual(["0%", "100%", "100%", "100%"]);
+	});
+
+	test("the key shows each line as it is drawn: solid, dashed, dotted", async () => {
+		show(goalItem("vacation"));
+		await screen.findByRole("img");
+		const samples = within(
+			screen.getByRole("region", { name: "On the way to 31 Mar 2027" }),
+		)
+			.getAllByRole("listitem")
+			.map((each) => each.querySelector("span")!.getAttribute("style"));
+		expect(samples[0]).toContain("solid");
+		expect(samples[1]).toContain("dashed");
+		expect(samples[2]).toContain("dotted");
+	});
+
+	test("today is not named where it would run into the ends", async () => {
+		// Today is 9.7% along an axis that ends in May 2028.
+		show(goalItem("emergencyFund"), {
+			answer: () => ok(pageOf([moved(1, "2026-09-05", 500000)])),
+		});
+		await screen.findByRole("img");
+		expect(part("today")).not.toBeNull();
+		expect(screen.queryByText("Today")).toBeNull();
+		expect(screen.getByText("May 2028")).toBeInTheDocument();
+		expect(part("takes")).toBeNull();
+	});
+
+	test("nor close to the end", async () => {
+		show(goalItem("vacation", { record: { targetDate: "2026-11-20" } }));
+		await screen.findByRole("img");
+		expect(screen.queryByText("Today")).toBeNull();
+		expect(part("pace")).toBeNull();
+	});
+
+	test("with nothing ahead only the solid line is drawn, to today", async () => {
+		show(goalItem("vacation", { money: { progressMinor: 3000000 } }));
+		await screen.findByRole("img");
+		for (const name of ["today", "takes", "pace", "target"])
+			expect(part(name)).toBeNull();
+		expect(screen.getByText("Today")).toBeInTheDocument();
+		expect(keyLines("So far")).toEqual(["Saved so far, ₹30,000.00"]);
+	});
+
+	test.each([
+		["completed", { completedAt: "2026-10-20T06:00:00.000Z" }],
+		["archived", { archivedAt: "2026-10-20T06:00:00.000Z" }],
+	] as const)("a %s Goal: how it went, without a key", async (state, at) => {
+		show(goalItem("vacation", { record: { state, ...at } }));
+		expect(await screen.findByRole("img")).toHaveAccessibleName(
+			"Saved so far, ₹5,000.00.",
+		);
+		expect(keyLines("How it went")).toEqual([]);
+		expect(part("takes")).toBeNull();
+	});
+
+	test("View as table and back", async () => {
+		const { user } = show(goalItem("vacation"));
+		await user.click(
+			await screen.findByRole("button", { name: "View as table" }),
+		);
+		expect(chart()).toBeNull();
+		const table = screen.getByRole("table", { name: "Progress by month" });
+		expect(
+			within(table)
+				.getAllByRole("row")
+				.map((row) => [...row.children].map((cell) => cell.textContent)),
+		).toEqual([
+			["Month", "Added", "Taken out", "Total"],
+			["Oct 2026", "₹3,000.00", "₹1,000.00", "₹5,000.00"],
+			["Sept 2025", "₹3,000.00", "—", "₹3,000.00"],
+		]);
+		expect(keyLines("On the way to 31 Mar 2027")).toEqual([]);
+		const back = screen.getByRole("button", { name: "View as chart" });
+		expect(back).toHaveFocus();
+		await user.click(back);
+		expect(chart()).toBeVisible();
+		expect(screen.queryByRole("table")).toBeNull();
+	});
+
+	test("with no Transactions it says so at once, with no picture and no table", async () => {
+		const { reads } = show(
+			goalItem("vacation", { item: { transactionCount: 0 } }),
+			{ answer: () => ok(pageOf([])) },
+		);
+		const text =
+			"Nothing added yet. Your progress shows here after the first amount.";
+		expect(screen.getByText(text)).toBeVisible();
+		await waitFor(() => expect(reads).toHaveLength(1));
+		await act(() => delay(20));
+		expect(screen.getByText(text)).toBeVisible();
+		expect(chart()).toBeNull();
+		expect(screen.queryByRole("button", { name: /View as/ })).toBeNull();
+	});
+
+	test("while it loads the title and the key are there, and the picture's room is held", () => {
+		show(goalItem("vacation"), {
+			answer: async () => (await delay("infinite"), ok({})),
+		});
+		expect(
+			screen.getByRole("status", { name: "Loading progress" }),
+		).toHaveAttribute("aria-busy", "true");
+		expect(keyLines("On the way to 31 Mar 2027")).toHaveLength(3);
+		expect(chart()).toBeNull();
+		expect(screen.queryByRole("button", { name: /View as/ })).toBeNull();
+	});
+
+	test("a failed read has the title and Retry, and no key or picture", async () => {
+		show(goalItem("vacation"), {
+			answer: () => refuse(500, "internal_error"),
+		});
+		await screen.findByRole("alert");
+		expect(keyLines("On the way to 31 Mar 2027")).toEqual([]);
+		expect(chart()).toBeNull();
+		expect(screen.queryByText(/^Nothing added yet/)).toBeNull();
+		expect(screen.queryByRole("status")).toBeNull();
 	});
 });
 
