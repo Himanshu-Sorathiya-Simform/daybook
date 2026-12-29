@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { RetryLine } from "@/components/feedback/RetryLine";
 import { Skeleton } from "@/components/feedback/Skeleton";
 import { Section } from "@/components/surfaces/Section";
 import { useElementWidth } from "@/hooks/useElementWidth";
@@ -29,7 +30,6 @@ import {
 import type { Formats } from "../lib/labels";
 import { PANEL_TEXT } from "../lib/panel";
 import type { SubscriptionItem } from "../lib/types";
-import { ChargesRetry } from "./ChargesRetry";
 import { CalendarDays } from "./CalendarDays";
 import { CalendarGrid } from "./CalendarGrid";
 import { MonthRow } from "./MonthRow";
@@ -89,7 +89,7 @@ export function SubscriptionCalendar({
 	const body = () => {
 		if (failed) {
 			return (
-				<ChargesRetry
+				<RetryLine
 					message={PANEL_TEXT.chargesFailed}
 					retryLabel={PANEL_TEXT.retry}
 					onRetry={() => void charges.refetch()}

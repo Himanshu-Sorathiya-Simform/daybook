@@ -1,5 +1,6 @@
 import { useHotkey } from "@tanstack/react-hotkeys";
 
+import { useClearSelection } from "@/hooks/useClearSelection";
 import { DELETE_KEYS } from "@/lib/shortcut-keys";
 
 import type { ExpenseCategory } from "@/lib/budgets/model";
@@ -29,12 +30,7 @@ export function useBudgetShortcuts({
 	onDelete,
 	onClear,
 }: BudgetShortcutsOptions) {
-	useHotkey("Escape", onClear, {
-		enabled: selected !== null,
-		ignoreInputs: true,
-		ignoreDefaultPrevented: true,
-		meta: { name: "Clear the selection", group: "Budgets" },
-	});
+	useClearSelection({ enabled: selected !== null, group: "Budgets", onClear });
 	// Each is on only while the selection has a record, which needs a selection.
 	const onSelected = (act: (category: ExpenseCategory) => void) => () => {
 		if (selected !== null) act(selected);

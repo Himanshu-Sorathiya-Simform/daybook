@@ -1,0 +1,323 @@
+import { onlineManager } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { delay } from "msw";
+import { afterEach, describe, expect, test, vi } from "vitest";
+
+import { AppProviders } from "@/components/app/AppProviders";
+import {
+	ok,
+	refuse,
+	route,
+	testClient,
+	testNetwork,
+} from "@/hooks/__tests__/helpers";
+import {
+	goalItem,
+	GOLDEN_FORMATS,
+	GOLDEN_GOAL_LIST,
+} from "@/lib/goals/__tests__/fixtures";
+import type { GoalItem } from "@/lib/goals/answers";
+import { moved, pageOf } from "../../lib/__tests__/transactions";
+import { GoalPanel } from "../GoalPanel";
+
+const network = testNetwork();
+afterEach(() => onlineManager.setOnline(true));
+
+/** Golden Vacation's 3 Transactions, newest first. */
+const VACATION = [
+	moved(3, "2026-10-15", 300000),
+	moved(2, "2026-10-02", -100000),
+	moved(1, "2025-09-20", 300000),
+];
+
+function show(
+	goal: GoalItem | null,
+	{
+		answer = () => ok(pageOf(VACATION)),
+		isDocked = true,
+	}: {
+		answer?: (path: string) => Response | Promise<Response>;
+		isDocked?: boolean;
+	} = {},
+) {
+	const reads = route(network, "get", "/api/transactions", (request) =>
+		answer(request.path),
+	);
+	const onClose = vi.fn();
+	const items = goal ? [goal] : GOLDEN_GOAL_LIST.items;
+	render(
+		<AppProviders
+			navigate={vi.fn()}
+			queryClient={testClient()}
+		>
+			<GoalPanel
+				isDocked={isDocked}
+				list={{ ...GOLDEN_GOAL_LIST, items }}
+				selected={goal?.id ?? null}
+				formats={GOLDEN_FORMATS}
+				onClose={onClose}
+			/>
+		</AppProviders>,
+	);
+	return { reads, onClose, user: userEvent.setup() };
+}
+
+const panel = () => screen.getByRole("complementary", { name: "Goal" });
+const money = () => screen.queryByRole("region", { name: "Money in and out" });
+const lines = () =>
+	within(money()!)
+		.getAllByRole("listitem")
+		.map((line) => line.textContent);
+
+describe("with nothing selected (BR-F06-23)", () => {
+	test("each month, how Goals work, and the hint; nothing is read", () => {
+		const { reads } = show(null);
+		expect(screen.getByRole("heading", { name: "Your Goals" })).toBeVisible();
+		const rows = within(
+			screen.getByRole("list", { name: "Each month" }),
+		).getAllByRole("listitem");
+		expect(rows[0]).toHaveTextContent("To make every date₹6,250.00Vacation");
+		expect(rows).toHaveLength(3);
+		const how = screen.getByRole("region", { name: "How Goals work" });
+		expect(how).toHaveTextContent(
+			'choose "I spent it" so the money counts once.',
+		);
+		expect(
+			screen.getByText(
+				"Select a Goal to see its progress. Up and down arrows move.",
+			),
+		).toBeVisible();
+		expect(reads).toHaveLength(0);
+	});
+
+	test("as a drawer it is closed", () => {
+		show(null, { isDocked: false });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(screen.queryByText("Your Goals")).toBeNull();
+	});
+});
+
+describe("golden Vacation", () => {
+	test("what it is, the amount, the bar, the plan and its Transactions", async () => {
+		const { reads } = show(goalItem("vacation"));
+		expect(screen.getByRole("heading", { name: "Goal" })).toBeVisible();
+		expect(screen.getByRole("heading", { name: "Vacation" })).toBeVisible();
+		expect(panel()).toHaveTextContent("Started 1 Sept 2026");
+		expect(screen.getByText("₹5,000.00")).toBeInTheDocument();
+		const beside = screen.getByText("of ₹30,000.00 · 16.7%");
+		expect(beside).toBeVisible();
+		// A space keeps the two apart when read.
+		expect(beside.parentElement?.textContent).toMatch(/ of ₹30,000\.00/);
+		expect(
+			panel().querySelector<HTMLElement>('[data-part="fill"]')!.style.width,
+		).toBe("16.7%");
+		expect(panel()).toHaveTextContent(
+			"You're adding about ₹2,500.00 a month. March needs ₹6,250.00 a month from December, or ₹5,000.00 if you also add in November.",
+		);
+		await screen.findByText("15 Oct");
+		// Another year's date has its year.
+		expect(lines()).toEqual([
+			"15 Oct Added ₹3,000.00",
+			"2 Oct Taken out −₹1,000.00",
+			"20 Sept 2025 Added ₹3,000.00",
+		]);
+		expect(reads.map((each) => each.path)).toEqual([
+			`/api/transactions?goal=${goalItem("vacation").id}&group=none&limit=100`,
+		]);
+	});
+
+	test("the only button is Close details, and the hint names only Esc", async () => {
+		const { onClose, user } = show(goalItem("vacation"));
+		const buttons = within(panel()).getAllByRole("button");
+		expect(buttons).toHaveLength(1);
+		expect(within(panel()).getByText("Esc to close")).toBeVisible();
+		await user.click(screen.getByRole("button", { name: "Close details" }));
+		expect(onClose).toHaveBeenCalledOnce();
+	});
+
+	test("See 3 Transactions links to them", async () => {
+		show(goalItem("vacation"));
+		await screen.findByText("15 Oct");
+		expect(
+			screen.getByRole("link", { name: "See 3 Transactions" }),
+		).toHaveAttribute("href", `/transactions?goal=${goalItem("vacation").id}`);
+	});
+});
+
+describe("the other kinds of Goal", () => {
+	test("reached: one box says so, with how far over", () => {
+		show(goalItem("vacation", { money: { progressMinor: 3360000 } }));
+		expect(panel()).toHaveTextContent(
+			"Target reached. Over target by ₹3,600.00.",
+		);
+		expect(screen.getByText("of ₹30,000.00 · 112.0%")).toBeVisible();
+		expect(panel()).not.toHaveTextContent(/a month/);
+	});
+
+	test("locked: the badge and why, and no Target reached", () => {
+		show(
+			goalItem("vacation", {
+				item: { locked: true },
+				money: { progressMinor: 3360000 },
+			}),
+		);
+		expect(within(panel()).getByText("Locked")).toBeVisible();
+		expect(panel()).toHaveTextContent(
+			"Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals.",
+		);
+		expect(panel()).not.toHaveTextContent(
+			/Target reached\.|Its Transactions can't change/,
+		);
+	});
+
+	test("completed: in it now, with no target and no bar", () => {
+		show(
+			goalItem("vacation", {
+				record: {
+					state: "completed",
+					completedAt: "2026-10-28T06:00:00.000Z",
+					completedMinor: 3000000,
+				},
+				money: { progressMinor: 0 },
+			}),
+		);
+		expect(
+			screen.getByRole("heading", { name: "Completed Goal" }),
+		).toBeVisible();
+		expect(screen.getByText("in it now")).toBeVisible();
+		expect(panel()).toHaveTextContent(
+			"Completed 28 Oct 2026 with ₹30,000.00. Nothing is left in it.",
+		);
+		expect(panel().querySelector(".bg-track.h-2\\.5")).toBeNull();
+	});
+
+	test("archived", () => {
+		show(
+			goalItem("vacation", {
+				record: {
+					state: "archived",
+					archivedAt: "2026-07-04T06:00:00.000Z",
+				},
+			}),
+		);
+		expect(screen.getByRole("heading", { name: "Archived Goal" })).toBeVisible();
+		expect(panel()).toHaveTextContent(
+			"Archived 4 Jul 2026. ₹5,000.00 is still set aside in it.",
+		);
+	});
+
+	test("a 60-character word breaks, in the title and in the plan", () => {
+		const name = "W".repeat(60);
+		show(goalItem("vacation", { record: { name }, item: { locked: true } }));
+		expect(screen.getByRole("heading", { name })).toHaveClass("wrap-anywhere");
+		expect(screen.getByText(`${name} is locked.`).parentElement).toHaveClass(
+			"wrap-anywhere",
+		);
+	});
+});
+
+describe("Money in and out", () => {
+	const loading = () =>
+		screen.queryByRole("status", { name: "Loading money in and out" });
+	const never = async () => (await delay("infinite"), ok({}));
+
+	test.each([
+		[1, 1, "See 1 Transaction"],
+		[3, 3, "See 3 Transactions"],
+		[240, 5, "See 240 Transactions"],
+	])("loading %i, it holds %i lines", (transactionCount, count, link) => {
+		show(goalItem("vacation", { item: { transactionCount } }), {
+			answer: never,
+		});
+		expect(loading()).toHaveAttribute("aria-busy", "true");
+		expect(loading()!.querySelectorAll('[data-part="line"]')).toHaveLength(
+			count,
+		);
+		expect(screen.getByRole("link", { name: link })).toBeVisible();
+	});
+
+	test("a Goal with none leaves it out, before and after the read", async () => {
+		const { reads } = show(
+			goalItem("vacation", { item: { transactionCount: 0 } }),
+			{ answer: () => ok(pageOf([])) },
+		);
+		expect(money()).toBeNull();
+		await waitFor(() => expect(reads).toHaveLength(1));
+		await act(() => delay(20));
+		expect(money()).toBeNull();
+	});
+
+	test("rows deleted since the list was read leave it out too", async () => {
+		show(goalItem("vacation"), { answer: () => ok(pageOf([])) });
+		expect(money()).toBeInTheDocument();
+		await waitFor(() => expect(money()).toBeNull());
+	});
+
+	test("more than a page: the 5 latest, and the count of all", async () => {
+		const all = Array.from({ length: 103 }, (_, n) =>
+			moved(n + 1, "2026-10-15", (n + 1) * 100),
+		);
+		const { reads } = show(goalItem("vacation"), {
+			answer: (path) =>
+				ok(
+					path.includes("cursor=") ?
+						pageOf(all.slice(100))
+					:	pageOf(all.slice(0, 100), "next"),
+				),
+		});
+		expect(
+			await screen.findByRole("link", { name: "See 103 Transactions" }),
+		).toBeVisible();
+		expect(lines()).toHaveLength(5);
+		expect(lines()[4]).toBe("15 Oct Added ₹5.00");
+		expect(reads).toHaveLength(2);
+	});
+
+	test("a failed read says so once, and Retry reads again", async () => {
+		let healthy = false;
+		const { user } = show(goalItem("vacation"), {
+			answer: () =>
+				healthy ? ok(pageOf(VACATION)) : refuse(500, "internal_error"),
+		});
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Progress could not be loaded.",
+		);
+		expect(money()).toBeNull();
+		// The rest of the panel stays.
+		expect(screen.getByText("of ₹30,000.00 · 16.7%")).toBeVisible();
+		healthy = true;
+		await user.click(screen.getByRole("button", { name: "Retry" }));
+		expect(await screen.findByText("15 Oct")).toBeVisible();
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	test("a second page that fails never shows a part as the whole", async () => {
+		show(goalItem("vacation"), {
+			answer: (path) =>
+				path.includes("cursor=") ?
+					refuse(500, "internal_error")
+				:	ok(pageOf(VACATION, "next")),
+		});
+		expect(await screen.findByRole("alert")).toBeVisible();
+		expect(screen.queryByText("15 Oct")).toBeNull();
+	});
+
+	test("offline with nothing read is the same line, not an endless skeleton", async () => {
+		onlineManager.setOnline(false);
+		const { reads } = show(goalItem("vacation"));
+		expect(await screen.findByRole("alert")).toBeVisible();
+		expect(loading()).toBeNull();
+		expect(reads).toHaveLength(0);
+	});
+});
+
+test("as a drawer it is a dialog named Goal; Escape and Close details close it", async () => {
+	const { onClose, user } = show(goalItem("vacation"), { isDocked: false });
+	const drawer = screen.getByRole("dialog", { name: "Goal" });
+	expect(within(drawer).getByRole("heading", { name: "Vacation" })).toBeVisible();
+	await user.click(within(drawer).getByRole("button", { name: "Close details" }));
+	expect(onClose).toHaveBeenCalledTimes(1);
+	await user.keyboard("{Escape}");
+	expect(onClose).toHaveBeenCalledTimes(2);
+});

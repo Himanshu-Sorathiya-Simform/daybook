@@ -1,14 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import { GridList as AriaGridList } from "react-aria-components";
 
 import { DisclosureGroup } from "@/components/data/DisclosureGroup";
 import { GroupHeader } from "@/components/data/GroupHeader";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Section } from "@/components/surfaces/Section";
+import { type RowArrows, useRowArrows } from "@/hooks/useRowArrows";
 import type { GoalItem } from "@/lib/goals/answers";
 import type { GoalFormats } from "@/lib/goals/labels";
 import type { GoalState } from "@/lib/goals/model";
+import { pickedId, selectedIn } from "@/lib/selection";
 import { LIST_TEXT, PAGE_TEXT } from "../lib/messages";
 import { groupGoals, stillInText } from "../lib/rows";
 import { toGoText } from "../lib/summary";
@@ -22,6 +25,11 @@ export type GoalListProps = {
 	/** Which of Completed and Archived are open. */
 	open: Record<EndedState, boolean>;
 	onOpenChange: (state: EndedState, isOpen: boolean) => void;
+	/** The selected Goal's id, or `null`. Selecting it again clears it. */
+	selected: string | null;
+	onSelect: (id: string | null) => void;
+	/** What Up and Down do (BR-F06-39). */
+	arrows: RowArrows;
 };
 
 /** Rows of one group, as a React Aria grid list (D-171). */
@@ -29,14 +37,23 @@ function Rows({
 	label,
 	goals,
 	formats,
-}: Readonly<{
-	label: string;
-	goals: readonly GoalItem[];
-	formats: GoalFormats;
-}>) {
+	selected,
+	onSelect,
+}: Readonly<
+	{ label: string; goals: readonly GoalItem[] } & Pick<
+		GoalListProps,
+		"formats" | "selected" | "onSelect"
+	>
+>) {
 	return (
 		<AriaGridList
 			aria-label={label}
+			selectionMode="single"
+			selectedKeys={selectedIn(
+				goals.map((goal) => goal.id),
+				selected,
+			)}
+			onSelectionChange={(picked) => onSelect(pickedId(picked))}
 			// Letters are the page's shortcuts (BR-F06-39).
 			disallowTypeAhead
 			className="flex flex-col outline-none"
@@ -62,15 +79,34 @@ export function GoalList({
 	formats,
 	open,
 	onOpenChange,
+	selected,
+	onSelect,
+	arrows,
 }: Readonly<GoalListProps>) {
+	// The rows' holder as state, so the shortcuts listen on it once it is on the page.
+	const [holder, setHolder] = useState<HTMLDivElement | null>(null);
 	const groups = groupGoals(items);
 	const { active } = groups;
 	const ended = (["completed", "archived"] as const).filter(
 		(state) => groups[state].length > 0,
 	);
 	const toGo = toGoText(active, formats);
+	const shown = [
+		...active,
+		...ended.filter((state) => open[state]).flatMap((state) => groups[state]),
+	];
+	useRowArrows({
+		holder,
+		ids: shown.map((goal) => goal.id),
+		selected,
+		onSelect,
+		mode: arrows,
+	});
 	return (
-		<>
+		<div
+			ref={setHolder}
+			className="flex min-w-0 flex-col gap-4"
+		>
 			{active.length > 0 ?
 				<Section className="px-5 pt-1 pb-3 max-md:px-4">
 					<GroupHeader
@@ -81,6 +117,8 @@ export function GoalList({
 						label={LIST_TEXT.active}
 						goals={active}
 						formats={formats}
+						selected={selected}
+						onSelect={onSelect}
 					/>
 				</Section>
 			:	<Section>
@@ -108,11 +146,13 @@ export function GoalList({
 								label={LIST_TEXT[state]}
 								goals={groups[state]}
 								formats={formats}
+								selected={selected}
+								onSelect={onSelect}
 							/>
 						</DisclosureGroup>
 					))}
 				</Section>
 			)}
-		</>
+		</div>
 	);
 }

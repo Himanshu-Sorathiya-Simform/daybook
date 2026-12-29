@@ -6,7 +6,7 @@ import { useState } from "react";
 import { InvalidLinkNotice } from "@/components/feedback/InvalidLinkNotice";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Section } from "@/components/surfaces/Section";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useDocked } from "@/hooks/useDocked";
 import { useWideWindow } from "@/hooks/useWideWindow";
 import { useOnline } from "@/hooks/useOnline";
 import type { ExpenseCategory } from "@/lib/budgets/model";
@@ -20,7 +20,7 @@ import { useBudgetNotices } from "../hooks/useBudgetNotice";
 import { useBudgetsUrl } from "../hooks/useBudgetsUrl";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { useMonthFilter } from "../hooks/useMonthFilter";
-import type { RowArrows } from "@/hooks/useRowArrows";
+import { arrowsFor } from "@/hooks/useRowArrows";
 import { dayOfMonth } from "../lib/labels";
 import { emptyTitle, offlineAction, offlineBody, PAGE_TEXT } from "../lib/messages";
 import { recordIn } from "../lib/dialog";
@@ -51,16 +51,6 @@ export type BudgetsPageProps = {
 	initialWide?: boolean;
 	className?: string;
 };
-
-/** From here up the panel docks beside the list (BR-F04-30); the `dock` breakpoint. */
-const DOCKED = "(min-width: 1180px)";
-
-/** What Up and Down do in the list: nothing while a dialog or the drawer is open (D-571,
- * D-573), select with the panel docked, else only move focus. */
-function arrowsFor(isCovered: boolean, isDocked: boolean): RowArrows {
-	if (isCovered) return "off";
-	return isDocked ? "select" : "focus";
-}
 
 /**
  * The Budgets page (F04 section 6), from top to bottom: the header (BR-F04-14), the
@@ -104,8 +94,7 @@ export function BudgetsPage({
 	// The server knows the window class the device last had, from a cookie, and the browser
 	// corrects it where it was wrong (D-629).
 	const wide = useWideWindow(initialWide);
-	// The server can't know the width: it renders the docked panel, which CSS hides below 1180 px.
-	const docked = useMediaQuery(DOCKED, true);
+	const docked = useDocked();
 	const query = useBudgetMonth(url.month);
 	const [filter, setFilter] = useMonthFilter(url.month);
 	// The table's sort belongs to the page, so it holds across months, a loading one included

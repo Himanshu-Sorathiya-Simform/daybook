@@ -62,7 +62,8 @@ function rowText(goal: GoalItem, f: GoalFormats): string {
 /**
  * One Goal in the list (BR-F06-22): its icon, name and badges and its amounts, then the bar,
  * the percent with the date, the monthly need and the status for an active Goal, or when it
- * ended and what is still in it. The status is always text, never a color alone.
+ * ended and what is still in it. The status is always text, never a color alone. Pressing the
+ * row selects the Goal.
  */
 export function GoalRow({ goal, formats }: Readonly<GoalRowProps>) {
 	const isActive = goal.state === "active";
@@ -70,7 +71,7 @@ export function GoalRow({ goal, formats }: Readonly<GoalRowProps>) {
 		<AriaGridListItem
 			id={goal.id}
 			textValue={rowText(goal, formats)}
-			className="rounded-control focus-visible:focus-ring -mx-3 flex gap-3.5 px-3 py-3.5 outline-none"
+			className="rounded-control focus-visible:focus-ring hover:bg-soft selected:bg-accent-soft -mx-3 flex cursor-pointer gap-3.5 px-3 py-3.5 transition-colors duration-(--dur-fast) ease-out outline-none"
 		>
 			<GoalMark
 				icon={goal.icon}

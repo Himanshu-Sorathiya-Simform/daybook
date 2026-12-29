@@ -1,5 +1,6 @@
 import { useHotkey } from "@tanstack/react-hotkeys";
 
+import { useClearSelection } from "@/hooks/useClearSelection";
 import { DELETE_KEYS } from "@/lib/shortcut-keys";
 
 export type TransactionShortcutsOptions = {
@@ -40,10 +41,5 @@ export function useTransactionShortcuts({
 		requireReset: true,
 		meta: { name: "Delete it", group: "Transactions" },
 	});
-	useHotkey("Escape", onClear, {
-		enabled: canClear,
-		ignoreInputs: true,
-		ignoreDefaultPrevented: true,
-		meta: { name: "Clear the selection", group: "Transactions" },
-	});
+	useClearSelection({ enabled: canClear, group: "Transactions", onClear });
 }

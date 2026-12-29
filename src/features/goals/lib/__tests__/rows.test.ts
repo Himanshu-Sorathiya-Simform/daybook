@@ -49,6 +49,7 @@ describe("stillInText", () => {
 		[[200000], "₹2,000.00 still in it"],
 		[[200000, 0], "₹2,000.00 still in them"],
 		[[200000, 100], "₹2,001.00 still in them"],
+		[[1], "₹0.01 still in it"],
 		[[0, 0], null],
 		[[], null],
 	])("%j", (amounts, expected) => {
@@ -92,6 +93,14 @@ describe("ended rows (BR-F06-22)", () => {
 		expect(endedLine(archived(0), f)).toBe(
 			"Archived 4 Jul 2026 · Nothing left in it",
 		);
+	});
+
+	test("a missing day is left out, never shown as 1970", () => {
+		const goal = goalItem("vacation", {
+			record: { state: "archived", archivedAt: null },
+			money: { progressMinor: 0 },
+		});
+		expect(endedLine(goal, f)).toBe("Archived · Nothing left in it");
 	});
 
 	test("the day is the profile zone's, not UTC's", () => {

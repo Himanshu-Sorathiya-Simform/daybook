@@ -5,6 +5,10 @@ import type { GoalFormats } from "@/lib/goals/labels";
 import type { GoalState } from "@/lib/goals/model";
 import { todayIn } from "@/lib/time";
 
+/** The day of an instant in the profile's zone, "1 Sept 2026" (TIME-4). */
+export const dayOf = (instant: string, f: GoalFormats): string =>
+	formatDateYear(todayIn(f.timezone, new Date(instant)), f);
+
 /** The page's groups (BR-F06-22), each in the order the server sent (BR-F06-35). */
 export function groupGoals(
 	items: readonly GoalItem[],
@@ -51,9 +55,6 @@ export function endedLine(goal: GoalItem, f: GoalFormats): string {
 	const completed = goal.state === "completed";
 	const at = completed ? goal.completedAt : goal.archivedAt;
 	const what = completed ? "Completed" : "Archived";
-	const when =
-		at === null ? what : (
-			`${what} ${formatDateYear(todayIn(f.timezone, new Date(at)), f)}`
-		);
+	const when = at === null ? what : `${what} ${dayOf(at, f)}`;
 	return `${when} · ${stillInText([goal], f) ?? "Nothing left in it"}`;
 }

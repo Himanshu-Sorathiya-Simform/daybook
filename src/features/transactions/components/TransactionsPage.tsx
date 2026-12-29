@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { InvalidLinkNotice } from "@/components/feedback/InvalidLinkNotice";
 import { showToast } from "@/components/feedback/showToast";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useDocked } from "@/hooks/useDocked";
 import { useOnline } from "@/hooks/useOnline";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/date-format";
@@ -46,9 +46,6 @@ export type TransactionsPageProps = {
 	className?: string;
 };
 
-/** From this width the panel docks beside the list (BR-F03-70); the `dock` breakpoint. */
-const DOCKED = "(min-width: 1180px)";
-
 /**
  * The Transactions page (F03 section 6), from top to bottom: the title, with "as of" while
  * offline (D-533); the saved views bar (BR-F03-63 to BR-F03-69); the search box, the filter controls and the Group · Sort menu, then the
@@ -86,8 +83,7 @@ export function TransactionsPage({
 	const listArea = useRef<HTMLDivElement>(null);
 	// The row that takes focus once a delete from the keyboard is confirmed.
 	const { focusRow } = useFocusAfterRemove(listArea);
-	// The server can't know the width: it renders the docked panel, which CSS hides below 1180 px.
-	const isDocked = useMediaQuery(DOCKED, true);
+	const isDocked = useDocked();
 	const selection = useSelectedTransaction({
 		id: url.txn,
 		filter: url.filter,

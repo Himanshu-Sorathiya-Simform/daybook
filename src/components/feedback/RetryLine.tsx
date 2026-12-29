@@ -1,18 +1,21 @@
+"use client";
+
 import { Button } from "@/components/actions/Button";
 
-export type ChargesRetryProps = {
-	/** Why the charges are missing. */
+export type RetryLineProps = {
+	/** What is missing: "Charges could not be loaded." */
 	message: string;
 	retryLabel: string;
 	onRetry: () => void;
 };
 
-/** The charges could not load: the line, read out as an alert, and a button that asks again. */
-export function ChargesRetry({
+/** A part of a page could not load: the line, read out as an alert, and a button that asks
+ * again. */
+export function RetryLine({
 	message,
 	retryLabel,
 	onRetry,
-}: Readonly<ChargesRetryProps>) {
+}: Readonly<RetryLineProps>) {
 	return (
 		<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
 			<p

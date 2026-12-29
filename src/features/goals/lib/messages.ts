@@ -28,3 +28,32 @@ export const SUMMARY_TEXT = {
 	unallocated: "Unallocated",
 	overAllocated: "More is set aside in Goals than you've saved.",
 } as const;
+
+/** The panel's own words (BR-F06-23). */
+export const PANEL_TEXT = {
+	/** The panel's name for screen readers. */
+	label: "Goal",
+	close: "Close details",
+	kinds: {
+		active: "Goal",
+		completed: "Completed Goal",
+		archived: "Archived Goal",
+	},
+	inItNow: "in it now",
+	overviewTitle: "Your Goals",
+	overviewSubtitle: "Each month",
+	howTitle: "How Goals work",
+	how: [
+		"Adding money to a Goal sets it aside. It isn't spending, so your savings stay the same.",
+		'When you spend from a Goal, choose "I spent it" so the money counts once.',
+		"Money you haven't set aside is your unallocated savings.",
+	],
+	selectHint: "Select a Goal to see its progress. Up and down arrows move.",
+	keysHint: "Esc to close",
+	moneyTitle: "Money in and out",
+	moneyLoading: "Loading money in and out",
+	added: "Added",
+	takenOut: "Taken out",
+	progressFailed: "Progress could not be loaded.",
+	retry: "Retry",
+} as const;

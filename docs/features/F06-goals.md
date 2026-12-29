@@ -322,7 +322,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
         - for a locked Goal, BR-F06-14's text;
         - for a completed Goal: "Completed 28 Mar 2027 with ₹30,000.00." and "₹30,000.00 is still in it. Take it out when you spend it." or "Nothing is left in it."; for an archived one "Archived 4 Jul 2026." and "₹5,000.00 is still set aside in it." or "Nothing is left in it."
     7. **The progress chart** (BR-F06-38).
-    8. **"Money in and out":** the 5 latest Transactions, each with its date, "Added" and "₹3,000.00" or "Taken out" and "−₹1,000.00", then "See 3 Transactions", which opens `/transactions?goal=<id>`.
+    8. **"Money in and out":** the 5 latest Transactions, each with its date, "Added" and "₹3,000.00" or "Taken out" and "−₹1,000.00", then "See 3 Transactions", which opens `/transactions?goal=<id>`. It is left out when the Goal has none, and when the read failed, which the chart says once for both.
     9. **Actions:** Edit and Archive, or Archive alone when locked, or Reopen; then Delete in the danger style.
     10. **The hint,** naming only the keys that act: "A to add money · T to take money out · E to edit · Esc to close".
 

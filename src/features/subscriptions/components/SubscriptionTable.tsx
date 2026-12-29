@@ -32,7 +32,7 @@ import { type RowArrows, useRowArrows } from "@/hooks/useRowArrows";
 import { cn } from "@/lib/cn";
 import type { ExpenseCategory } from "@/lib/subscriptions/model";
 import type { Formats } from "../lib/labels";
-import { pickedId, selectedIn } from "../lib/selection";
+import { pickedId, selectedIn } from "@/lib/selection";
 import {
 	DEFAULT_SORT,
 	DEFAULT_SORTING,

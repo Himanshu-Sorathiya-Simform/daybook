@@ -1,3 +1,4 @@
+import { getHotkeyManager } from "@tanstack/react-hotkeys";
 import { onlineManager } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,11 +9,14 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { AppProviders } from "@/components/app/AppProviders";
 import {
+	media,
 	ok,
 	refuse,
+	resetPageTest,
 	route,
 	testClient,
 	testNetwork,
+	urlHarness,
 } from "@/hooks/__tests__/helpers";
 import { goalKeys } from "@/lib/api/goals";
 import {
@@ -21,14 +25,11 @@ import {
 	GOLDEN_GOAL_LIST,
 } from "@/lib/goals/__tests__/fixtures";
 import type { GoalItem, GoalList, GoalSummary } from "@/lib/goals/answers";
+import { moved, pageOf } from "../../lib/__tests__/transactions";
 import { GoalsPage } from "../GoalsPage";
 
 const network = testNetwork();
-afterEach(() => {
-	onlineManager.setOnline(true);
-	vi.useRealTimers();
-	vi.restoreAllMocks();
-});
+afterEach(() => resetPageTest(network, "daybook_view_goals"));
 
 const listOf = (
 	items: GoalItem[],
@@ -59,14 +60,19 @@ const archived = goalItem("vacation", {
 	money: { progressMinor: 0 },
 });
 
-function page(queryClient: ReturnType<typeof testClient>) {
+function page(
+	queryClient: ReturnType<typeof testClient>,
+	{ Url } = urlHarness("", "/goals"),
+) {
 	return (
-		<AppProviders
-			navigate={vi.fn()}
-			queryClient={queryClient}
-		>
-			<GoalsPage locale={GOLDEN_FORMATS} />
-		</AppProviders>
+		<Url>
+			<AppProviders
+				navigate={vi.fn()}
+				queryClient={queryClient}
+			>
+				<GoalsPage locale={GOLDEN_FORMATS} />
+			</AppProviders>
+		</Url>
 	);
 }
 
@@ -74,12 +80,29 @@ function page(queryClient: ReturnType<typeof testClient>) {
 function renderPage({
 	answer = () => ok(GOLDEN_GOAL_LIST),
 	seed,
-}: { answer?: () => Response | Promise<Response>; seed?: GoalList } = {}) {
+	search = "",
+}: {
+	answer?: () => Response | Promise<Response>;
+	seed?: GoalList;
+	/** The URL's query, such as "?open=<id>". */
+	search?: string;
+} = {}) {
 	const reads = route(network, "get", "/api/goals", answer);
 	const queryClient = testClient();
 	if (seed) queryClient.setQueryData(goalKeys.list(), seed);
-	const view = render(page(queryClient));
-	return { ...view, queryClient, reads, user: userEvent.setup() };
+	const rows = route(network, "get", "/api/transactions", () =>
+		ok(pageOf([moved(1, "2026-10-15", 300000)])),
+	);
+	const url = urlHarness(search, "/goals");
+	const view = render(page(queryClient, url));
+	return {
+		...view,
+		queryClient,
+		reads,
+		rows,
+		calls: url.calls,
+		user: userEvent.setup(),
+	};
 }
 
 function goOffline() {
@@ -92,7 +115,9 @@ function goOffline() {
 
 const loading = () => screen.queryByRole("status", { name: "Loading Goals" });
 const rowOf = (name: string) =>
-	screen.getByText(name).closest<HTMLElement>('[role="row"]')!;
+	screen
+		.getByText(name, { selector: "[role=row] *" })
+		.closest<HTMLElement>('[role="row"]')!;
 const rowNames = (grid: string) =>
 	within(screen.getByRole("grid", { name: grid }))
 		.getAllByRole("row")
@@ -141,6 +166,10 @@ describe("golden at 2 November (BR-F06-22)", () => {
 		expect(row).toHaveTextContent("10.0% · no date");
 		expect(row).toHaveTextContent("At your pace, about May 2028.");
 		expect(row).not.toHaveTextContent("a month to make");
+		// What it does not have leaves no gap in the reading.
+		expect(row).toHaveAccessibleName(
+			"Emergency fund, ₹10,000.00 of ₹1,00,000.00, 10.0% · no date, At your pace, about May 2028.",
+		);
 	});
 
 	test("no part of the page is a button that does nothing yet", () => {
@@ -185,6 +214,9 @@ describe("Completed and Archived (BR-F06-22)", () => {
 		const row = rowOf("New phone");
 		expect(row).toBeVisible();
 		expect(row).toHaveTextContent("Reached ₹30,000.00");
+		expect(row).toHaveAccessibleName(
+			"New phone, Reached ₹30,000.00, Completed 20 Jun 2026 · ₹2,000.00 still in it",
+		);
 		expect(row).toHaveTextContent(
 			"Completed 20 Jun 2026 · ₹2,000.00 still in it",
 		);
@@ -217,7 +249,11 @@ describe("Completed and Archived (BR-F06-22)", () => {
 		expect(row).not.toHaveTextContent(/%|a month|pace/);
 	});
 
-	test("a group with no Goal is left out", () => {
+	test("a group with no Goal is left out, and with neither so is their card", () => {
+		const { container, unmount } = renderPage({ seed: GOLDEN_GOAL_LIST });
+		// The summary and the active Goals.
+		expect(container.querySelectorAll("section")).toHaveLength(2);
+		unmount();
 		renderPage({ seed: listOf([...GOLDEN_GOAL_LIST.items, archived]) });
 		expect(screen.queryByText(/^Completed · /)).toBeNull();
 	});
@@ -443,4 +479,297 @@ test("the server's first draw is the browser's: nothing is drawn again on load",
 	expect(onRecoverableError).not.toHaveBeenCalled();
 	act(() => root.unmount());
 	container.remove();
+});
+
+describe("selection and the panel (BR-F06-23, BR-F06-39)", () => {
+	const all = listOf([...GOLDEN_GOAL_LIST.items, completed, archived]);
+	const panel = () => screen.queryByRole("complementary", { name: "Goal" });
+	const drawer = () => screen.queryByRole("dialog", { name: "Goal" });
+	/** The Goal the panel or the drawer shows, or `null`. */
+	const shownGoal = () =>
+		screen.queryByRole("heading", {
+			level: 3,
+			name: /^(?!How Goals work|Money in)/,
+		})?.textContent ?? null;
+	const isSelected = (name: string) =>
+		rowOf(name).getAttribute("aria-selected") === "true";
+
+	describe("docked", () => {
+		const docked = (options: Parameters<typeof renderPage>[0] = {}) => {
+			media({ wide: true, docked: true });
+			return renderPage({ seed: all, ...options });
+		};
+
+		test("shows the overview until a Goal is selected, and reads no rows", () => {
+			const { rows } = docked();
+			expect(
+				screen.getByRole("heading", { name: "Your Goals" }),
+			).toBeVisible();
+			expect(rows).toHaveLength(0);
+		});
+
+		test("a row selects, another moves it, the same one again clears it", async () => {
+			const { user, rows } = docked();
+			await user.click(rowOf("Vacation"));
+			expect(isSelected("Vacation")).toBe(true);
+			expect(shownGoal()).toBe("Vacation");
+			await user.click(rowOf("Emergency fund"));
+			expect(isSelected("Vacation")).toBe(false);
+			expect(shownGoal()).toBe("Emergency fund");
+			await waitFor(() => expect(rows).toHaveLength(2));
+			await user.click(rowOf("Emergency fund"));
+			expect(shownGoal()).toBeNull();
+			expect(
+				screen.getByRole("heading", { name: "Your Goals" }),
+			).toBeVisible();
+		});
+
+		test("Down and Up select through the rows shown, and stop at the ends", async () => {
+			const { user } = docked();
+			await user.keyboard("{ArrowDown}");
+			expect(shownGoal()).toBe("Vacation");
+			expect(rowOf("Vacation")).toHaveFocus();
+			// Closed groups are passed over: Emergency fund is the last row shown.
+			await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+			expect(shownGoal()).toBe("Emergency fund");
+			await user.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}");
+			expect(shownGoal()).toBe("Vacation");
+		});
+
+		test("the arrows cross into an open group, and back", async () => {
+			const { user } = docked();
+			await user.click(screen.getByRole("button", { name: /^Archived/ }));
+			await user.click(rowOf("Emergency fund"));
+			await user.keyboard("{ArrowDown}");
+			// Completed is closed between them.
+			expect(shownGoal()).toBe("Film camera");
+			expect(rowOf("Film camera")).toHaveFocus();
+			await user.keyboard("{ArrowUp}");
+			expect(shownGoal()).toBe("Emergency fund");
+		});
+
+		test("Enter and Space select the focused row", async () => {
+			const { user } = docked();
+			await user.tab();
+			await user.keyboard("{Enter}");
+			expect(shownGoal()).toBe("Vacation");
+			await user.keyboard(" ");
+			expect(shownGoal()).toBeNull();
+		});
+
+		test("Escape clears, and the row keeps the focus", async () => {
+			const { user } = docked();
+			await user.click(rowOf("Vacation"));
+			await user.keyboard("{Escape}");
+			expect(shownGoal()).toBeNull();
+			expect(rowOf("Vacation")).toHaveFocus();
+			await user.keyboard("{Escape}");
+			expect(shownGoal()).toBeNull();
+		});
+
+		test.each(["click", "Enter", "Escape"])(
+			"Close details by %s gives the focus back to the row",
+			async (how) => {
+				const { user } = docked();
+				await user.click(rowOf("Emergency fund"));
+				const button = screen.getByRole("button", {
+					name: "Close details",
+				});
+				if (how === "click") await user.click(button);
+				else {
+					act(() => button.focus());
+					await user.keyboard(`{${how}}`);
+				}
+				expect(shownGoal()).toBeNull();
+				expect(rowOf("Emergency fund")).toHaveFocus();
+			},
+		);
+
+		test("Escape is listed under Goals", () => {
+			docked();
+			const listed = [...getHotkeyManager().registrations.state.values()].map(
+				(each) => each.options.meta,
+			);
+			expect(listed).toContainEqual({
+				name: "Clear the selection",
+				group: "Goals",
+			});
+		});
+
+		test("letters do nothing yet, and never jump to a row", async () => {
+			const { user } = docked();
+			await user.click(rowOf("Vacation"));
+			await user.keyboard("ate{Delete}{Backspace}");
+			expect(shownGoal()).toBe("Vacation");
+			expect(rowOf("Vacation")).toHaveFocus();
+		});
+
+		test("a Goal gone after a read is cleared, and stays so if it returns", async () => {
+			let items = all.items.slice(1);
+			const { user, queryClient } = docked({
+				answer: () => ok(listOf(items)),
+			});
+			await user.click(rowOf("Vacation"));
+			const again = () =>
+				act(() => queryClient.refetchQueries({ queryKey: goalKeys.list() }));
+			await again();
+			await waitFor(() => expect(shownGoal()).toBeNull());
+			expect(rowNames("Active")).toEqual(["Emergency fund"]);
+			items = all.items;
+			await again();
+			await waitFor(() => expect(isSelected("Vacation")).toBe(false));
+			expect(shownGoal()).toBeNull();
+		});
+
+		test("a Goal that changed stays selected, with its new figures", async () => {
+			const { user, queryClient } = docked({
+				answer: () =>
+					ok(
+						listOf([
+							goalItem("vacation", {
+								money: { progressMinor: 1500000 },
+							}),
+						]),
+					),
+			});
+			await user.click(rowOf("Vacation"));
+			await act(() =>
+				queryClient.refetchQueries({ queryKey: goalKeys.list() }),
+			);
+			await waitFor(() =>
+				expect(panel()).toHaveTextContent("of ₹30,000.00 · 50.0%"),
+			);
+			expect(shownGoal()).toBe("Vacation");
+		});
+
+		test("the panel is left out while loading, on error and with no Goal", async () => {
+			media({ wide: true, docked: true });
+			const first = renderPage({
+				answer: () => refuse(500, "internal_error"),
+			});
+			expect(panel()).toBeNull();
+			await screen.findByText("Goals could not be loaded.");
+			expect(panel()).toBeNull();
+			first.unmount();
+			docked({ seed: listOf([]) });
+			expect(screen.getByText("No Goals yet.")).toBeVisible();
+			expect(panel()).toBeNull();
+		});
+	});
+
+	describe("below 1180 px", () => {
+		test("a row opens the drawer; closing it gives the focus back", async () => {
+			const { user } = renderPage({ seed: all });
+			expect(drawer()).toBeNull();
+			await user.click(rowOf("Emergency fund"));
+			expect(drawer()).toHaveTextContent("Emergency fund");
+			await user.click(screen.getByRole("button", { name: "Close details" }));
+			await waitFor(() => expect(drawer()).toBeNull());
+			expect(isSelected("Emergency fund")).toBe(false);
+			await waitFor(() => expect(rowOf("Emergency fund")).toHaveFocus());
+		});
+
+		test("Escape closes it", async () => {
+			const { user } = renderPage({ seed: all });
+			await user.click(rowOf("Vacation"));
+			await user.keyboard("{Escape}");
+			await waitFor(() => expect(drawer()).toBeNull());
+			expect(isSelected("Vacation")).toBe(false);
+		});
+
+		test("the arrows only move the focus", async () => {
+			const { user } = renderPage({ seed: all });
+			await user.keyboard("{ArrowDown}{ArrowDown}");
+			expect(rowOf("Emergency fund")).toHaveFocus();
+			expect(drawer()).toBeNull();
+		});
+
+		test("inside the open drawer the arrows leave the list alone", async () => {
+			const { user } = renderPage({ seed: all });
+			await user.click(rowOf("Vacation"));
+			// No row takes the focus, not even for a moment before the drawer takes it back.
+			const rowFocused = vi.fn();
+			for (const name of ["Vacation", "Emergency fund"])
+				rowOf(name).addEventListener("focus", rowFocused);
+			await user.keyboard("{ArrowDown}{ArrowDown}{ArrowUp}");
+			expect(rowFocused).not.toHaveBeenCalled();
+			expect(shownGoal()).toBe("Vacation");
+			expect(drawer()).toContainElement(document.activeElement as HTMLElement);
+		});
+	});
+
+	// AC-F06-25
+	describe("the deep link", () => {
+		const groupOf = (name: string) =>
+			screen.getByRole("button", { name: new RegExp(`^${name} · `) });
+		const search = (id: string) => `?open=${id}&from=chart`;
+		const dropped = [{ mode: "replace", href: "/goals?from=chart" }];
+
+		test.each([
+			["an active Goal", all.items[0]!, "false", "false"],
+			["a completed one", completed, "true", "false"],
+			["an archived one", archived, "false", "true"],
+		])(
+			"%s is selected with only its group open",
+			async (_what, goal, inCompleted, inArchived) => {
+				media({ wide: true, docked: true });
+				const { calls } = renderPage({
+					seed: all,
+					search: search(goal.id),
+				});
+				await waitFor(() => expect(calls).toEqual(dropped));
+				expect(shownGoal()).toBe(goal.name);
+				expect(isSelected(goal.name)).toBe(true);
+				expect(groupOf("Completed")).toHaveAttribute(
+					"aria-expanded",
+					inCompleted,
+				);
+				expect(groupOf("Archived")).toHaveAttribute(
+					"aria-expanded",
+					inArchived,
+				);
+			},
+		);
+
+		test.each(["nope", "%3Cb%3E", `${completed.id}0`])(
+			"an unknown id, %s, selects nothing and is dropped",
+			async (id) => {
+				media({ wide: true, docked: true });
+				const { calls } = renderPage({ seed: all, search: search(id) });
+				await waitFor(() => expect(calls).toEqual(dropped));
+				expect(shownGoal()).toBeNull();
+			},
+		);
+
+		test("it waits for a list still loading", async () => {
+			media({ wide: true, docked: true });
+			const { calls } = renderPage({
+				answer: () => ok(all),
+				search: search(archived.id),
+			});
+			expect(calls).toEqual([]);
+			await waitFor(() => expect(shownGoal()).toBe("Film camera"));
+			await waitFor(() => expect(calls).toEqual(dropped));
+		});
+
+		test("below 1180 px it opens the drawer", async () => {
+			renderPage({ seed: all, search: search(completed.id) });
+			await waitFor(() => expect(drawer()).toHaveTextContent("New phone"));
+		});
+
+		test("once closed, it does not open again on the next read", async () => {
+			media({ wide: true, docked: true });
+			const { calls, user, queryClient } = renderPage({
+				seed: all,
+				answer: () => ok(all),
+				search: search(archived.id),
+			});
+			await waitFor(() => expect(calls).toEqual(dropped));
+			await user.click(screen.getByRole("button", { name: "Close details" }));
+			await act(() =>
+				queryClient.refetchQueries({ queryKey: goalKeys.list() }),
+			);
+			expect(shownGoal()).toBeNull();
+		});
+	});
 });

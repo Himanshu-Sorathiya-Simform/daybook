@@ -8,10 +8,10 @@ import { EmptyState } from "@/components/feedback/EmptyState";
 import { UndoNotice } from "@/components/feedback/UndoNotice";
 import { showToast } from "@/components/feedback/showToast";
 import { Section } from "@/components/surfaces/Section";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useDocked } from "@/hooks/useDocked";
 import { useWideWindow } from "@/hooks/useWideWindow";
 import { useOnline } from "@/hooks/useOnline";
-import type { RowArrows } from "@/hooks/useRowArrows";
+import { arrowsFor } from "@/hooks/useRowArrows";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { cn } from "@/lib/cn";
 import { useOpenParam } from "@/hooks/useOpenParam";
@@ -58,16 +58,6 @@ export type SubscriptionsPageProps = {
 	initialWide?: boolean;
 	className?: string;
 };
-
-/** From here up the panel docks beside the list (BR-F05-40); the `dock` breakpoint. */
-const DOCKED = "(min-width: 1180px)";
-
-/** What Up and Down do in the list: nothing while the drawer is open, select with the panel
- * docked, else only move focus (BR-F05-45, D-571). */
-function arrowsFor(isCovered: boolean, isDocked: boolean): RowArrows {
-	if (isCovered) return "off";
-	return isDocked ? "select" : "focus";
-}
 
 /** The notice as the page shows it, with Undo when the write has one, or `null` for none. */
 function noticeOf(
@@ -229,8 +219,7 @@ export function SubscriptionsPage({
 		list,
 		query.isError || query.fetchStatus === "paused",
 	);
-	// The server can't know the width: it renders the docked panel, which CSS hides below 1180 px.
-	const docked = useMediaQuery(DOCKED, true);
+	const docked = useDocked();
 	const drawerOpen = showPanel && !docked && selected !== null;
 
 	// The notice shows in the panel while the Subscription it is about is selected, else above the

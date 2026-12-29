@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-form";
 import { useRef, useState } from "react";
 
+import { RetryLine } from "@/components/feedback/RetryLine";
 import { Button } from "@/components/actions/Button";
 import { AmountInput } from "@/components/forms/AmountInput";
 import { CategoryTiles } from "@/components/forms/CategoryTiles";
@@ -45,7 +46,6 @@ import type { Confirmed } from "../lib/notices";
 import { payeeChoices } from "../lib/payees";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 import { CadenceField } from "./CadenceField";
-import { ChargesRetry } from "./ChargesRetry";
 import { DialogConflict } from "./DialogConflict";
 import { PastCharges } from "./PastCharges";
 import { PayeeField } from "./PayeeField";
@@ -367,7 +367,7 @@ export function SubscriptionDialog({
 					}
 				</form.Field>
 				{chargesFailed && (
-					<ChargesRetry
+					<RetryLine
 						message={DIALOG_TEXT.chargesFailed}
 						retryLabel={DIALOG_TEXT.retry}
 						onRetry={() => void charges.refetch()}

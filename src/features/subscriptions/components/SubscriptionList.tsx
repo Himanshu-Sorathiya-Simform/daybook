@@ -25,7 +25,7 @@ import {
 import type { Formats } from "../lib/labels";
 import type { MenuAction } from "../lib/menu";
 import { LIST_TEXT } from "../lib/messages";
-import { pickedId, selectedIn } from "../lib/selection";
+import { pickedId, selectedIn } from "@/lib/selection";
 import type { SubscriptionList as SubscriptionListData } from "../lib/types";
 import { CategoryFilterRow } from "./CategoryFilterRow";
 import { SubscriptionRow } from "./SubscriptionRow";
