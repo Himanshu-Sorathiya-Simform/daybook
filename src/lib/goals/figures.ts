@@ -207,10 +207,9 @@ type Orderable = Pick<
 	"id" | "state" | "targetDate" | "createdAt" | "completedAt" | "archivedAt"
 > & { requiredStatus: RequiredStatus };
 
-function activeRank({ requiredStatus }: Orderable): number {
-	if (requiredStatus === "reached") return 0;
-	return requiredStatus === "passed" ? 1 : 2;
-}
+/** A Goal whose date passed needs no rank of its own: its date is before all the others. */
+const activeRank = ({ requiredStatus }: Orderable) =>
+	requiredStatus === "reached" ? 0 : 1;
 
 /**
  * The page's order (BR-F06-35, D-688), as a comparator. Active Goals first: those that reached

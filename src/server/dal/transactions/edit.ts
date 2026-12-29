@@ -144,10 +144,10 @@ function setClause(ctx: ProfiledContext, body: TransactionEditBody): SQL {
  * Edits one of the user's Transactions at `If-Match` `version` (BR-F03-23), in section 11's
  * check order: the unlocked read (404 when missing, RLS hiding other users' rows); the field
  * checks (step 2); the profile lock, with the currency when one is sent (3); the dates (4);
- * for a Goal Transaction, the Goals it leaves and enters (5); then the versioned update (7). When the
- * update matches nothing, the re-read gives 409 `version_conflict` with the current row and
- * currency in `details.current`, as `GET` answers it (D-485), or 404. Answers carry the locked
- * currency (D-493).
+ * for a Goal Transaction, the Goals it leaves and enters (5); then the versioned update (7), of
+ * the row as it was read. When `version` is not that row's, or the update matches nothing, the
+ * re-read gives 409 `version_conflict` with the current row and currency in `details.current`,
+ * as `GET` answers it (D-485), or 404. Answers carry the locked currency (D-493).
  */
 export async function editTransaction(
 	tx: Tx,
@@ -176,6 +176,10 @@ export async function editTransaction(
 			},
 		);
 	}
+
+	// Every check above judged `stored`, read before any lock. A row changed since then, even to
+	// `version`, was not judged, and may be on a Goal that was never locked.
+	if (stored.version !== version) throw await versionMismatch(tx, currency, id);
 
 	const { rows } = await tx.execute<{ row: RowJson }>(
 		sql`UPDATE app.transactions SET ${setClause(ctx, body)}

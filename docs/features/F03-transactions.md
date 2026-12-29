@@ -964,7 +964,7 @@ None for the core. Goal Transactions are not capped; the Goals cap applies to Go
 - **`amountHistogram(tx, ctx, filter)`:** the histogram, one statement (BR-F03-60). The statement counts amounts into the full series' buckets; the edges are chosen and the buckets merged in code, with no float (D-476, D-477).
 - **`matchesFilter(row, filter)`:** mirrors the SQL predicate for pending rows (BR-F03-43).
 
-**Server-side check order for a write** (locks in SRV-7 order). The handler first reads the row, without a lock, to learn its Goal and Subscription. The row's own lock comes only from the versioned write in step 7, after the Goal and Subscription locks.
+**Server-side check order for a write** (locks in SRV-7 order). The handler first reads the row, without a lock, to learn its Goal and Subscription. The row's own lock comes only from the versioned write in step 7, after the Goal and Subscription locks. That write matches only the row as it was first read: an edit, or a delete of a Goal Transaction, whose row has changed since then is 409 `version_conflict`, even when the request names its new version, because its new Goal was neither locked nor judged.
 
 1. Zod shape.
 2. Type rules.

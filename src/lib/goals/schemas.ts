@@ -349,7 +349,7 @@ export type GoalShareBody = z.output<typeof goalShareSchema>;
 export type GoalShareInput = z.input<typeof goalShareSchema>;
 
 /** The state a Goal had before a change, whose fields go together as in F06 section 3. */
-const earlierState = z.discriminatedUnion("state", [
+const EARLIER_STATES = [
 	z.strictObject({
 		state: z.literal("active"),
 		completedAt: z.null(),
@@ -368,8 +368,21 @@ const earlierState = z.discriminatedUnion("state", [
 		completedMinor: z.null(),
 		archivedAt: instant,
 	}),
-]);
-export type GoalEarlierState = z.output<typeof earlierState>;
+] as const;
+export type GoalEarlierState = z.output<(typeof EARLIER_STATES)[number]>;
+
+/** What Undo puts back: with a `state`, the earlier state; without one, the values an edit
+ * changed. The state picks the shape, so a refusal names the field at fault. */
+const earlier = z.discriminatedUnion(
+	"state",
+	[
+		...EARLIER_STATES,
+		z
+			.strictObject({ state: z.undefined().optional(), ...EDITABLE })
+			.superRefine(checkEditable),
+	],
+	{ error: M.previous },
+);
 
 /**
  * `POST /api/goals/undo` (BR-F06-32): the Transactions a write created, at their versions, and
@@ -385,14 +398,7 @@ export const goalUndoSchema = z
 			.strictObject({
 				id,
 				version,
-				previous: z.union(
-					[
-						z.null(),
-						earlierState,
-						z.strictObject(EDITABLE).superRefine(checkEditable),
-					],
-					{ error: M.previous },
-				),
+				previous: earlier.nullable(),
 			})
 			.nullable(),
 	})

@@ -86,8 +86,12 @@ export async function deleteTransaction(
 		throw new ApiError("not_found");
 	}
 
-	if (stored.goalId !== null)
+	if (stored.goalId !== null) {
 		await checkGoalDelete(tx, ctx, { id, goalId: stored.goalId });
+		// A row changed since the read may be on another Goal, which was neither locked nor judged.
+		if (stored.version !== version)
+			throw await versionMismatch(tx, currency, id);
+	}
 
 	const subscriptionId = stored.subscriptionId;
 	if (subscriptionId === null || stored.dueOn === null) {

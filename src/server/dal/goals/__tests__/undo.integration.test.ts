@@ -415,6 +415,38 @@ describe("the rows", () => {
 		).toMatchObject(rejected);
 	});
 
+	test("an income, a refund or a charge is refused beside a withdrawal of its amount too", async () => {
+		const { rows: others } = await owner.query<{ id: string; amount: number }>(
+			`SELECT DISTINCT ON (kind) id, amount FROM (
+			   SELECT id, amount_minor::int AS amount,
+			     CASE WHEN source = 'subscription' THEN 'charge' ELSE type END AS kind
+			   FROM app.transactions
+			   WHERE user_id = $1 AND (source = 'subscription' OR type IN ('income', 'refund'))
+			 ) AS t ORDER BY kind, id`,
+			[golden.userId],
+		);
+		expect(others).toHaveLength(3);
+		for (const { id: rowId, amount } of others) {
+			const refused = refusalOf(
+				onGolden(async (scene) => {
+					// Enough in the Goal for the largest of them, the salary.
+					await contribute(scene, vacation(), amount);
+					const { moved } = await takeOut(
+						scene.tx,
+						scene.ctx,
+						vacation(),
+						out(amount, UNALLOCATED),
+					);
+					return undo(scene, [
+						...moved.transactions,
+						{ id: rowId, version: 1 },
+					]);
+				}),
+			);
+			expect(await refused).toMatchObject(rejected);
+		}
+	});
+
 	test("removing a contribution that was since taken out would go below zero", async () => {
 		const refused = refusalOf(
 			onGolden(async (scene) => {
@@ -693,6 +725,35 @@ describe("a state", () => {
 				[`goal.previous.${field}`]: CANNOT,
 			});
 	});
+
+	// BR-F06-10: a Goal made on a device clock 4 minutes ahead ended when it was made.
+	test.each([
+		["at", 0, true],
+		["after", 1, false],
+	])(
+		"one that ended %s a creation ahead of the request clock",
+		async (_label, ms, accepted) => {
+			const userId = await blankUser(`goal-undo-ahead-${ms}`);
+			const created = Date.parse(GOLDEN_NOW) + 4 * 60_000;
+			const createdAt = new Date(created).toISOString();
+			const { id: goalId } = await addGoal(owner, userId, {
+				createdAt,
+				updatedAt: createdAt,
+			});
+			const run = as(userId, (scene) =>
+				undo(scene, [], {
+					id: goalId,
+					version: 1,
+					previous: archivedAs(new Date(created + ms).toISOString()),
+				}),
+			);
+			if (accepted) expect((await run).goals[0]?.archivedAt).toBe(createdAt);
+			else
+				expect((await refusalOf(run)).fields).toEqual({
+					"goal.previous.archivedAt": CANNOT,
+				});
+		},
+	);
 
 	test("only between active and ended", async () => {
 		const pair = (goal: Fields | null, previous: Fields) =>
@@ -976,6 +1037,23 @@ describe("the Goal named", () => {
 		}
 	});
 
+	test("two versions on is 409, even when the values are the same again", async () => {
+		const run = onGolden(async (scene) => {
+			const { tx, ctx } = scene;
+			for (const [version, name] of ["Trip", "Other", "Vacation"].entries())
+				await changeGoal(tx, ctx, vacation(), version + 1, { name });
+			return undo(scene, [], {
+				id: vacation(),
+				version: 2,
+				previous: { name: "Vacation" },
+			});
+		});
+		expect(await refusalOf(run)).toMatchObject({
+			code: "version_conflict",
+			details: { current: { version: 4 } },
+		});
+	});
+
 	test("one version on but different is still 409", async () => {
 		const run = onGolden(async (scene) => {
 			await changeGoal(scene.tx, scene.ctx, vacation(), 1, { name: "Trip" });
@@ -1053,4 +1131,38 @@ test("an Undo that waited on a withdrawal is judged by what is left", async () =
 			),
 	);
 	expect(refused.fields).toEqual({ transactions: CANNOT });
+});
+
+test("an Undo of a row that moved to another Goal while it waited is a version conflict", async () => {
+	const userId = await blankUser("goal-undo-moved");
+	const { id: goalId } = await addGoal(owner, userId);
+	const elsewhere = await addGoal(owner, userId);
+	const row = await addMoney(owner, userId, goalId, 500);
+	const ctx = contextWithLimit(userId, 3);
+	// The other Goal was never locked, so its money cannot be judged.
+	const refused = await holdingGoal(
+		owner,
+		userId,
+		goalId,
+		(holder) =>
+			holder.query(
+				"UPDATE app.transactions SET goal_id = $2, version = 2 WHERE id = $1",
+				[row, elsewhere.id],
+			),
+		() =>
+			refusalOf(
+				withUser(ctx, "write", (tx) =>
+					undoGoalWrite(tx, ctx, {
+						transactions: [{ id: row, version: 2 }],
+						goal: null,
+					}),
+				),
+			),
+	);
+	expect(refused.code).toBe("version_conflict");
+	const { rows } = await owner.query(
+		"SELECT goal_id FROM app.transactions WHERE id = $1",
+		[row],
+	);
+	expect(rows).toEqual([{ goal_id: elsewhere.id }]);
 });

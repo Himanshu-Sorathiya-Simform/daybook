@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -398,6 +399,22 @@ describe("an opening amount", () => {
 
 // API-5, D-493
 describe("the same id again", () => {
+	test("whose opening amount was deleted since answers the Goal and no Transaction", async () => {
+		const input = body({ opening: opening() });
+		const ctx = contextWithLimit(golden.userId, 3);
+		const { result } = await asUser(golden.userId, async (tx) => {
+			await createGoal(tx, ctx, input);
+			await tx.execute(
+				sql`DELETE FROM app.transactions WHERE id = ${input.opening.id}`,
+			);
+			return createGoal(tx, ctx, input);
+		});
+		expect(result).toMatchObject({
+			created: false,
+			written: { goal: { id: input.id, progressMinor: 0 }, transactions: [] },
+		});
+	});
+
 	test("answers the Goal as it is, whatever the body, the limit and the currency now say", async () => {
 		const id = golden.goal("vacation");
 		const { created, written } = await create(

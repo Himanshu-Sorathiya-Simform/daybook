@@ -467,6 +467,27 @@ describe("state changes", () => {
 		expect(answer.goal.updatedAt).toBe(GOLDEN_NOW);
 	});
 
+	// AC-F06-13
+	test("an archive made before an edit that synced first keeps its own time", async () => {
+		const id = golden.goal("vacation");
+		const ctx = contextWithLimit(golden.userId, 3);
+		const { answer } = await change(
+			golden.userId,
+			id,
+			state("archived", { changedAt: minutesFromNow(-60) }),
+			{
+				version: 2,
+				before: (tx) => changeGoal(tx, ctx, id, 1, { name: "Trip" }),
+			},
+		);
+		expect(answer.goal).toMatchObject({
+			name: "Trip",
+			archivedAt: minutesFromNow(-60),
+			updatedAt: GOLDEN_NOW,
+			version: 3,
+		});
+	});
+
 	test.each([
 		[-90 * 1440, null],
 		[
@@ -806,6 +827,28 @@ describe("a repeated state change", () => {
 			"goal_withdrawal",
 			"expense",
 		]);
+		expect(list).toEqual(was);
+	});
+
+	test.each(
+		(["completed", "archived"] as const).flatMap((to) =>
+			(["returned", "spent", "moved"] as const).map(
+				(how) => [to, how] as const,
+			),
+		),
+	)("to %s with its money %s is answered too", async (to, how) => {
+		const destination = {
+			returned: () => UNALLOCATED,
+			spent: expense,
+			moved: () => toGoal(goals.short),
+		}[how]();
+		const input = state(to, { money: money(3000000, destination) });
+		const ctx = contextWithLimit(user, 3);
+		const { answer, was, list } = await change(user, goals.reached, input, {
+			before: (tx) => changeGoal(tx, ctx, goals.reached, 1, input),
+		});
+		expect(answer.goal).toMatchObject({ state: to, version: 2 });
+		expect(answer.transactions).toHaveLength(how === "returned" ? 1 : 2);
 		expect(list).toEqual(was);
 	});
 

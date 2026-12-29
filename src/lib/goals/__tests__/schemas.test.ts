@@ -645,6 +645,30 @@ describe("undo (BR-F06-32)", () => {
 		for (const issue of found) expect(issue).toMatch(/^goal\.previous/);
 	});
 
+	// BR-F06-32: refused on that field of `goal.previous`.
+	test.each<[string, unknown, string]>([
+		[
+			"an amount past what can be read (MON-6)",
+			{ ...COMPLETED, completedMinor: Number.MAX_SAFE_INTEGER + 1 },
+			"completedMinor: Send the amount as a whole number of minor units.",
+		],
+		[
+			"a time that is none",
+			{ ...ARCHIVED, archivedAt: "yesterday" },
+			"archivedAt: ",
+		],
+		["an empty name", { name: " " }, "name: Name your Goal, like Vacation."],
+		[
+			"a target without its currency",
+			{ targetMinor: 5 },
+			"currency: Send the currency with the amount.",
+		],
+	])("names the field of earlier values with %s", (_label, previous, expected) => {
+		const found = issues(goalUndoSchema, undo([], previous));
+		expect(found).toHaveLength(1);
+		expect(found[0]).toContain(`goal.previous.${expected}`);
+	});
+
 	test("needs both fields", () => {
 		expect(issues(goalUndoSchema, { transactions: [row(1)] })).toHaveLength(1);
 		expect(issues(goalUndoSchema, { goal: null })).toHaveLength(1);

@@ -189,7 +189,7 @@ const CHECKS = [
 	["I", "from=2026-11-01&to=2026-11-02", [26, 27]],
 ] as const;
 
-// AC-F03-27
+// AC-F03-01, AC-F03-27
 describe("the golden list checks", () => {
 	test.each(CHECKS)(
 		"check %s (%s) selects its rows",

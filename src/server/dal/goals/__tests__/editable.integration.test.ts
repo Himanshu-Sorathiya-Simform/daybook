@@ -9,7 +9,13 @@ import { asUser, uuidV7At } from "../../transactions/__tests__/helpers";
 import { type Tx, withUser } from "../../with-user";
 import { chooseEditableGoals } from "../editable";
 import { goalLocks } from "../read";
-import { addGoal, ARCHIVED, contextWithLimit, refusalOf } from "./helpers";
+import {
+	addGoal,
+	ARCHIVED,
+	contextWithLimit,
+	holdingLimit,
+	refusalOf,
+} from "./helpers";
 
 /** `chooseEditableGoals` (BR-F06-13, AC-F06-05) on F06 section 5's `lapsed` account: five active
  * Goals from months 1, 2, 3, 10 and 14, with a limit of 3. */
@@ -183,4 +189,16 @@ describe("what is refused", () => {
 		);
 		expect((await refusalOf(run)).code).toBe("profile_required");
 	});
+});
+
+// SRV-7: a create or a reopen that holds the limit lock is counted, not missed.
+test("a choice waits for the limit lock", async () => {
+	const ids: Record<string, string> = {};
+	const userId = await account("goal-choose-waits", ids);
+	const ctx = contextWithLimit(userId, 3);
+	const goalIds = [ids["m1"], ids["m10"], ids["m14"]];
+	const list = await holdingLimit(owner, userId, 1, () =>
+		withUser(ctx, "write", (tx) => chooseEditableGoals(tx, ctx, { goalIds })),
+	);
+	expect(locked(list.items)).toEqual(["m2", "m3"]);
 });

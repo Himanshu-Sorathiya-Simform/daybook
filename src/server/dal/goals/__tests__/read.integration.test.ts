@@ -85,7 +85,7 @@ const lockedNames = (items: { name: string; locked: boolean }[]) =>
 		.map((item) => item.name)
 		.sort();
 
-// AC-F06-01
+// AC-F06-01, AC-F06-27
 describe("golden", () => {
 	const VACATION = {
 		...GOLDEN_GOALS.vacation,

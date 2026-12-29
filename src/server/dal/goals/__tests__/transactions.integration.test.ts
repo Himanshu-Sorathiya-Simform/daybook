@@ -716,6 +716,45 @@ describe("two writers of one Goal", () => {
 		}
 	});
 
+	// The Goals to lock come from a read before the lock. A row that has moved since is on a Goal
+	// nobody checked, here one that is completed, so the write is refused even at its new version.
+	test.each(["edit", "delete"] as const)(
+		"an %s of a row that moved to another Goal while it waited is a version conflict",
+		async (kind) => {
+			const { user, goal, rows, ctx } = await scene(`goal-rows-moved-${kind}`);
+			const ended = await addGoal(owner, user, COMPLETED);
+			const refused = await holdingGoal(
+				owner,
+				user,
+				goal.id,
+				(holder) =>
+					holder.query(
+						"UPDATE app.transactions SET goal_id = $2, version = 2 WHERE id = $1",
+						[rows[0], ended.id],
+					),
+				() =>
+					refusalOf(
+						withUser<unknown>(ctx, "write", (tx) =>
+							kind === "edit" ?
+								editTransaction(
+									tx,
+									ctx,
+									rows[0]!,
+									2,
+									transactionEditSchema.parse({ note: "x" }),
+								)
+							:	deleteTransaction(tx, ctx, rows[0]!, 2),
+						),
+					),
+			);
+			expect(refused).toMatchObject({
+				code: "version_conflict",
+				details: { current: { id: rows[0], goalId: ended.id, version: 2 } },
+			});
+			expect(await balance(ended.id)).toBe("300000");
+		},
+	);
+
 	// The id is read again under the Goal's lock.
 	test("a retry whose first try commits while it waits is answered, not judged", async () => {
 		const { user, goal, ctx } = await scene("goal-rows-retry");

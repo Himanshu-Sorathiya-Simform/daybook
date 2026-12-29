@@ -95,6 +95,7 @@ test.each([
 		"Vacation is locked. Upgrade, or choose it as your editable Goal.",
 	],
 	[chooseExactlyMessage(3), "Choose exactly 3 Goals."],
+	[chooseExactlyMessage(1), "Choose exactly 1 Goal."],
 	[
 		hasTransactionsMessage("Vacation", 3),
 		"Vacation has 3 Transactions. Archive it to keep them, or delete it with its Transactions.",

@@ -113,9 +113,11 @@ function requireEarlierState(
 ): void {
 	if ((goal.state === "active") === (previous.state === "active"))
 		throw cannotUndo("goal.previous.state");
+	// A Goal made on a clock that runs ahead ended no earlier than it was made (BR-F06-10).
+	const latest = Math.max(Date.parse(goal.createdAt), ctx.now.getTime());
 	const inTime = (at: string) => {
 		const time = Date.parse(at);
-		return time >= Date.parse(goal.createdAt) && time <= ctx.now.getTime();
+		return time >= Date.parse(goal.createdAt) && time <= latest;
 	};
 	for (const field of ["completedAt", "archivedAt"] as const) {
 		const at = previous[field];
@@ -215,7 +217,8 @@ const withoutUndefined = (previous: NonNullable<Previous>): Partial<GoalItem> =>
  *    Goal becomes active; every Goal the request touches, in id order; then the rows (SRV-7).
  * 3. A row the user does not have is skipped. A Goal that is gone is 404, unless the Undo is of
  *    its create. An Undo already done answers 200 again and changes nothing.
- * 4. The versions, the Goal's then the rows': 409, and nothing is undone.
+ * 4. The versions, the Goal's then the rows': 409, and nothing is undone. So is a row that moved
+ *    to another Goal between the read that chose the locks and the locks.
  * 5. The rows Undo takes, then whether the Goal may go back, then the Goals' rules.
  * 6. The rows go, then the Goal goes back.
  */
@@ -254,8 +257,11 @@ export async function undoGoalWrite(
 
 	if (undo && goal) requireVersion(goal, undo.version, currency);
 	const versions = new Map(named.map((row) => [row.id, row.version]));
-	if (rows.some((row) => versions.get(row.id) !== row.version))
-		throw new ApiError("version_conflict");
+	// A row that moved after `goalsOfRows` read it is on a Goal that is not locked.
+	const changed = (row: Transaction) =>
+		versions.get(row.id) !== row.version
+		|| (row.goalId !== null && !touched.includes(row.goalId));
+	if (rows.some(changed)) throw new ApiError("version_conflict");
 	requireUndoable(rows, undo);
 	if (undo && goal) await requireReversible(tx, ctx, goal, previous, rows);
 	const after = all

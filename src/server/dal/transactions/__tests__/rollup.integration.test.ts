@@ -68,7 +68,7 @@ const goalGroup = (
 
 describe("total", () => {
 	// golden: Transactions list checks, the header totals.
-	// AC-F03-27
+	// AC-F03-01, AC-F03-27
 	test.each([
 		["A", "from=2026-10-01&to=2026-10-31", 14, 8500000, 3116800, 700000],
 		["B", "from=2026-10-01&to=2026-10-31&cat=food", 4, 0, 622000, 0],
