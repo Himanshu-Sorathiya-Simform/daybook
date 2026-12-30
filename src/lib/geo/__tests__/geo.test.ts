@@ -209,7 +209,7 @@ describe("countries", () => {
 	});
 
 	test("an unknown country is an error, not a guess", () => {
-		expect(() => zonesOf("XX")).toThrow(RangeError);
+		expect(() => zonesOf("XX")).toThrow(new RangeError("Unknown country: XX"));
 		expect(() => currencyOf("xx")).toThrow(RangeError);
 		expect(() => dateLocaleOf("__proto__")).toThrow(RangeError);
 	});

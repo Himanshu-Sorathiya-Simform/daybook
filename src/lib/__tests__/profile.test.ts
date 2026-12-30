@@ -15,6 +15,22 @@ const VALID = {
 	weekStart: "sunday",
 };
 
+describe("the fixed words", () => {
+	test("the messages are F02 section 8's", () => {
+		expect(PROFILE_MESSAGES).toEqual({
+			countryRequired: "Choose your country.",
+			countryUnknown: "Choose a country from the list.",
+			currency: "Choose one of the listed currencies.",
+			timezoneInCountry: "Choose a time zone in your country.",
+			weekStart: "Choose the first day of your week.",
+		});
+	});
+
+	test("a week starts on Monday, Sunday or Saturday", () => {
+		expect(WEEK_STARTS).toEqual(["monday", "sunday", "saturday"]);
+	});
+});
+
 /** The first message per field, as the API's `fields` holds them (BR-P2-24). */
 function fieldsOf(body: unknown): Record<string, string> {
 	const result = profileCreateSchema.safeParse(body);
@@ -75,6 +91,7 @@ describe("profileCreateSchema (BR-F02-08)", () => {
 
 		test.each([
 			["an unknown code", "ZZ"],
+			["one letter", "I"],
 			["lower case", "in"],
 			["a three-letter code", "IND"],
 			["padded", " IN"],
@@ -83,6 +100,13 @@ describe("profileCreateSchema (BR-F02-08)", () => {
 			expect(fieldsOf({ ...VALID, country })).toEqual({
 				country: PROFILE_MESSAGES.countryUnknown,
 			});
+		});
+
+		test("an empty one gets one message, not two", () => {
+			const result = profileCreateSchema.safeParse({ ...VALID, country: "" });
+			expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+				PROFILE_MESSAGES.countryRequired,
+			]);
 		});
 
 		test("an unknown country leaves a known zone unquestioned", () => {

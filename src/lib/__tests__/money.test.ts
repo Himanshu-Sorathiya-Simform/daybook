@@ -71,6 +71,7 @@ describe("formatMoney", () => {
 		expect(formatMoney(8500000, "INR", IN, { signDisplay: "always" })).toBe(
 			"+₹85,000.00",
 		);
+		expect(formatMoney(1, "INR", IN, { signDisplay: "always" })).toBe("+₹0.01");
 		expect(formatMoney(0, "INR", IN, { signDisplay: "always" })).toBe("₹0.00");
 		expect(formatMoney(-500, "INR", IN, { signDisplay: "always" })).toBe(
 			"−₹5.00",
@@ -123,6 +124,12 @@ describe("formatMoney", () => {
 			expect(() => formatMoney(minor, "INR", IN)).toThrow(RangeError);
 		},
 	);
+
+	test("says which amount it refused", () => {
+		expect(() => formatMoney(12.5, "INR", IN)).toThrow(
+			"An amount must be a whole number of minor units, got 12.5.",
+		);
+	});
 
 	test("refuses a locale that does not exist", () => {
 		expect(() => formatMoney(100, "INR", "not a locale")).toThrow(RangeError);
@@ -287,8 +294,12 @@ describe("percentTenths (MON-7, MON-8)", () => {
 	});
 
 	test("refuses a zero denominator and anything but whole numbers", () => {
-		expect(() => percentTenths(1, 0)).toThrow(RangeError);
-		expect(() => percentTenths(1.5, 3)).toThrow(RangeError);
+		expect(() => percentTenths(1, 0)).toThrow(
+			new RangeError("A percentage needs a denominator."),
+		);
+		expect(() => percentTenths(1.5, 3)).toThrow(
+			new RangeError("A percentage needs two whole numbers."),
+		);
 		expect(() => percentTenths(1, Number.NaN)).toThrow(RangeError);
 		expect(() => percentTenths(2 ** 53, 3)).toThrow(RangeError);
 	});
@@ -353,6 +364,7 @@ describe("formatPercent", () => {
 	});
 
 	test("shows a plus only when asked, and never on zero", () => {
+		expect(formatPercent(1, 1000, US, { signDisplay: "always" })).toBe("+0.1%");
 		expect(formatPercent(311900, 2804900, IN, { signDisplay: "always" })).toBe(
 			"+11.1%",
 		);
@@ -393,8 +405,13 @@ describe("formatPercent", () => {
 		[1, NaN],
 		[Infinity, 1],
 		[1, Infinity],
+		// Refused before a zero denominator can answer "—".
+		[1.5, 0],
+		[NaN, 0],
 	])("refuses %s over %s", (numerator, denominator) => {
-		expect(() => formatPercent(numerator, denominator, IN)).toThrow(RangeError);
+		expect(() => formatPercent(numerator, denominator, IN)).toThrow(
+			new RangeError("A percentage needs two whole numbers."),
+		);
 	});
 });
 
@@ -491,15 +508,20 @@ describe("divideUp and divideHalfAway (MON-7)", () => {
 	});
 
 	test.each([
-		[1.5, 2],
-		[1, 1.5],
-		[Number.NaN, 2],
-		[Number.POSITIVE_INFINITY, 2],
-		[MAX + 1, 2],
-		[1, 0],
-		[1, -2],
-	])("refuse %d ÷ %d", (numerator, denominator) => {
-		expect(() => divideUp(numerator, denominator)).toThrow(RangeError);
-		expect(() => divideHalfAway(numerator, denominator)).toThrow(RangeError);
+		[1.5, 2, "An amount is divided from two whole numbers."],
+		[1, 1.5, "An amount is divided from two whole numbers."],
+		[Number.NaN, 2, "An amount is divided from two whole numbers."],
+		[
+			Number.POSITIVE_INFINITY,
+			2,
+			"An amount is divided from two whole numbers.",
+		],
+		[MAX + 1, 2, "An amount is divided from two whole numbers."],
+		[1, 0, "An amount is divided by a number above zero."],
+		[1, -2, "An amount is divided by a number above zero."],
+	])("refuse %d ÷ %d", (numerator, denominator, message) => {
+		const refusal = new RangeError(message);
+		expect(() => divideUp(numerator, denominator)).toThrow(refusal);
+		expect(() => divideHalfAway(numerator, denominator)).toThrow(refusal);
 	});
 });

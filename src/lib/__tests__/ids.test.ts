@@ -1,6 +1,10 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { isUuid, isUuidV7, uuidV7, uuidV7Time } from "@/lib/ids";
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 const V7 = "0192f0c4-8a1b-7c2d-9e3f-0123456789ab";
 
@@ -66,6 +70,10 @@ describe("uuidV7Time (BR-P2-20)", () => {
 		);
 	});
 
+	test("reads all 48 bits of the largest time", () => {
+		expect(uuidV7Time("ffffffff-ffff-7000-8000-000000000000")).toBe(2 ** 48 - 1);
+	});
+
 	test("is 0 for the smallest time", () => {
 		expect(uuidV7Time("00000000-0000-7000-8000-000000000000")).toBe(0);
 	});
@@ -112,12 +120,25 @@ describe("uuidV7 (ID-1, ID-2)", () => {
 		["NaN", Number.NaN],
 		["infinite", Number.POSITIVE_INFINITY],
 	])("refuses a %s time", (_name, now) => {
-		expect(() => uuidV7(now)).toThrow(RangeError);
+		expect(() => uuidV7(now)).toThrow(
+			new RangeError("A UUIDv7 needs a time from 0 to 2^48 - 1 milliseconds"),
+		);
 	});
 
 	test("makes a different id every call, even in the same millisecond", () => {
 		const ids = new Set(Array.from({ length: 1000 }, () => uuidV7(NOW)));
 		expect(ids.size).toBe(1000);
+	});
+
+	test("keeps every random bit but the version's four and the variant's two", () => {
+		vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+			(array as Uint8Array).set([
+				1, 2, 3, 4, 5, 6, 0xe6, 0xf9, 0x5a, 0xc4, 0xa1, 0xb2, 0xc3, 0xd4,
+				0xe5, 0xf6,
+			]);
+			return array;
+		});
+		expect(uuidV7(NOW)).toBe("01a19af3-5240-76f9-9ac4-a1b2c3d4e5f6");
 	});
 
 	test("sorts by time across milliseconds", () => {

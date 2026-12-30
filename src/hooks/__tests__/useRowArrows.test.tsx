@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { getHotkeyManager } from "@tanstack/react-hotkeys";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, test, vi } from "vitest";
@@ -99,6 +100,60 @@ describe("useRowArrows (BR-F04-32, BR-F05-45)", () => {
 		await user.keyboard("{ArrowUp}");
 		expect(onSelect).toHaveBeenCalledExactlyOnceWith("b");
 		expect(row("b")).toHaveFocus();
+	});
+
+	test("Down from the focused first row goes to the second, whatever is selected", async () => {
+		const { onSelect, user } = setup({ selected: "c" });
+		row("a").focus();
+		await user.keyboard("{ArrowDown}");
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith("b");
+	});
+
+	test("a row of another list on the page does not count as one of these", async () => {
+		const { onSelect, user } = setup({ selected: "c" });
+		render(
+			<div
+				role="row"
+				data-key="a"
+				tabIndex={-1}
+			>
+				Elsewhere
+			</div>,
+		);
+		screen.getByText("Elsewhere").focus();
+		await user.keyboard("{ArrowDown}");
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith("d");
+	});
+
+	test("the page does not scroll under a move, and a key left to React Aria is untouched", () => {
+		setup();
+		// `fireEvent` answers false when the key's own action was prevented.
+		row("b").focus();
+		expect(fireEvent.keyDown(row("b"), { key: "ArrowDown" })).toBe(false);
+		row("a").focus();
+		expect(fireEvent.keyDown(row("a"), { key: "ArrowUp" })).toBe(true);
+	});
+
+	test("one row alone can be reached", async () => {
+		const { onSelect, user } = setup({ ids: ["a"] });
+		await user.keyboard("{ArrowDown}");
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith("a");
+		expect(row("a")).toHaveFocus();
+	});
+
+	test("the shortcuts list names both keys under Lists", () => {
+		setup();
+		const listed = [...getHotkeyManager().registrations.state.values()]
+			.filter(({ options }) => options.meta !== undefined)
+			.map(({ hotkey, options }) => [
+				hotkey,
+				options.meta?.name,
+				options.meta?.group,
+			]);
+		expect(listed).toEqual([
+			["ArrowDown", "Next row", "Lists"],
+			["ArrowUp", "Previous row", "Lists"],
+		]);
 	});
 
 	test("Up from the first row is left to React Aria and selects nothing", async () => {

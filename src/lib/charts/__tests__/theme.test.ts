@@ -37,6 +37,7 @@ describe("chartTheme (BR-F09-15, BR-F09-16)", () => {
 			width: 1.5,
 		});
 		expect(categoryAxis.axisLabel.color).toBe(CHART_TOKENS.light.ink3);
+		expect(categoryAxis.axisLabel.fontSize).toBe(11);
 		expect(categoryAxis.axisTick.show).toBe(false);
 		expect(categoryAxis.splitLine.show).toBe(false);
 	});
@@ -45,6 +46,8 @@ describe("chartTheme (BR-F09-15, BR-F09-16)", () => {
 		const { valueAxis } = chartTheme("dark");
 		expect(valueAxis.axisLine.show).toBe(false);
 		expect(valueAxis.axisTick.show).toBe(false);
+		expect(valueAxis.axisLabel.fontSize).toBe(11);
+		expect(valueAxis.splitLine.show).toBe(true);
 		expect(valueAxis.splitLine.lineStyle.color).toBe(CHART_TOKENS.dark.line);
 	});
 
@@ -65,6 +68,10 @@ describe("chartTheme (BR-F09-15, BR-F09-16)", () => {
 		);
 	});
 
+	test("a chart draws in over 400 ms", () => {
+		expect(chartTheme("light").animationDuration).toBe(400);
+	});
+
 	test("every palette colour is a token: no colour of its own", () => {
 		const tokens = Object.values(CHART_TOKENS.light);
 		for (const colour of chartTheme("light").color)
@@ -76,7 +83,9 @@ describe("chartTheme (BR-F09-15, BR-F09-16)", () => {
 			const { tooltip } = chartTheme(name);
 			expect(tooltip.backgroundColor).toBe(CHART_TOKENS[name].page);
 			expect(tooltip.borderColor).toBe(CHART_TOKENS[name].line);
+			expect(tooltip.borderWidth).toBe(1);
 			expect(tooltip.textStyle.color).toBe(CHART_TOKENS[name].ink);
+			expect(tooltip.textStyle.fontSize).toBe(12);
 		}
 	});
 

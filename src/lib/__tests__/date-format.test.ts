@@ -352,6 +352,10 @@ describe("asOfText (root 7.3)", () => {
 		expect(asOfText(false, -1, F)).toBeNull();
 	});
 
+	test("the first millisecond after zero is a load", () => {
+		expect(asOfText(false, 1, F)).toBe("as of 5:30 am");
+	});
+
 	test("offline gives the load's time in the profile's zone and hour cycle", () => {
 		expect(asOfText(false, AT, F)).toBe("as of 2:05 pm");
 	});
