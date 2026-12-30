@@ -82,6 +82,37 @@ describe("useEntryPayeeFill (BR-F03-45, D-89, BR-F03-02)", () => {
 		expect(result.current.hint).toBe("From your last Swiggy Transaction");
 	});
 
+	test("a Goal type only hides them; leaving it judges the category by the type before", () => {
+		const { result, setType, setCategory } = setup();
+		act(() => result.current.choosePayee(SWIGGY));
+		act(() => result.current.setExpanded(true));
+		setCategory.mockClear();
+		for (const type of [
+			"goal_contribution",
+			"goal_withdrawal",
+			"refund",
+		] as const)
+			act(() => result.current.changeType(type));
+		expect(setType).toHaveBeenLastCalledWith("refund");
+		expect(setCategory).not.toHaveBeenCalled();
+		expect(result.current.hint).toBe("From your last Swiggy Transaction");
+		expect(result.current.expanded).toBe(true);
+
+		act(() => result.current.changeType("goal_withdrawal"));
+		act(() => result.current.changeType("income"));
+		expect(setCategory).toHaveBeenCalledExactlyOnceWith(null);
+		expect(result.current.hint).toBeUndefined();
+		expect(result.current.expanded).toBe(false);
+	});
+
+	test("an entry that began as a Goal type has nothing to clear", () => {
+		const { result, setType, setCategory } = setup("goal_contribution");
+		act(() => result.current.changeType("goal_withdrawal"));
+		act(() => result.current.changeType("income"));
+		expect(setType).toHaveBeenLastCalledWith("income");
+		expect(setCategory).not.toHaveBeenCalled();
+	});
+
 	test("reset starts the next entry clean", () => {
 		const { result } = setup();
 		act(() => result.current.choosePayee(SWIGGY));

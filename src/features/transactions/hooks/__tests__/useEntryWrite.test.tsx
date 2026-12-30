@@ -33,10 +33,18 @@ const http = (
 		details: {},
 	});
 
-function setup(editing: ReturnType<typeof row> | null = null) {
+function setup(
+	editing: ReturnType<typeof row> | null = null,
+	isShown: (field: string) => boolean = () => true,
+) {
 	const handlers = { onClose: vi.fn(), onFieldsRefused: vi.fn() };
 	const view = renderHookInApp(() =>
-		useEntryWrite({ editing, locale: LOCALE, ...handlers }),
+		useEntryWrite({
+			editing,
+			locale: LOCALE,
+			isShown,
+			...handlers,
+		}),
 	);
 	return { ...view, ...handlers };
 }
@@ -64,6 +72,20 @@ describe("useEntryWrite (flows 7.1 and 7.3, BR-F03-24)", () => {
 			payee: "Too long.",
 		});
 		expect(onFieldsRefused).toHaveBeenCalledOnce();
+	});
+
+	test("a message for a field the dialog does not show is the line", () => {
+		const { result } = setup(null, (field) => field !== "goal");
+		act(() =>
+			result.current.refused(
+				http(422, "validation_failed", {
+					goalId: "No Goal.",
+					note: "Long.",
+				}),
+			),
+		);
+		expect(result.current.server).toEqual({ note: "Long." });
+		expect(result.current.failure).toBe("No Goal.");
 	});
 
 	test("a failed request is one line", () => {

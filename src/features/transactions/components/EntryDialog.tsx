@@ -1,12 +1,18 @@
 "use client";
 
-import { type AnyFieldApi, revalidateLogic, useForm } from "@tanstack/react-form";
-import { Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+	type AnyFieldApi,
+	revalidateLogic,
+	useForm,
+	useSelector,
+} from "@tanstack/react-form";
+import { Info, Plus } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useFormatForAria, useHotkey } from "@tanstack/react-hotkeys";
 
 import { Button } from "@/components/actions/Button";
 import { FormAlert } from "@/components/feedback/FormAlert";
+import { FormNote } from "@/components/feedback/FormNote";
 import { OfflineNote } from "@/components/feedback/OfflineNote";
 import { AmountInput } from "@/components/forms/AmountInput";
 import { CategoryTiles } from "@/components/forms/CategoryTiles";
@@ -18,14 +24,17 @@ import { Dialog } from "@/components/surfaces/Dialog";
 import { PayeeField } from "@/components/forms/PayeeField";
 import { usePayees } from "@/hooks/usePayees";
 import { useFocusFirstInvalid } from "@/hooks/useFocusFirstInvalid";
+import { useGoals } from "@/hooks/useGoals";
 import { useOnline } from "@/hooks/useOnline";
 import { shortcutLabel } from "@/lib/shortcut-label";
 import { formatDayHeader, formatTime } from "@/lib/date-format";
-import { tidyAmount } from "@/lib/amount";
+import { parseAmount, tidyAmount } from "@/lib/amount";
 import type { WeekStart } from "@/lib/geo";
+import { overSavingText } from "@/lib/goals/labels";
 import { todayIn } from "@/lib/time";
 import { categoryTiles } from "@/lib/transactions/category-tiles";
 import { counterOf, entryDateLabel } from "@/lib/transactions/entry-fields";
+import { isGoalType } from "@/lib/transactions/model";
 import { useEntryPayeeFill } from "../hooks/useEntryPayeeFill";
 import { useEntrySave } from "../hooks/useEntrySave";
 import { useEntryWrite } from "../hooks/useEntryWrite";
@@ -39,22 +48,32 @@ import {
 	editCalendarNote,
 	ENTRY_TEXT,
 	ENTRY_TITLES,
-	ENTRY_TYPES,
 	type EntryField,
 	type EntryLocale,
 	type EntryMode,
 	type EntryType,
+	type EntryValues,
 	hasFixedDate,
 	isChanged,
 	modeValues,
 	nextValues,
 	rowWindow,
+	showsField,
+	typeCaption,
+	typeOptions,
 } from "../lib/entry";
+import {
+	addedToGoals,
+	goalChoice,
+	offeredGoals,
+	readOnlyReason,
+} from "../lib/goals";
 import type { TransactionAnswer } from "../lib/types";
 import { ChargeNotice } from "./ChargeNotice";
 import { DiscardDialog } from "./DiscardDialog";
 import { EntryConflictDialog } from "./EntryConflictDialog";
 import { FixedDateTime } from "./FixedDateTime";
+import { GoalField } from "./GoalField";
 
 export type EntryDialogProps = {
 	/** A new Transaction (the default), or an edit or a duplicate of a row (BR-F03-48). */
@@ -96,7 +115,9 @@ function SaveShortcut({
 
 /**
  * The entry dialog (BR-F03-48, BR-F03-75, BR-F03-77): Type, Amount (focused), Payee, Category,
- * Date and Time, Description, and Note behind "Add a note". A bottom sheet below 768 px.
+ * Date and Time, Description, and Note behind "Add a note"; for To Goal and From Goal, the Goal
+ * in place of Payee, Category and Description, which keep what they held while hidden. A bottom
+ * sheet below 768 px.
  * - **New:** an expense, today and now in the profile zone (BR-F03-07); the date can be today
  *   or one of the 10 days before (BR-F03-08).
  * - **Duplicate:** a new Transaction with the row's values, dated now (BR-F03-28).
@@ -106,6 +127,10 @@ function SaveShortcut({
  *   time, show as text (BR-F03-16, BR-F03-75). A 409 opens the conflict view (BR-F03-24) and a
  *   404 closes it (BR-F03-25). Delete asks "Delete this Transaction?" over it; once confirmed
  *   the dialog closes, unsaved changes and all, and the row is deleted with Undo (BR-F03-26).
+ *
+ * A contribution above what is unallocated says so, and still saves (BR-F03-15). An edit of a
+ * Transaction whose Goal turns out to be completed, archived or locked becomes read-only, with
+ * the reason and Close alone (BR-F03-50, flow 7.3).
  *
  * Save checks every field, then on each change (as F01's forms do), and sends one request with
  * a new key per press. A refusal keeps the dialog open: field messages go under their fields
@@ -144,6 +169,7 @@ export function EntryDialog({
 	const write = useEntryWrite({
 		editing,
 		locale,
+		isShown: (field) => showsField(form.getFieldValue("type"), field),
 		onClose,
 		onFieldsRefused: focusInvalid,
 	});
@@ -162,25 +188,30 @@ export function EntryDialog({
 	const ownWindow = editing ? rowWindow(editing.createdAt, locale.timezone) : null;
 	const rules = ownWindow && { start, window: ownWindow };
 	const title = ENTRY_TITLES[mode.kind];
+	const captionId = useId();
+
+	const check = (value: EntryValues, now: Date) =>
+		checkEntry(
+			value,
+			locale,
+			now,
+			rules ?? undefined,
+			goals.data && offeredGoals(value.type, goals.data, editing),
+		);
 
 	const form = useForm({
 		defaultValues: start,
 		validationLogic: revalidateLogic(),
 		validators: {
 			onDynamic: ({ value }) => {
-				const checked = checkEntry(
-					value,
-					locale,
-					new Date(),
-					rules ?? undefined,
-				);
+				const checked = check(value, new Date());
 				return checked.ok ? undefined : { fields: checked.fields };
 			},
 		},
 		onSubmitInvalid: focusInvalid,
 		onSubmit: async ({ value }) => {
 			const now = new Date();
-			const checked = checkEntry(value, locale, now, rules ?? undefined);
+			const checked = check(value, now);
 			if (!checked.ok) return;
 			write.reset();
 			if (editing) {
@@ -218,6 +249,23 @@ export function EntryDialog({
 		},
 	});
 
+	const type = useSelector(form.store, (state) => state.values.type);
+	const amountText = useSelector(form.store, (state) => state.values.amount);
+	const isGoal = isGoalType(type);
+	const goals = useGoals({ enabled: isGoal });
+	const formats = { ...locale, today };
+	const readOnly = editing ? readOnlyReason(editing, goals.data) : null;
+	const isFixed = busy || readOnly !== null;
+	const amountNow = parseAmount(amountText, locale);
+	const overSaving =
+		goals.data && amountNow.ok ?
+			overSavingText(
+				addedToGoals({ type, amountMinor: amountNow.minor }, editing),
+				goals.data.summary.unallocatedAllTimeMinor,
+				locale,
+			)
+		:	null;
+
 	// After "Save and add another", Amount takes focus again (BR-F03-21).
 	useEffect(() => {
 		if (restarts > 0) {
@@ -234,13 +282,15 @@ export function EntryDialog({
 		?? (field.state.meta.errors as (string | undefined)[])[0];
 
 	const save = (how: SaveKind) => {
-		if (busy || !online) return;
+		if (isFixed || !online) return;
 		kind.current = how;
 		void form.handleSubmit();
 	};
 
 	const requestClose = () => {
-		if (isChanged(form.state.values, start)) setConfirming(true);
+		// What can't be saved is not worth asking about.
+		if (readOnly === null && isChanged(form.state.values, start))
+			setConfirming(true);
 		else onClose();
 	};
 
@@ -266,46 +316,55 @@ export function EntryDialog({
 				}}
 				isPending={busy}
 				footer={
-					<>
-						{editing && onDelete && (
-							<Button
-								variant="danger"
-								isDisabled={busy}
-								onPress={() => onDelete(editing, onClose)}
-							>
-								Delete
-							</Button>
-						)}
-						<span className="text-caption text-ink-3 max-md:hidden">
-							{shortcutLabel(SAVE_KEY)} to save
-						</span>
-						<span className="flex-1" />
+					readOnly !== null ?
 						<Button
 							variant="secondary"
-							isDisabled={busy}
+							// The box that had focus is disabled now, and Escape needs focus here.
+							autoFocus
 							onPress={requestClose}
-							className="max-md:hidden"
 						>
-							Cancel
+							Close
 						</Button>
-						{!editing && (
+					:	<>
+							{editing && onDelete && (
+								<Button
+									variant="danger"
+									isDisabled={busy}
+									onPress={() => onDelete(editing, onClose)}
+								>
+									Delete
+								</Button>
+							)}
+							<span className="text-caption text-ink-3 max-md:hidden">
+								{shortcutLabel(SAVE_KEY)} to save
+							</span>
+							<span className="flex-1" />
 							<Button
 								variant="secondary"
-								isDisabled={!online || busy}
-								onPress={() => save("again")}
+								isDisabled={busy}
+								onPress={requestClose}
+								className="max-md:hidden"
 							>
-								Save and add another
+								Cancel
 							</Button>
-						)}
-						<Button
-							isDisabled={!online}
-							isPending={busy}
-							keyShortcuts={formatForAria(SAVE_KEY)}
-							onPress={() => save("save")}
-						>
-							Save
-						</Button>
-					</>
+							{!editing && (
+								<Button
+									variant="secondary"
+									isDisabled={!online || busy}
+									onPress={() => save("again")}
+								>
+									Save and add another
+								</Button>
+							)}
+							<Button
+								isDisabled={!online}
+								isPending={busy}
+								keyShortcuts={formatForAria(SAVE_KEY)}
+								onPress={() => save("save")}
+							>
+								Save
+							</Button>
+						</>
 				}
 			>
 				<SaveShortcut
@@ -319,22 +378,44 @@ export function EntryDialog({
 					className="flex flex-col gap-3.5"
 					onSubmit={(event) => event.preventDefault()}
 				>
-					{!online && <OfflineNote>{ENTRY_TEXT.offline}</OfflineNote>}
-					{failure && <FormAlert>{failure}</FormAlert>}
+					{!online && readOnly === null && (
+						<OfflineNote>{ENTRY_TEXT.offline}</OfflineNote>
+					)}
+					{(readOnly ?? failure) && (
+						<FormAlert>{readOnly ?? failure}</FormAlert>
+					)}
 					{charge && editing ?
-						<ChargeNotice row={editing} />
+						<ChargeNotice
+							row={editing}
+							onFollow={onClose}
+						/>
 					:	<form.Field name="type">
 							{(field) => (
-								<Segmented
-									label="Type"
-									options={[...ENTRY_TYPES]}
-									value={field.state.value}
-									onChange={(type) =>
-										fill.changeType(type as EntryType)
-									}
-									isDisabled={busy}
-									fill
-								/>
+								<div className="flex flex-col gap-1.25">
+									<Segmented
+										label="Type"
+										options={typeOptions(editing)}
+										value={field.state.value}
+										onChange={(next) => {
+											fill.changeType(next as EntryType);
+											// What was said of the amount was about the other type.
+											clear("amount");
+										}}
+										isDisabled={isFixed}
+										fill
+										{...(editing ?
+											{ "aria-describedby": captionId }
+										:	{})}
+									/>
+									{editing && (
+										<p
+											id={captionId}
+											className="text-caption text-ink-2"
+										>
+											{typeCaption(editing.type)}
+										</p>
+									)}
+								</div>
 							)}
 						</form.Field>
 					}
@@ -360,26 +441,58 @@ export function EntryDialog({
 										field.handleChange(tidy);
 								}}
 								error={messageOf(field)}
-								isDisabled={busy}
+								isDisabled={isFixed}
 							/>
 						)}
 					</form.Field>
-					<form.Field name="payee">
-						{(field) => (
-							<PayeeField
-								value={field.state.value}
-								onChange={(text) => {
-									field.handleChange(text);
-									clear("payee");
-								}}
-								onChoose={fill.choosePayee}
-								error={messageOf(field)}
-								isDisabled={busy}
-							/>
-						)}
-					</form.Field>
-					<form.Subscribe selector={(state) => state.values.type}>
-						{(type) => (
+					{overSaving && <FormNote icon={Info}>{overSaving}</FormNote>}
+					{isGoal ?
+						<form.Field name="goal">
+							{(field) => (
+								<GoalField
+									choices={
+										goals.data
+										&& offeredGoals(
+											type,
+											goals.data,
+											editing,
+										).map((goal) =>
+											goalChoice(goal, type, formats),
+										)
+									}
+									isLoading={goals.isPending && online}
+									onRetry={
+										online ?
+											() => void goals.refetch()
+										:	undefined
+									}
+									onFollow={onClose}
+									value={field.state.value}
+									onChange={(id) => {
+										field.handleChange(id);
+										clear("goal");
+										clear("amount");
+									}}
+									error={messageOf(field)}
+									isDisabled={isFixed}
+								/>
+							)}
+						</form.Field>
+					:	<>
+							<form.Field name="payee">
+								{(field) => (
+									<PayeeField
+										value={field.state.value}
+										onChange={(text) => {
+											field.handleChange(text);
+											clear("payee");
+										}}
+										onChoose={fill.choosePayee}
+										error={messageOf(field)}
+										isDisabled={isFixed}
+									/>
+								)}
+							</form.Field>
 							<form.Field name="category">
 								{(field) => {
 									const { tiles, rest } = categoryTiles(
@@ -402,13 +515,13 @@ export function EntryDialog({
 											}}
 											hint={fill.hint}
 											error={messageOf(field)}
-											isDisabled={busy}
+											isDisabled={isFixed}
 										/>
 									);
 								}}
 							</form.Field>
-						)}
-					</form.Subscribe>
+						</>
+					}
 					{fixed && editing ?
 						<FixedDateTime
 							date={formatDayHeader(start.date, {
@@ -453,7 +566,7 @@ export function EntryDialog({
 											)
 										}
 										error={messageOf(field)}
-										isDisabled={busy}
+										isDisabled={isFixed}
 									/>
 								)}
 							</form.Field>
@@ -467,29 +580,34 @@ export function EntryDialog({
 											clear("time");
 										}}
 										error={messageOf(field)}
-										isDisabled={busy}
+										isDisabled={isFixed}
 									/>
 								)}
 							</form.Field>
 						</div>
 					}
-					<form.Field name="description">
-						{(field) => (
-							<TextInput
-								label="Description"
-								optional
-								hint={ENTRY_TEXT.descriptionHint}
-								counter={counterOf("description", field.state.value)}
-								value={field.state.value}
-								onChange={(text) => {
-									field.handleChange(text);
-									clear("description");
-								}}
-								error={messageOf(field)}
-								isDisabled={busy}
-							/>
-						)}
-					</form.Field>
+					{!isGoal && (
+						<form.Field name="description">
+							{(field) => (
+								<TextInput
+									label="Description"
+									optional
+									hint={ENTRY_TEXT.descriptionHint}
+									counter={counterOf(
+										"description",
+										field.state.value,
+									)}
+									value={field.state.value}
+									onChange={(text) => {
+										field.handleChange(text);
+										clear("description");
+									}}
+									error={messageOf(field)}
+									isDisabled={isFixed}
+								/>
+							)}
+						</form.Field>
+					)}
 					{noteOpen ?
 						<form.Field name="note">
 							{(field) => (
@@ -506,7 +624,7 @@ export function EntryDialog({
 										clear("note");
 									}}
 									error={messageOf(field)}
-									isDisabled={busy}
+									isDisabled={isFixed}
 								/>
 							)}
 						</form.Field>
@@ -514,7 +632,7 @@ export function EntryDialog({
 							variant="ghost"
 							size="sm"
 							icon={Plus}
-							isDisabled={busy}
+							isDisabled={isFixed}
 							onPress={() => setNoteOpen(true)}
 							className="self-start"
 						>
@@ -539,6 +657,7 @@ export function EntryDialog({
 					start={start}
 					locale={locale}
 					today={today}
+					goals={goals.data}
 					onClose={write.closeConflict}
 					onKeepMine={() =>
 						void entrySave.sendEdit(

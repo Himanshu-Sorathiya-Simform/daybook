@@ -13,33 +13,52 @@ import {
 	TEXT_LIMITS,
 	windowStart,
 } from "@/lib/transactions/entry-fields";
-import { categoriesFor, isGoalType } from "@/lib/transactions/model";
+import { categoriesFor, isGoalType, type TxnType } from "@/lib/transactions/model";
 import { PAYEE_MAX } from "@/lib/transactions/payees";
 import { localTime, toOccurred } from "@/lib/transactions/occurred";
 import {
 	TRANSACTION_MESSAGES,
 	type TransactionCreateInput,
 	type TransactionEditInput,
+	typeChangeAllowed,
 } from "@/lib/transactions/schemas";
 import { subscriptionHref } from "./subscriptions";
 import { editWindowMessage } from "./messages";
 import type { TransactionAnswer } from "./types";
 import type { DialogField } from "./write-errors";
 
-/** The types a new Transaction can take at M1; To Goal and From Goal wait for M2 (D-241). */
+/** The types a Transaction can take, in the dialog's order (BR-F03-48). */
 export const ENTRY_TYPES = [
 	{ value: "expense", label: "Expense" },
 	{ value: "income", label: "Income" },
 	{ value: "refund", label: "Refund" },
-] as const;
+	{ value: "goal_contribution", label: "To Goal" },
+	{ value: "goal_withdrawal", label: "From Goal" },
+] as const satisfies readonly { value: TxnType; label: string }[];
 
-export type EntryType = (typeof ENTRY_TYPES)[number]["value"];
+export type EntryType = TxnType;
+
+/** The Type control's choices. An edit stays within its row's group, so the other group's types
+ * show disabled (BR-F03-02, BR-F03-48). */
+export function typeOptions(editing: Pick<TransactionAnswer, "type"> | null) {
+	return ENTRY_TYPES.map((option) => ({
+		...option,
+		isDisabled:
+			editing !== null && !typeChangeAllowed(editing.type, option.value),
+	}));
+}
+
+/** Why an edit's Type has disabled choices (F03 section 8). */
+export const typeCaption = (type: EntryType): string =>
+	isGoalType(type) ? ENTRY_TEXT.goalTypeCaption : ENTRY_TEXT.typeCaption;
 
 /** The entry dialog's values as the user types them: the amount as text in their own format,
  * the date as `YYYY-MM-DD` and the time as `HH:mm` in the profile zone. */
 export type EntryValues = {
 	type: EntryType;
 	amount: string;
+	/** The Goal's id, for To Goal and From Goal. */
+	goal: string | null;
 	payee: string;
 	category: CategoryKey | null;
 	date: string;
@@ -50,6 +69,16 @@ export type EntryValues = {
 };
 
 export type EntryField = keyof EntryValues;
+
+/** The fields the other group of types has instead (BR-F03-48). */
+const GOAL_ONLY: readonly EntryField[] = ["goal"];
+const NOT_ON_GOAL: readonly EntryField[] = ["payee", "category", "description"];
+
+/** Whether the dialog shows a field for a type. A hidden one keeps what it held, and is never
+ * checked or sent (BR-F03-48). */
+export function showsField(type: EntryType, field: EntryField): boolean {
+	return !(isGoalType(type) ? NOT_ON_GOAL : GOAL_ONLY).includes(field);
+}
 
 /** The profile's formats and zone, which the dialog reads and writes in (BR-F02-18). */
 export type EntryLocale = {
@@ -79,6 +108,14 @@ export const ENTRY_TEXT = {
 	...ENTRY_FIELD_TEXT,
 	discardTitle: "Discard changes?",
 	discardBody: "What you've typed here won't be saved.",
+	typeCaption:
+		"To change this into a Goal Transaction, delete it and add a new one.",
+	goalTypeCaption: "A Goal Transaction can switch between To Goal and From Goal.",
+	goal: "Goal",
+	goalsLoading: "Loading Goals",
+	goalsFailed: "Goals could not be loaded.",
+	goalsRetry: "Retry",
+	goalFirst: "Create a Goal first",
 } as const;
 
 const M = TRANSACTION_MESSAGES;
@@ -92,6 +129,7 @@ export function startValues(timezone: string, now: Date): EntryValues {
 	return {
 		type: "expense",
 		amount: "",
+		goal: null,
 		payee: "",
 		category: null,
 		date: todayIn(timezone, now),
@@ -106,6 +144,7 @@ export function nextValues(saved: EntryValues): EntryValues {
 	return {
 		...saved,
 		amount: "",
+		goal: null,
 		payee: "",
 		category: null,
 		description: "",
@@ -129,16 +168,13 @@ export const ENTRY_TITLES: Record<EntryMode["kind"], string> = {
 /**
  * A row's values as the edit dialog shows them (BR-F03-11, D-238): the amount in the user's
  * format, the stored `occurredOn` as the date, and `occurredAt` read in the profile zone as the
- * time, so after a zone change the two can disagree. Goal rows wait for M2's Goal fields
- * (D-241), so they never open here.
+ * time, so after a zone change the two can disagree.
  */
 export function rowValues(row: TransactionAnswer, locale: EntryLocale): EntryValues {
-	if (isGoalType(row.type)) {
-		throw new RangeError("Goal Transactions open in the dialog from M2.");
-	}
 	return {
-		type: row.type as EntryType,
+		type: row.type,
 		amount: formatAmountInput(row.amountMinor, locale),
+		goal: row.goalId,
 		payee: row.payee ?? "",
 		category: row.category,
 		date: row.occurredOn,
@@ -148,8 +184,8 @@ export function rowValues(row: TransactionAnswer, locale: EntryLocale): EntryVal
 	};
 }
 
-/** A duplicate's values (BR-F03-28): the row's type, amount, category, payee, description and
- * note, dated now, as a new Transaction is. */
+/** A duplicate's values (BR-F03-28): the row's type, amount, category or Goal, payee, description
+ * and note, dated now, as a new Transaction is. */
 export function duplicateValues(
 	row: TransactionAnswer,
 	locale: EntryLocale,
@@ -249,18 +285,60 @@ const payeeSchema = textSchema({
 	messages: { required: M.payeeRequired },
 });
 const descriptionSchema = optionalTextSchema({ max: TEXT_LIMITS.description.max });
-/** The entry's checks: the messages under its fields, or the body's parts once none is left. */
+
+/** The entry's checks: the messages under its fields, or the body's parts once none is left. What
+ * the type does not have is `null`. */
 export type EntryCheck =
 	| { ok: false; fields: Partial<Record<EntryField, string>> }
 	| {
 			ok: true;
 			amountMinor: number;
-			payee: string;
-			category: CategoryKey;
+			goal: string | null;
+			payee: string | null;
+			category: CategoryKey | null;
 			time: string;
 			description: string | null;
 			note: string | null;
 	  };
+
+type EntryMessages = Partial<Record<EntryField, string>>;
+
+/** What only one group of types has. */
+type EntryDetails = Pick<
+	Extract<EntryCheck, { ok: true }>,
+	"goal" | "payee" | "category" | "description"
+>;
+
+/** The payee, category and description, with their messages added to `fields`. */
+function payeeDetails(values: EntryValues, fields: EntryMessages): EntryDetails {
+	const payee = payeeSchema.safeParse(values.payee);
+	if (!payee.success) fields.payee = messageOf(payee.error);
+	const { category } = values;
+	if (category === null || !categoriesFor(values.type).includes(category)) {
+		fields.category = M.categoryRequired;
+	}
+	const description = descriptionSchema.safeParse(values.description);
+	if (!description.success) fields.description = messageOf(description.error);
+	return {
+		goal: null,
+		payee: payee.data ?? null,
+		category,
+		description: description.data ?? null,
+	};
+}
+
+/** The Goal, with its message added to `fields`. */
+function goalDetails(
+	{ goal }: EntryValues,
+	fields: EntryMessages,
+	edit: EditRules | undefined,
+	offered: readonly { id: string }[] | undefined,
+): EntryDetails {
+	const isKept = goal !== null && goal === edit?.start.goal;
+	const isOffered = offered?.some(({ id }) => id === goal) ?? goal !== null;
+	if (!isKept && !isOffered) fields.goal = M.goalRequired;
+	return { goal, payee: null, category: null, description: null };
+}
 
 /** What an edit checks against (BR-F03-11): the values the dialog opened with, and the row's
  * own entry window. */
@@ -275,22 +353,25 @@ export type EditRules = { start: EntryValues; window: EntryWindow };
  * - **Edit (`edit`):** as the server checks it (BR-F03-11): a changed date must lie in the row's
  *   own window, "Choose a date from 6 Oct to 16 Oct." (D-499); a changed date or time must not
  *   be later than now. A date and time left as they were are not checked.
+ *
+ * A Goal type needs a Goal among those the picker offers, `offered`, or any while they are not
+ * known; the one an edit started with always passes, and the server judges it. The fields the
+ * type does not have are not checked (BR-F03-48).
  */
 export function checkEntry(
 	values: EntryValues,
 	locale: EntryLocale,
 	now: Date,
 	edit?: EditRules,
+	offered?: readonly { id: string }[],
 ): EntryCheck {
 	const fields: Partial<Record<EntryField, string>> = {};
 	const amount = parseAmount(values.amount, locale);
 	if (!amount.ok) fields.amount = amountMessage(amount.error, locale);
-	const payee = payeeSchema.safeParse(values.payee);
-	if (!payee.success) fields.payee = messageOf(payee.error);
-	const { category } = values;
-	if (category === null || !categoriesFor(values.type).includes(category)) {
-		fields.category = M.categoryRequired;
-	}
+	const details =
+		isGoalType(values.type) ?
+			goalDetails(values, fields, edit, offered)
+		:	payeeDetails(values, fields);
 	const today = todayIn(locale.timezone, now);
 	const dateMoved = values.date !== edit?.start.date;
 	if (edit === undefined) {
@@ -318,8 +399,6 @@ export function checkEntry(
 	) {
 		fields.time = M.timeInFuture;
 	}
-	const description = descriptionSchema.safeParse(values.description);
-	if (!description.success) fields.description = messageOf(description.error);
 	const note = noteSchema.safeParse(values.note);
 	if (!note.success) fields.note = messageOf(note.error);
 
@@ -327,10 +406,7 @@ export function checkEntry(
 	if (
 		Object.keys(fields).length > 0
 		|| !amount.ok
-		|| !payee.success
-		|| category === null
 		|| time === null
-		|| !description.success
 		|| !note.success
 	) {
 		return { ok: false, fields };
@@ -338,10 +414,8 @@ export function checkEntry(
 	return {
 		ok: true,
 		amountMinor: amount.minor,
-		payee: payee.data,
-		category,
+		...details,
 		time,
-		description: description.data,
 		note: note.data,
 	};
 }
@@ -362,7 +436,7 @@ export function createBody(
 		...toOccurred(values.date, checked.time, locale.timezone),
 		createdAt: now.toISOString(),
 		category: checked.category,
-		goalId: null,
+		goalId: checked.goal,
 		payee: checked.payee,
 		description: checked.description,
 		note: checked.note,
@@ -388,6 +462,7 @@ export function editBody(
 		body.amountMinor = checked.amountMinor;
 		body.currency = locale.currency;
 	}
+	if (checked.goal !== row.goalId) body.goalId = checked.goal;
 	if (checked.payee !== row.payee) body.payee = checked.payee;
 	if (checked.category !== row.category) body.category = checked.category;
 	if (checked.description !== row.description)
@@ -409,6 +484,7 @@ export function changedFields(
 	const fields: EntryField[] = [];
 	if (body.type !== undefined) fields.push("type");
 	if (body.amountMinor !== undefined) fields.push("amount");
+	if (body.goalId !== undefined) fields.push("goal");
 	if (body.payee !== undefined) fields.push("payee");
 	if (body.category !== undefined) fields.push("category");
 	if (values.date !== start.date) fields.push("date");
@@ -418,10 +494,11 @@ export function changedFields(
 	return fields;
 }
 
-/** The dialog field a refusal's path belongs under (BR-F03-48). `goalId` has none until M2. */
-export const SERVER_FIELDS: Partial<Record<DialogField, EntryField>> = {
+/** The dialog field a refusal's path belongs under (BR-F03-48). */
+export const SERVER_FIELDS: Record<DialogField, EntryField> = {
 	type: "type",
 	amountMinor: "amount",
+	goalId: "goal",
 	payee: "payee",
 	category: "category",
 	occurredOn: "date",

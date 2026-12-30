@@ -1,5 +1,6 @@
 "use client";
 
+import type { GoalList } from "@/lib/goals/answers";
 import type { EntryConflict } from "../hooks/useEntryWrite";
 import { changedFields, type EntryLocale, type EntryValues } from "../lib/entry";
 import { conflictRows, keepMineLine } from "../lib/conflict";
@@ -16,6 +17,8 @@ export type EntryConflictDialogProps = {
 	start: EntryValues;
 	locale: EntryLocale;
 	today: string;
+	/** Every Goal, to name the one the edit moves the Transaction to. */
+	goals: Pick<GoalList, "items"> | undefined;
 	/** Closing without a choice goes back to the dialog. */
 	onClose: () => void;
 	onKeepMine: () => void;
@@ -35,24 +38,28 @@ export function EntryConflictDialog({
 	start,
 	locale,
 	today,
+	goals,
 	onClose,
 	onKeepMine,
 	onKeepTheirs,
 	isPending,
 }: Readonly<EntryConflictDialogProps>) {
+	const { change, current } = conflict;
+	const movedTo = goals?.items.find(({ id }) => id === change.goalId) ?? null;
 	return (
 		<ConflictDialog
 			isOpen
 			onOpenChange={(next) => {
 				if (!next) onClose();
 			}}
-			rows={conflictRows(editing, conflict.change, conflict.current, {
-				...locale,
-				today,
-			})}
-			keepMineLine={keepMineLine(
-				changedFields(conflict.change, values, start),
+			rows={conflictRows(
+				editing,
+				change,
+				current,
+				{ ...locale, today },
+				movedTo,
 			)}
+			keepMineLine={keepMineLine(changedFields(change, values, start))}
 			onKeepMine={onKeepMine}
 			onKeepTheirs={onKeepTheirs}
 			isPending={isPending}

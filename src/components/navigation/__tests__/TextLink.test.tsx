@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { TextLink } from "@/components/navigation/TextLink";
 
@@ -49,5 +49,46 @@ describe("TextLink", () => {
 		render(<TextLink href="/login">Log in</TextLink>);
 		await user.tab();
 		expect(screen.getByRole("link", { name: "Log in" })).toHaveFocus();
+	});
+
+	describe("onFollow", () => {
+		const setup = () => {
+			const onFollow = vi.fn();
+			const onPress = vi.fn();
+			// jsdom opens no pages.
+			render(
+				<div onClick={(event) => event.preventDefault()}>
+					<TextLink
+						href="/goals"
+						onFollow={onFollow}
+						onPress={onPress}
+					>
+						Goals
+					</TextLink>
+				</div>,
+			);
+			return { onFollow, onPress, user: userEvent.setup() };
+		};
+
+		test("runs for a press and for Enter, beside onPress", async () => {
+			const { onFollow, onPress, user } = setup();
+			await user.click(screen.getByRole("link"));
+			expect(onFollow).toHaveBeenCalledTimes(1);
+			await user.keyboard("{Enter}");
+			expect(onFollow).toHaveBeenCalledTimes(2);
+			expect(onPress).toHaveBeenCalledTimes(2);
+		});
+
+		test.each(["Control", "Meta", "Shift", "Alt"])(
+			"does not run with %s, which opens the link elsewhere",
+			async (key) => {
+				const { onFollow, onPress, user } = setup();
+				await user.keyboard(`{${key}>}`);
+				await user.click(screen.getByRole("link"));
+				await user.keyboard(`{/${key}}`);
+				expect(onPress).toHaveBeenCalledOnce();
+				expect(onFollow).not.toHaveBeenCalled();
+			},
+		);
 	});
 });

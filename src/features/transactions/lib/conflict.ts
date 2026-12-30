@@ -25,12 +25,9 @@ export const CONFLICT_TEXT = {
 	keepIt: "Keep it",
 } as const;
 
-/** A field the view compares: the dialog's own, and a Goal Transaction's Goal. */
-export type ConflictField = EntryField | "goal";
-
 /** The conflict view's field descriptors (BR-P1-26, BR-F03-78): each field's label, in the
  * dialog's order. */
-export const CONFLICT_FIELDS: readonly { field: ConflictField; label: string }[] = [
+export const CONFLICT_FIELDS: readonly { field: EntryField; label: string }[] = [
 	{ field: "type", label: "Type" },
 	{ field: "amount", label: "Amount" },
 	{ field: "goal", label: "Goal" },
@@ -43,14 +40,10 @@ export const CONFLICT_FIELDS: readonly { field: ConflictField; label: string }[]
 ];
 
 /** What a Goal Transaction has no part of, and the rest have (TXN-3, D-713). */
-const NOT_ON_GOAL_ROWS: readonly ConflictField[] = [
-	"payee",
-	"category",
-	"description",
-];
+const NOT_ON_GOAL_ROWS: readonly EntryField[] = ["payee", "category", "description"];
 
 export type ConflictRow = {
-	field: ConflictField;
+	field: EntryField;
 	label: string;
 	mine: string;
 	theirs: string;
@@ -62,7 +55,7 @@ export type ConflictRow = {
  * "None" for empty text. */
 function shown(
 	row: TransactionAnswer,
-	field: ConflictField,
+	field: EntryField,
 	locale: LabelLocale,
 ): string {
 	switch (field) {
@@ -97,15 +90,18 @@ function shown(
  * The conflict view's rows (BR-P1-26, BR-F03-78): every field of the user's version, which is
  * their change over the row as they opened it, beside the row as it is saved now, each marked
  * when the two read differently. A Goal Transaction has its Goal in place of the payee, the
- * category and the description, which it never has.
+ * category and the description, which it never has. A change carries only a Goal's id, so
+ * `movedTo` names the Goal it moves the Transaction to.
  */
 export function conflictRows(
 	before: TransactionAnswer,
 	change: TransactionEditInput,
 	current: TransactionAnswer,
 	locale: LabelLocale,
+	movedTo: TransactionAnswer["goal"] = null,
 ): ConflictRow[] {
-	const mine = { ...before, ...change } as TransactionAnswer;
+	const goal = change.goalId === undefined ? before.goal : movedTo;
+	const mine = { ...before, ...change, goal } as TransactionAnswer;
 	const isGoal = isGoalType(before.type);
 	const fields = CONFLICT_FIELDS.filter(({ field }) =>
 		isGoal ? !NOT_ON_GOAL_ROWS.includes(field) : field !== "goal",
@@ -126,7 +122,7 @@ function listOf(words: readonly string[]): string {
 /** What Keep mine does (BR-F03-78): "Keep mine saves your change to Description and keeps the
  * rest as it is saved now." It names only the fields the user changed, which is all a resend
  * carries (BR-F03-24, flow 7.4). */
-export function keepMineLine(fields: readonly ConflictField[]): string {
+export function keepMineLine(fields: readonly EntryField[]): string {
 	const labels = CONFLICT_FIELDS.filter(({ field }) => fields.includes(field)).map(
 		({ label }) => label,
 	);

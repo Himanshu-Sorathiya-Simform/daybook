@@ -51,8 +51,7 @@ export type PanelDetailProps = {
  * description; the signed amount; Type, Category, Date, Source and Note; the payee's last 3
  * months; then Edit, Duplicate and Delete with their keys. The history box is left out for a Goal row,
  * with no rows, offline, or when its request fails. A Transaction of a completed, archived or
- * locked Goal says why it can't change where the actions would be. TODO(F06): one of any other
- * Goal has no actions until the entry dialog takes Goals.
+ * locked Goal says why it can't change where the actions would be (BR-F03-50).
  */
 export function PanelDetail({
 	row,
@@ -155,13 +154,11 @@ export function PanelDetail({
 				</section>
 			)}
 			<span className="flex-1" />
-			{readOnlyReason !== null && (
+			{readOnlyReason !== null ?
 				<p className="bg-soft rounded-control text-body text-ink px-3.5 py-3">
 					{readOnlyReason}
 				</p>
-			)}
-			{!goal && (
-				<>
+			:	<>
 					<div className="flex items-center gap-2">
 						<Button
 							onPress={onEdit}
@@ -191,7 +188,7 @@ export function PanelDetail({
 						{detailHint(!singleKeysOff)}
 					</p>
 				</>
-			)}
+			}
 		</div>
 	);
 }

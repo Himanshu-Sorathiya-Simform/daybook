@@ -3697,21 +3697,42 @@ describe("the panel and selection (BR-F03-70 to BR-F03-73, D-554)", () => {
 				},
 			);
 
-			test("an active Goal gives no reason, and has no actions until the dialog takes Goals", async () => {
-				const { user, queryClient } = show(() => ok(GOLDEN_GOAL_LIST));
+			test("an active Goal's has its actions, and E opens it with its Goal", async () => {
+				const { user } = show(() => ok(GOLDEN_GOAL_LIST));
 				await grid();
-				await quiet(queryClient);
-
+				for (const name of ["Edit", "Duplicate", "Delete"])
+					expect(
+						within(panel()).getByRole("button", { name }),
+					).toBeVisible();
 				expect(panel()).not.toHaveTextContent(/can't be changed|is locked/);
+
+				await user.keyboard("e");
+				const dialog = await screen.findByRole("dialog", {
+					name: "Edit Transaction",
+				});
 				expect(
-					within(panel()).queryByRole("button", { name: "Edit" }),
-				).toBeNull();
-				await user.keyboard("ed{Enter}{Delete}");
-				expect(screen.queryByRole("dialog")).toBeNull();
-				expect(screen.queryByRole("alertdialog")).toBeNull();
+					within(dialog).getByRole("radio", { name: /^Vacation/ }),
+				).toBeChecked();
 			});
 
-			test("while the Goals load, and when they fail, no reason shows and the rest does", async () => {
+			test("D duplicates it, and Delete asks about it by its Goal", async () => {
+				const { user } = show(() => ok(GOLDEN_GOAL_LIST));
+				await grid();
+				await user.keyboard("d");
+				expect(
+					await screen.findByRole("dialog", {
+						name: "Duplicate Transaction",
+					}),
+				).toBeVisible();
+				await user.keyboard("{Escape}");
+				await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+				await user.keyboard("{Delete}");
+				expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+					"To Vacation",
+				);
+			});
+
+			test("while the Goals load, and when they fail, the actions show", async () => {
 				let answer: (response: Response) => void = () => {};
 				const { reads, queryClient } = show(
 					() =>
@@ -3723,11 +3744,17 @@ describe("the panel and selection (BR-F03-70 to BR-F03-73, D-554)", () => {
 				await waitFor(() => expect(reads).toHaveLength(1));
 				expect(within(panel()).getByText("To Vacation")).toBeVisible();
 				expect(panel()).not.toHaveTextContent(/can't be changed/);
+				expect(
+					within(panel()).getByRole("button", { name: "Edit" }),
+				).toBeVisible();
 
 				answer(refuse(400, "bad_request"));
 				await quiet(queryClient);
 				expect(within(panel()).getByText("To Vacation")).toBeVisible();
 				expect(panel()).not.toHaveTextContent(/can't be changed/);
+				expect(
+					within(panel()).getByRole("button", { name: "Edit" }),
+				).toBeVisible();
 			});
 
 			test("the reason goes when another row is selected, whose actions show", async () => {

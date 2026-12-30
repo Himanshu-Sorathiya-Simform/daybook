@@ -1,5 +1,6 @@
 import { hashKey, type QueryClient } from "@tanstack/react-query";
 
+import { ApiRequestError } from "@/lib/api/client";
 import { payeeKeys } from "@/lib/api/payees";
 import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import { transactionKeys, viewKeys } from "./keys";
@@ -63,6 +64,23 @@ export async function refreshAfterTransactionWrite(
 			undefined
 		:	queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.profile] }),
 	]);
+}
+
+/** After a refused Transaction write: when the refusal is about a Goal (it is read-only or gone, or
+ * would end below zero), the Goals are read again, since what the page knows of them is out of
+ * date. */
+export async function refreshAfterRefusal(
+	queryClient: QueryClient,
+	error: unknown,
+): Promise<void> {
+	if (!(error instanceof ApiRequestError)) return;
+	const { code, fields } = error;
+	if (
+		code === "goal_read_only"
+		|| code === "parent_missing"
+		|| fields["amountMinor"] !== undefined
+	)
+		await queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.goals] });
 }
 
 /** After a saved-view write, or a refusal that means the list is stale (BR-F03-69): the views

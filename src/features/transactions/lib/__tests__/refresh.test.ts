@@ -2,6 +2,7 @@ import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { payeeKeys } from "@/lib/api/payees";
+import { ApiRequestError } from "@/lib/api/client";
 import { ME_KEY } from "@/lib/api/me";
 import { createQueryClient } from "@/lib/api/query-client";
 import { QUERY_ROOTS } from "@/lib/api/query-keys";
@@ -10,6 +11,7 @@ import { transactionKeys, viewKeys } from "../keys";
 import {
 	dropView,
 	putView,
+	refreshAfterRefusal,
 	refreshAfterTransactionWrite,
 	refreshViews,
 } from "../refresh";
@@ -466,5 +468,44 @@ describe("dropView (BR-F03-69)", () => {
 		const queryClient = createQueryClient();
 		dropView(queryClient, idOf(2));
 		expect(listed(queryClient)).toBeUndefined();
+	});
+});
+
+describe("refreshAfterRefusal", () => {
+	const http = (code: string | null, fields: Record<string, string> = {}) =>
+		new ApiRequestError("http", {
+			status: 422,
+			code,
+			message: "",
+			fields,
+			details: {},
+		});
+	const stale = async (error: unknown) => {
+		const queryClient = createQueryClient();
+		const keys = [KEYS.goalList, KEYS.list, KEYS.me];
+		for (const key of keys) queryClient.setQueryData(key, {});
+		await refreshAfterRefusal(queryClient, error);
+		return keys.filter((key) => queryClient.getQueryState(key)?.isInvalidated);
+	};
+
+	test.each([
+		["a read-only Goal", http("goal_read_only")],
+		[
+			"a Goal that is gone",
+			http("parent_missing", { goalId: "Choose a Goal." }),
+		],
+		["a Goal's floor", http("validation_failed", { amountMinor: "At most." })],
+	])("%s reads the Goals again, and nothing else", async (_, error) => {
+		expect(await stale(error)).toEqual([KEYS.goalList]);
+	});
+
+	test.each([
+		["another field", http("validation_failed", { payee: "Too long." })],
+		["a conflict", http("version_conflict")],
+		["no code", http(null)],
+		["no answer", new ApiRequestError("network")],
+		["a bug", new Error("bug")],
+	])("%s reads nothing again", async (_, error) => {
+		expect(await stale(error)).toEqual([]);
 	});
 });

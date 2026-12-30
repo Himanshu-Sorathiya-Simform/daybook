@@ -356,16 +356,16 @@ describe("PanelDetail (BR-F03-72)", () => {
 		).toBeInTheDocument();
 	});
 
-	test("a Goal row names its Goal, asks for no history and has no actions until the dialog takes Goals", async () => {
+	test("a Goal row names its Goal, asks for no history and has its actions", async () => {
 		const { asked } = renderDetail(goalRow());
 
 		expect(screen.getByText("To Vacation")).toHaveClass("text-heading");
 		expect(details()).toMatchObject({ Type: "To Goal", Goal: "Vacation" });
 		expect(details()).not.toHaveProperty("Category");
 		expect(screen.getByText("−₹3,000.00")).toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
-		expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
-		expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Edit" })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Duplicate" })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Delete" })).toBeVisible();
 		await act(async () => {});
 		expect(asked).toEqual([]);
 	});

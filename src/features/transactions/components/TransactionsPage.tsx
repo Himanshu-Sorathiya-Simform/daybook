@@ -10,7 +10,6 @@ import { useOnline } from "@/hooks/useOnline";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/date-format";
 import type { WeekStart } from "@/lib/geo";
-import { isGoalType } from "@/lib/transactions/model";
 import { matchesFilter } from "@/lib/transactions/match";
 import {
 	useCreatedAnswer,
@@ -96,9 +95,9 @@ export function TransactionsPage({
 	const shown = selection?.state === "shown" ? selection.row : null;
 	// A row names its Goal but not the Goal's state or lock, which the Goals list holds (D-696).
 	const goals = useGoals({ enabled: shown !== null && shown.goalId !== null });
-	// TODO(F06): a Goal's row waits for the entry dialog to take Goals.
+	const reason = shown === null ? null : readOnlyReason(shown, goals.data);
 	const anyDialog = dialogOpen || deleteOpen || viewDialog !== null;
-	const actionable = shown !== null && !isGoalType(shown.type) && !anyDialog;
+	const actionable = shown !== null && reason === null && !anyDialog;
 	const edit = () => {
 		if (actionable) entry.openEdit(shown);
 	};
@@ -225,9 +224,7 @@ export function TransactionsPage({
 			<TransactionPanel
 				isDocked={isDocked}
 				selection={selection}
-				readOnlyReason={
-					shown === null ? null : readOnlyReason(shown, goals.data)
-				}
+				readOnlyReason={reason}
 				summary={summary.isError ? undefined : summary.data}
 				isSummaryPending={
 					summary.isPending && summary.fetchStatus !== "paused"

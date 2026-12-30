@@ -16,6 +16,8 @@ export type SegmentedOption =
 			/** Classes for this option alone, such as `max-md:hidden` for one that a narrow window
 			 * does not offer: CSS decides, so the server draws the final group (D-629). */
 			className?: string;
+			/** Shown, but not one that can be chosen; the arrow keys pass it. */
+			isDisabled?: boolean;
 	  };
 
 export type SegmentedProps = {
@@ -28,7 +30,8 @@ export type SegmentedProps = {
 	label: string;
 	size?: "sm" | "md";
 	/** The options share the full width equally, with their labels centred, as the entry
-	 * dialog's Type does. Otherwise each is as wide as its label. */
+	 * dialog's Type does. On a phone 3 share a line, so
+	 * more than 3 take a second one. Otherwise each is as wide as its label. */
 	fill?: boolean;
 	isDisabled?: boolean;
 	/** Submits the chosen value with a form under this name. */
@@ -71,7 +74,7 @@ export function Segmented({
 			{...(name ? { name } : {})}
 			className={cn(
 				"rounded-control bg-soft gap-0.5 p-0.5",
-				fill ? "flex w-full" : "inline-flex",
+				fill ? "flex w-full flex-wrap" : "inline-flex",
 				className,
 			)}
 		>
@@ -80,6 +83,7 @@ export function Segmented({
 					value: id,
 					label: text,
 					className: optionClass,
+					isDisabled: isOff = false,
 				} =
 					typeof option === "string" ?
 						{ value: option, label: option, className: undefined }
@@ -88,17 +92,22 @@ export function Segmented({
 					<AriaRadioField
 						key={id}
 						value={id}
-
-						className={cn("flex", fill && "flex-1", optionClass)}
+						isDisabled={isOff}
+						className={cn(
+							"flex",
+							fill && "flex-1 max-[30rem]:basis-[30%]",
+							optionClass,
+						)}
 					>
 						<AriaRadioButton
 							className={cn(
 								"text-ink-2 inline-flex cursor-pointer items-center rounded-lg border border-transparent px-3 font-semibold whitespace-nowrap",
-								fill && "flex-1 justify-center",
+								fill && "flex-1 justify-center max-[30rem]:px-1.5",
 								"transition-colors duration-(--dur-fast) ease-out max-md:min-h-11",
 								"selected:border-line selected:bg-page selected:text-ink",
 								"focus-visible:focus-ring",
 								"disabled:text-ink-3 disabled:cursor-not-allowed",
+								isOff && "opacity-50",
 								sizes[size],
 							)}
 						>

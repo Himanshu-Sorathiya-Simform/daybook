@@ -23,10 +23,13 @@ import {
 	rowValues,
 	rowWindow,
 	SERVER_FIELDS,
+	showsField,
 	startValues,
+	typeCaption,
+	typeOptions,
 } from "../entry";
 import { DIALOG_FIELDS } from "../write-errors";
-import { row } from "./fixtures";
+import { goalRow, row, VACATION } from "./fixtures";
 
 // The golden clock (TST-3): 2026-11-02 12:00 in Asia/Kolkata.
 const NOW = new Date("2026-11-02T06:30:00.000Z");
@@ -49,6 +52,7 @@ const DE: EntryLocale = {
 const valid = (overrides: Partial<EntryValues> = {}): EntryValues => ({
 	type: "expense",
 	amount: "640.00",
+	goal: null,
 	payee: "Swiggy",
 	category: "food",
 	date: "2026-11-02",
@@ -68,6 +72,7 @@ describe("startValues (BR-F03-07)", () => {
 		expect(startValues("Asia/Kolkata", NOW)).toEqual({
 			type: "expense",
 			amount: "",
+			goal: null,
 			payee: "",
 			category: null,
 			date: "2026-11-02",
@@ -113,6 +118,7 @@ describe("nextValues (BR-F03-21)", () => {
 		expect(nextValues(saved)).toEqual({
 			type: "refund",
 			amount: "",
+			goal: null,
 			payee: "",
 			category: null,
 			date: "2026-10-30",
@@ -213,6 +219,7 @@ describe("checkEntry: a valid entry (F03 section 8)", () => {
 		).toEqual({
 			ok: true,
 			amountMinor: 64000,
+			goal: null,
 			payee: "Café",
 			category: "food",
 			time: "10:15",
@@ -404,6 +411,7 @@ describe("checkEntry: every field at once", () => {
 			fieldsOf({
 				type: "expense",
 				amount: "",
+				goal: null,
 				payee: "",
 				category: null,
 				date: "2026-10-01",
@@ -491,10 +499,11 @@ describe("createBody (BR-F03-06, BR-F03-20)", () => {
 });
 
 describe("SERVER_FIELDS (BR-F03-48)", () => {
-	test("puts each refused path under its field, and goalId under none until M2", () => {
+	test("puts each refused path under its field, goalId included", () => {
 		expect(SERVER_FIELDS).toEqual({
 			type: "type",
 			amountMinor: "amount",
+			goalId: "goal",
 			payee: "payee",
 			category: "category",
 			occurredOn: "date",
@@ -502,9 +511,7 @@ describe("SERVER_FIELDS (BR-F03-48)", () => {
 			description: "description",
 			note: "note",
 		});
-		expect(DIALOG_FIELDS.filter((path) => !(path in SERVER_FIELDS))).toEqual([
-			"goalId",
-		]);
+		expect(DIALOG_FIELDS.filter((path) => !(path in SERVER_FIELDS))).toEqual([]);
 	});
 });
 
@@ -532,6 +539,15 @@ describe("ENTRY_TEXT (F03 section 8)", () => {
 			noteHint: "Only shown in the details. Line breaks are fine.",
 			discardTitle: "Discard changes?",
 			discardBody: "What you've typed here won't be saved.",
+			typeCaption:
+				"To change this into a Goal Transaction, delete it and add a new one.",
+			goalTypeCaption:
+				"A Goal Transaction can switch between To Goal and From Goal.",
+			goal: "Goal",
+			goalsLoading: "Loading Goals",
+			goalsFailed: "Goals could not be loaded.",
+			goalsRetry: "Retry",
+			goalFirst: "Create a Goal first",
 		});
 	});
 });
@@ -564,6 +580,7 @@ describe("rowValues (BR-F03-11, D-238)", () => {
 		expect(rowValues(ROW_24, IN)).toEqual({
 			type: "expense",
 			amount: "640.00",
+			goal: null,
 			payee: "Swiggy",
 			category: "food",
 			date: "2026-10-19",
@@ -600,15 +617,6 @@ describe("rowValues (BR-F03-11, D-238)", () => {
 			category: null,
 		});
 	});
-
-	test("Goal rows wait for M2's Goal fields", () => {
-		expect(() =>
-			rowValues(row({ type: "goal_contribution", category: null }), IN),
-		).toThrow(RangeError);
-		expect(() =>
-			rowValues(row({ type: "goal_withdrawal", category: null }), IN),
-		).toThrow(RangeError);
-	});
 });
 
 describe("duplicateValues (BR-F03-28)", () => {
@@ -618,6 +626,7 @@ describe("duplicateValues (BR-F03-28)", () => {
 		).toEqual({
 			type: "expense",
 			amount: "640.00",
+			goal: null,
 			payee: "Swiggy",
 			category: "food",
 			date: "2026-11-02",
@@ -991,5 +1000,259 @@ describe("chargeNoticeLink (BR-F03-16, D-586)", () => {
 				payee: "Netflix",
 			}),
 		).toBeNull();
+	});
+});
+
+describe("Goal types in the entry (BR-F03-48, BR-F03-51)", () => {
+	const FUND = "0199a000-0000-7000-8000-0000000000f2";
+	const GOALS = ["goal_contribution", "goal_withdrawal"] as const;
+	const OTHERS = ["expense", "income", "refund"] as const;
+	/** Everything the hidden fields can hold wrong, which a Goal type never looks at. */
+	const hidden = {
+		payee: "a".repeat(81),
+		category: "food",
+		description: "a".repeat(121),
+	} as const;
+	const into = (overrides: Partial<EntryValues> = {}) =>
+		valid({ type: "goal_contribution", goal: VACATION.id, ...overrides });
+
+	test("a new Transaction and a duplicate can take all five types, in order", () => {
+		expect(typeOptions(null)).toEqual([
+			{ value: "expense", label: "Expense", isDisabled: false },
+			{ value: "income", label: "Income", isDisabled: false },
+			{ value: "refund", label: "Refund", isDisabled: false },
+			{ value: "goal_contribution", label: "To Goal", isDisabled: false },
+			{ value: "goal_withdrawal", label: "From Goal", isDisabled: false },
+		]);
+	});
+
+	test.each([
+		...OTHERS.map((type) => [type, ["To Goal", "From Goal"]] as const),
+		...GOALS.map((type) => [type, ["Expense", "Income", "Refund"]] as const),
+	])("an edit of %s has the other group's types disabled", (type, disabled) => {
+		expect(
+			typeOptions({ type })
+				.filter((each) => each.isDisabled)
+				.map((each) => each.label),
+		).toEqual(disabled);
+		expect(typeCaption(type)).toBe(
+			disabled.length === 2 ?
+				"To change this into a Goal Transaction, delete it and add a new one."
+			:	"A Goal Transaction can switch between To Goal and From Goal.",
+		);
+	});
+
+	test("each group shows its own fields, and both the rest", () => {
+		const fields = Object.keys(valid()) as (keyof EntryValues)[];
+		const hiddenOn = (type: EntryValues["type"]) =>
+			fields.filter((field) => !showsField(type, field));
+		for (const type of GOALS)
+			expect(hiddenOn(type)).toEqual(["payee", "category", "description"]);
+		for (const type of OTHERS) expect(hiddenOn(type)).toEqual(["goal"]);
+	});
+
+	test.each(GOALS)(
+		"%s checks no payee, category or description, and answers none",
+		(type) => {
+			expect(
+				checkEntry(into({ type, ...hidden, note: " For Goa " }), IN, NOW),
+			).toEqual({
+				ok: true,
+				amountMinor: 64000,
+				goal: VACATION.id,
+				payee: null,
+				category: null,
+				time: "10:15",
+				description: null,
+				note: "For Goa",
+			});
+		},
+	);
+
+	test.each(OTHERS)(
+		"%s never looks at the Goal it held, and answers none",
+		(type) => {
+			const values = valid({
+				type,
+				category: type === "income" ? "salary" : "food",
+				goal: VACATION.id,
+			});
+			expect(checkEntry(values, IN, NOW, undefined, [])).toMatchObject({
+				ok: true,
+				goal: null,
+				payee: "Swiggy",
+			});
+		},
+	);
+
+	test("an empty Goal entry names the amount and the Goal alone", () => {
+		expect(
+			fieldsOf(into({ amount: "", goal: null, payee: "", category: null })),
+		).toEqual({
+			amount: "Enter an amount.",
+			goal: "Choose a Goal.",
+		});
+	});
+
+	test("the amount, the date, the time and the note are checked as on any other", () => {
+		expect(
+			fieldsOf(
+				into({
+					amount: "0",
+					date: "2026-10-22",
+					time: null,
+					note: "a".repeat(501),
+				}),
+			),
+		).toEqual({
+			amount: "Enter an amount above zero.",
+			date: "Choose today or one of the 10 days before.",
+			time: "Enter a time.",
+			note: "Use 500 characters or fewer.",
+		});
+	});
+
+	describe("a Goal the picker does not offer", () => {
+		const goalMessage = (
+			values: EntryValues,
+			offered: { id: string }[] | undefined,
+			start?: EntryValues,
+		) => {
+			const checked = checkEntry(
+				values,
+				IN,
+				NOW,
+				start && {
+					start,
+					window: { firstOn: "2026-10-23", lastOn: "2026-11-02" },
+				},
+				offered,
+			);
+			return checked.ok ? undefined : checked.fields.goal;
+		};
+		const CHOOSE = "Choose a Goal.";
+
+		test("is refused on a new one, and passes once offered", () => {
+			expect(goalMessage(into(), [])).toBe(CHOOSE);
+			expect(goalMessage(into(), [{ id: FUND }])).toBe(CHOOSE);
+			expect(
+				goalMessage(into(), [{ id: FUND }, { id: VACATION.id }]),
+			).toBeUndefined();
+		});
+
+		test("passes while the Goals are not known, but no Goal does not", () => {
+			expect(goalMessage(into(), undefined)).toBeUndefined();
+			expect(goalMessage(into({ goal: null }), undefined)).toBe(CHOOSE);
+		});
+
+		test("passes when it is the one an edit started with, and no other does", () => {
+			expect(goalMessage(into(), [], into())).toBeUndefined();
+			expect(goalMessage(into({ goal: FUND }), [], into())).toBe(CHOOSE);
+			expect(
+				goalMessage(into({ goal: FUND }), [{ id: FUND }], into()),
+			).toBeUndefined();
+		});
+
+		test("no Goal is refused even on an edit that started with none", () => {
+			const none = into({ goal: null });
+			expect(goalMessage(none, [], none)).toBe(CHOOSE);
+		});
+	});
+
+	test("a create sends the Goal, and none of what the hidden fields hold", () => {
+		const values = into({ ...hidden, type: "goal_withdrawal" });
+		const checked = checkEntry(values, IN, NOW);
+		if (!checked.ok) throw new Error("expected a valid entry");
+		expect(createBody(values, checked, IN, NOW)).toMatchObject({
+			type: "goal_withdrawal",
+			amountMinor: 64000,
+			goalId: VACATION.id,
+			payee: null,
+			category: null,
+			description: null,
+		});
+	});
+
+	test("a Goal row opens with its Goal, and a duplicate copies it, dated now", () => {
+		const taken = goalRow({ type: "goal_withdrawal", note: "Tickets" });
+		const values = {
+			type: "goal_withdrawal",
+			amount: "3,000.00",
+			goal: VACATION.id,
+			payee: "",
+			category: null,
+			description: "",
+			note: "Tickets",
+		};
+		expect(rowValues(taken, IN)).toEqual({
+			...values,
+			date: "2026-10-15",
+			time: "09:30",
+		});
+		expect(duplicateValues(taken, IN, NOW)).toEqual({
+			...values,
+			date: "2026-11-02",
+			time: "12:00",
+		});
+	});
+
+	test("Save and add another keeps the type and empties the Goal", () => {
+		expect(nextValues(into())).toMatchObject({
+			type: "goal_contribution",
+			goal: null,
+			amount: "",
+			date: "2026-11-02",
+		});
+	});
+
+	test("choosing another Goal is a change", () => {
+		expect(isChanged(into(), into())).toBe(false);
+		expect(isChanged(into({ goal: FUND }), into())).toBe(true);
+	});
+
+	describe("an edit", () => {
+		const stored = goalRow();
+		const start = rowValues(stored, IN);
+		const bodyOf = (changes: Partial<EntryValues>) => {
+			const values = { ...start, ...changes };
+			const checked = checkEntry(
+				values,
+				IN,
+				NOW,
+				{ start, window: rowWindow(stored.createdAt, IN.timezone) },
+				[{ id: FUND }],
+			);
+			if (!checked.ok) throw new Error(JSON.stringify(checked.fields));
+			return editBody(values, checked, { row: stored, start }, IN);
+		};
+
+		test("sends only what changed", () => {
+			expect(bodyOf({})).toBeNull();
+			expect(bodyOf({ goal: FUND })).toEqual({ goalId: FUND });
+			expect(bodyOf({ type: "goal_withdrawal" })).toEqual({
+				type: "goal_withdrawal",
+			});
+			expect(bodyOf({ amount: "2500", note: "Less" })).toEqual({
+				amountMinor: 250000,
+				currency: "INR",
+				note: "Less",
+			});
+		});
+
+		test("the conflict view names a moved Goal after the amount", () => {
+			expect(
+				changedFields(
+					{
+						note: "x",
+						goalId: FUND,
+						amountMinor: 1,
+						currency: "INR",
+						type: "goal_withdrawal",
+					},
+					start,
+					start,
+				),
+			).toEqual(["type", "amount", "goal", "note"]);
+		});
 	});
 });

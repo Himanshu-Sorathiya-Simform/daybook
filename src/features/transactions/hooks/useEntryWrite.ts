@@ -7,7 +7,7 @@ import type { TransactionEditInput } from "@/lib/transactions/schemas";
 import type { EntryField, EntryLocale } from "../lib/entry";
 import { SERVER_FIELDS } from "../lib/entry";
 import { TRANSACTIONS_TEXT } from "../lib/messages";
-import { refreshAfterTransactionWrite } from "../lib/refresh";
+import { refreshAfterRefusal, refreshAfterTransactionWrite } from "../lib/refresh";
 import type { TransactionAnswer } from "../lib/types";
 import { readWriteError } from "../lib/write-errors";
 
@@ -23,6 +23,8 @@ export type EntryWriteOptions = {
 	/** The row an edit is on, or `null` for a new Transaction or a duplicate. */
 	editing: TransactionAnswer | null;
 	locale: EntryLocale;
+	/** Whether the dialog shows a field now: a message for one it does not is its own line. */
+	isShown: (field: EntryField) => boolean;
 	onClose: () => void;
 	/** A refusal named fields: the dialog moves focus to the first. */
 	onFieldsRefused: () => void;
@@ -38,6 +40,7 @@ export type EntryWriteOptions = {
 export function useEntryWrite({
 	editing,
 	locale,
+	isShown,
 	onClose,
 	onFieldsRefused,
 }: EntryWriteOptions) {
@@ -65,6 +68,7 @@ export function useEntryWrite({
 
 	/** A refused save: its messages under their fields, or one line (flows 7.1 and 7.3). */
 	const refused = (error: unknown) => {
+		void refreshAfterRefusal(queryClient, error);
 		const outcome = readWriteError(error, {
 			mode: editing ? "edit" : "create",
 			dateLocale: locale.dateLocale,
@@ -84,7 +88,7 @@ export function useEntryWrite({
 		let line = outcome.message;
 		for (const [path, text] of Object.entries(outcome.fields)) {
 			const field = SERVER_FIELDS[path as keyof typeof SERVER_FIELDS];
-			if (field) messages[field] ??= text;
+			if (isShown(field)) messages[field] ??= text;
 			else line ??= text;
 		}
 		setServer(messages);

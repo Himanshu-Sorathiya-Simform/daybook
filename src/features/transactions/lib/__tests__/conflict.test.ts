@@ -246,6 +246,26 @@ describe("conflictRows of a Goal Transaction (BR-F03-78, D-713)", () => {
 		});
 	});
 
+	test("an edit that moves it names the Goal it moves to", () => {
+		const fund = { ...VACATION, id: "fund", name: "Emergency fund" };
+		const moved = conflictRows(MINE, { goalId: "fund" }, MINE, IN, fund);
+		expect(moved[2]).toMatchObject({
+			mine: "Emergency fund",
+			theirs: "Vacation",
+			differs: true,
+		});
+		// One that is not known never passes for the old one.
+		expect(conflictRows(MINE, { goalId: "fund" }, MINE, IN)[2]).toMatchObject({
+			mine: "None",
+			differs: true,
+		});
+		// Without a move, the name given is not used.
+		expect(conflictRows(MINE, { note: "x" }, MINE, IN, fund)[2]).toMatchObject({
+			mine: "Vacation",
+			differs: false,
+		});
+	});
+
 	test("a Goal that is not known reads None", () => {
 		const rows = conflictRows(MINE, {}, { ...MINE, goal: null }, IN);
 		expect(rows[2]).toMatchObject({ theirs: "None", differs: true });
