@@ -123,6 +123,17 @@ export function chooseExactlyMessage(limit: number): string {
 	return `Choose exactly ${goals(limit)}.`;
 }
 
+/** "2 Goals are locked.", the notice after a choice (BR-F06-15). */
+export function goalsLockedText(count: number): string {
+	return `${goals(count)} ${count === 1 ? "is" : "are"} locked.`;
+}
+
+/** "Premium ended, so 2 Goals are locked. Choose which 3 stay editable." (BR-F06-15) */
+export function lapseText(lockedCount: number, limit: number): string {
+	const choice = limit === 1 ? "one stays" : `${limit} stay`;
+	return `Premium ended, so ${goalsLockedText(lockedCount)} Choose which ${choice} editable.`;
+}
+
 /** "Vacation has 3 Transactions. Archive it to keep them, or delete it with its Transactions.",
  * or, when the last of them has gone since the dialog named them, that it has none (D-692). */
 export function hasTransactionsMessage(name: string, count: number): string {

@@ -1,69 +1,117 @@
 import { describe, expect, test } from "vitest";
 
-import { OPEN_PARAM, readOpenParam, withoutOpen } from "../open-param";
+import {
+	CHOOSE_GOALS_PATH,
+	CHOOSE_PARAM,
+	OPEN_PARAM,
+	readLinkParam,
+	withoutLinkParam,
+} from "../open-param";
 
 const ID = "0192f0c4-7a1e-7c3b-9d2a-000000000001";
 
-describe("readOpenParam (BR-F05-21)", () => {
+describe("readLinkParam (BR-F05-21)", () => {
 	test("is the id in ?open=", () => {
 		expect(OPEN_PARAM).toBe("open");
-		expect(readOpenParam(new URLSearchParams(`open=${ID}`))).toBe(ID);
+		expect(readLinkParam(new URLSearchParams(`open=${ID}`), OPEN_PARAM)).toBe(
+			ID,
+		);
 	});
 
 	test("is null with no parameter", () => {
-		expect(readOpenParam(new URLSearchParams(""))).toBeNull();
-		expect(readOpenParam(new URLSearchParams("view=table"))).toBeNull();
+		expect(readLinkParam(new URLSearchParams(""), OPEN_PARAM)).toBeNull();
+		expect(
+			readLinkParam(new URLSearchParams("view=table"), OPEN_PARAM),
+		).toBeNull();
 	});
 
 	test("is null for an empty value", () => {
-		expect(readOpenParam(new URLSearchParams("open="))).toBeNull();
+		expect(readLinkParam(new URLSearchParams("open="), OPEN_PARAM)).toBeNull();
 	});
 
 	test("takes the first of a repeated parameter", () => {
-		expect(readOpenParam(new URLSearchParams("open=a&open=b"))).toBe("a");
+		expect(readLinkParam(new URLSearchParams("open=a&open=b"), OPEN_PARAM)).toBe(
+			"a",
+		);
 	});
 
 	test("keeps an id as given, with no trimming or case change", () => {
-		expect(readOpenParam(new URLSearchParams("open=%20Ab"))).toBe(" Ab");
+		expect(readLinkParam(new URLSearchParams("open=%20Ab"), OPEN_PARAM)).toBe(
+			" Ab",
+		);
 	});
 });
 
-describe("withoutOpen (BR-F05-21)", () => {
+describe("withoutLinkParam (BR-F05-21)", () => {
 	const origin = "http://localhost:3000";
 
 	test("removes the parameter and leaves the bare page", () => {
-		expect(withoutOpen(`${origin}/subscriptions?open=abc`, origin)).toBe(
-			"/subscriptions",
-		);
+		expect(
+			withoutLinkParam(`${origin}/subscriptions?open=abc`, origin, OPEN_PARAM),
+		).toBe("/subscriptions");
 	});
 
 	test("keeps every other parameter and the hash", () => {
 		expect(
-			withoutOpen(`${origin}/subscriptions?x=1&open=abc&y=2#top`, origin),
+			withoutLinkParam(
+				`${origin}/subscriptions?x=1&open=abc&y=2#top`,
+				origin,
+				OPEN_PARAM,
+			),
 		).toBe("/subscriptions?x=1&y=2#top");
 	});
 
 	test("changes nothing when there is none", () => {
-		expect(withoutOpen(`${origin}/subscriptions?x=1`, origin)).toBe(
-			"/subscriptions?x=1",
-		);
+		expect(
+			withoutLinkParam(`${origin}/subscriptions?x=1`, origin, OPEN_PARAM),
+		).toBe("/subscriptions?x=1");
 	});
 
 	test("removes a repeated parameter entirely", () => {
-		expect(withoutOpen(`${origin}/subscriptions?open=a&open=b`, origin)).toBe(
-			"/subscriptions",
-		);
+		expect(
+			withoutLinkParam(
+				`${origin}/subscriptions?open=a&open=b`,
+				origin,
+				OPEN_PARAM,
+			),
+		).toBe("/subscriptions");
 	});
 
 	test("leaves a parameter that only ends in the name", () => {
-		expect(withoutOpen(`${origin}/goals?reopen=1&open=a`, origin)).toBe(
-			"/goals?reopen=1",
-		);
+		expect(
+			withoutLinkParam(`${origin}/goals?reopen=1&open=a`, origin, OPEN_PARAM),
+		).toBe("/goals?reopen=1");
 	});
 
 	test("takes a relative address too", () => {
-		expect(withoutOpen("/subscriptions?open=abc", origin)).toBe(
+		expect(withoutLinkParam("/subscriptions?open=abc", origin, OPEN_PARAM)).toBe(
 			"/subscriptions",
+		);
+	});
+});
+
+describe("the link to the choice of editable Goals (BR-F06-15, D-703)", () => {
+	const origin = "https://daybook.test";
+
+	test("is /goals with choose=1, which the page reads back and removes", () => {
+		expect(CHOOSE_GOALS_PATH).toBe("/goals?choose=1");
+		const { searchParams } = new URL(CHOOSE_GOALS_PATH, origin);
+		expect(readLinkParam(searchParams, CHOOSE_PARAM)).toBe("1");
+		expect(withoutLinkParam(CHOOSE_GOALS_PATH, origin, CHOOSE_PARAM)).toBe(
+			"/goals",
+		);
+	});
+
+	test("each parameter is read and removed on its own", () => {
+		const both = "/goals?open=a&choose=1#top";
+		expect(readLinkParam(new URL(both, origin).searchParams, OPEN_PARAM)).toBe(
+			"a",
+		);
+		expect(withoutLinkParam(both, origin, CHOOSE_PARAM)).toBe(
+			"/goals?open=a#top",
+		);
+		expect(withoutLinkParam(both, origin, OPEN_PARAM)).toBe(
+			"/goals?choose=1#top",
 		);
 	});
 });

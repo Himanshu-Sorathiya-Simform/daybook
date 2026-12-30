@@ -238,8 +238,14 @@ describe("the button under the plan (BR-F06-23, D-707)", () => {
 			action("vacation", { record: { targetDate: "2026-11-01" } }),
 			"newDate",
 		],
-		// A locked or ended Goal can't be edited.
-		["locked", action("vacation", { item: { locked: true } }), null],
+		// A locked Goal can't be edited, but it can be chosen (BR-F06-14).
+		["locked", action("vacation", { item: { locked: true } }), "chooseGoals"],
+		[
+			"locked with no date",
+			action("emergencyFund", { item: { locked: true } }),
+			"chooseGoals",
+		],
+		// An ended one can't be edited either.
 		[
 			"completed",
 			action("vacation", {

@@ -14,6 +14,7 @@ import { REGISTRY } from "@/server/capabilities/registry";
 import { addGoal } from "@/server/dal/goals/__tests__/helpers";
 import { NO_PLAN } from "@/server/dal/me";
 import { serverEnv } from "@/server/env";
+import { changeGoal, chooseGoals, freshUser } from "../../goals/__tests__/helpers";
 import { GET } from "../route";
 
 /** `GET /api/me` (BR-F02-25, BR-P4-11, D-505, D-506) through the route wrapper, real sessions
@@ -114,6 +115,35 @@ describe("GET /api/me", () => {
 			[who.id, GOLDEN_NOW],
 		);
 		expect(await goals()).toEqual({ lockedCount: 2, needsChoice: false });
+	});
+
+	// AC-F06-05, BR-F06-13, BR-F06-15: the choice through its own endpoint.
+	test("five active Goals: a refused choice still asks, a saved one ends it, and an archive leaves fewer locked", async () => {
+		const who = await freshUser(owner, users, "me-choice");
+		const ids: string[] = [];
+		for (const month of [1, 2, 3, 4, 5]) {
+			const createdAt = new Date(Date.UTC(2026, month - 1, 5)).toISOString();
+			const { id } = await addGoal(owner, who.id, {
+				createdAt,
+				updatedAt: createdAt,
+			});
+			ids.push(id);
+		}
+		const goals = async () =>
+			((await me(who)).body as { data: { goals: unknown } }).data.goals;
+		expect(await goals()).toEqual({ lockedCount: 2, needsChoice: true });
+		const refused = await chooseGoals({ goalIds: ids.slice(0, 2) }, who);
+		expect(refused.status).toBe(422);
+		expect(await goals()).toEqual({ lockedCount: 2, needsChoice: true });
+		const saved = await chooseGoals({ goalIds: ids.slice(2) }, who);
+		expect(saved.status).toBe(200);
+		expect(await goals()).toEqual({ lockedCount: 2, needsChoice: false });
+		const archived = await changeGoal(ids[0]!)(
+			{ state: "archived", changedAt: GOLDEN_NOW },
+			who,
+		);
+		expect(archived.status).toBe(200);
+		expect(await goals()).toEqual({ lockedCount: 1, needsChoice: false });
 	});
 
 	test("F12's no-plan block: not Premium, status none, every other field null, not a duplicate", () => {

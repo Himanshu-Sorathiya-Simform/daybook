@@ -10,7 +10,8 @@ import { canAddMoney, canTakeOut } from "./money";
 import { dayOf } from "./rows";
 import { goalStatus, nothingAddedText } from "./status";
 
-/** What the button under a plan offers. Each opens Edit at the date (D-707). */
+/** What the button under a plan offers. `chooseGoals` opens the choose dialog (BR-F06-40), and
+ * every other one Edit at the date (D-707). */
 export type PlanAction = keyof typeof PLAN_ACTIONS;
 
 /** The plan box of the panel: `lead` is the emphasized start, `rest` what follows. Either can
@@ -85,7 +86,7 @@ function lockedPlan({ name }: GoalItem, limit: number | null): GoalPlan {
 	return {
 		lead: `${name} is locked.`,
 		rest: `Upgrade, or choose it as ${choice}. You can still archive it and get its money back.`,
-		action: null,
+		action: "chooseGoals",
 	};
 }
 

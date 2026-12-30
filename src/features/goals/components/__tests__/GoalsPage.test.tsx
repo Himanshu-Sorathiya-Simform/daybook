@@ -19,12 +19,14 @@ import {
 	urlHarness,
 } from "@/hooks/__tests__/helpers";
 import { goalKeys } from "@/lib/api/goals";
+import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import {
 	goalItem,
 	GOLDEN_FORMATS,
 	GOLDEN_GOAL_LIST,
 } from "@/lib/goals/__tests__/fixtures";
 import type { GoalItem, GoalList, GoalSummary } from "@/lib/goals/answers";
+import { lockedGoalIds } from "@/lib/goals/locks";
 import { moved, pageOf } from "../../lib/__tests__/transactions";
 import { VIEW_KEY } from "../../lib/view";
 import { GoalsPage, type GoalsPageProps } from "../GoalsPage";
@@ -2544,6 +2546,315 @@ describe("Complete, Archive, Reopen, Delete and the limit (BR-F06-28, BR-F06-30,
 			expect(
 				screen.getByRole("textbox", { name: "What are you saving for?" }),
 			).toHaveValue("Car");
+		});
+	});
+});
+
+describe("locks after Premium ends (BR-F06-12 to BR-F06-15, BR-F06-40)", () => {
+	const make = (n: number, name: string, item: Partial<GoalItem> = {}) =>
+		goalItem("vacation", {
+			item: {
+				id: `0192f1a0-0000-7000-8001-0000000000d${n}`,
+				name,
+				createdAt: `2026-0${n}-05T06:00:00.000Z`,
+				...item,
+			},
+		});
+	const FIVE = [
+		make(1, "Emergency fund"),
+		make(2, "Vacation"),
+		make(3, "New laptop"),
+		make(4, "Baby fund"),
+		make(5, "Scooter"),
+	];
+	const ASKS =
+		"Premium ended, so 2 Goals are locked. Choose which 3 stay editable.";
+	const CHOSEN = "2 Goals are locked.";
+	const TITLE = "Choose 3 Goals to keep editable";
+
+	/** A page on a small server that locks as the real one does, with a limit of 3. */
+	function setup({
+		items = FIVE,
+		docked = true,
+		search = "",
+		seeded = true,
+		chosen = false,
+	}: {
+		items?: GoalItem[];
+		docked?: boolean;
+		search?: string;
+		seeded?: boolean;
+		/** A choice was made before. */
+		chosen?: boolean;
+	} = {}) {
+		media({ wide: true, docked });
+		let saved = items;
+		let hasChosen = chosen;
+		const locks = () => lockedGoalIds(saved, 3);
+		const list = () => {
+			const locked = locks();
+			return listOf(
+				saved.map((goal) => ({ ...goal, locked: locked.has(goal.id) })),
+				{
+					activeCount: saved.filter((goal) => goal.state === "active")
+						.length,
+					limit: 3,
+					lockedCount: locked.size,
+					needsChoice: locked.size > 0 && !hasChosen,
+				},
+			);
+		};
+		const view = renderPage({
+			...(seeded ? { seed: list() } : {}),
+			answer: () => ok(list()),
+			search,
+		});
+		const choices = route(network, "put", "/api/goals/editable", ({ body }) => {
+			const { goalIds } = body as { goalIds: string[] };
+			hasChosen = true;
+			saved = saved.map((goal) => ({
+				...goal,
+				keepEditable: goalIds.includes(goal.id),
+			}));
+			return ok(list());
+		});
+		for (const item of items)
+			route(network, "patch", `/api/goals/${item.id}`, ({ body }) => {
+				const goal: GoalItem = {
+					...saved.find((each) => each.id === item.id)!,
+					...(body as Partial<GoalItem>),
+					progressMinor: 0,
+				};
+				saved = saved.map((each) => (each.id === item.id ? goal : each));
+				return ok({ goal, transactions: [], currency: "INR" });
+			});
+		return { ...view, choices };
+	}
+	const panel = () => screen.getByRole("complementary", { name: "Goal" });
+	const button = (name: string | RegExp) => screen.getByRole("button", { name });
+	const dialog = () => screen.queryByRole("dialog", { name: TITLE });
+	const noDialog = () =>
+		waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	const toggle = (user: ReturnType<typeof setup>["user"], name: string) =>
+		user.click(screen.getByRole("checkbox", { name: new RegExp(`^${name} `) }));
+	const lockedRows = () =>
+		FIVE.map(({ name }) => name).filter((name) =>
+			within(rowOf(name)).queryByText("Locked"),
+		);
+
+	// AC-F06-38
+	test("the banner shows once, over the summary, and the newest two Goals are locked", () => {
+		setup();
+		expect(screen.getAllByText(ASKS)).toHaveLength(1);
+		expect(
+			screen
+				.getByText(ASKS)
+				.compareDocumentPosition(screen.getByText("Saved in Goals"))
+				& Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(lockedRows()).toEqual(["Baby fund", "Scooter"]);
+		expect(screen.getByText("5 of 3 active")).toBeVisible();
+	});
+
+	test("nothing locked: no banner and no notice", () => {
+		setup({ items: FIVE.slice(0, 3), chosen: true });
+		expect(screen.queryByText(/(is|are) locked\./)).toBeNull();
+		// The badge alone: React Aria's announcement of another test's row may still be there.
+		expect(screen.queryByText("Locked")).toBeNull();
+		expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+	});
+
+	// AC-F06-51
+	test("Choose, save: the locks move, the notice with Change stays and has the focus, and no Undo shows", async () => {
+		const { user, choices, queryClient } = setup();
+		const me = { user: { id: "u" } };
+		let reads = 0;
+		queryClient.setQueryDefaults([QUERY_ROOTS.me], {
+			queryFn: () => {
+				reads += 1;
+				return me;
+			},
+		});
+		await queryClient.prefetchQuery({ queryKey: [QUERY_ROOTS.me] });
+		await user.click(button("Choose"));
+		expect(dialog()).toBeVisible();
+		await toggle(user, "Vacation");
+		await toggle(user, "Scooter");
+		await user.click(button("Save choice"));
+		await noDialog();
+		expect(choices.map(({ body }) => body)).toEqual([
+			{ goalIds: [FIVE[0]!.id, FIVE[2]!.id, FIVE[4]!.id] },
+		]);
+		expect(lockedRows()).toEqual(["Vacation", "Baby fund"]);
+		expect(screen.queryByText(ASKS)).toBeNull();
+		expect(screen.getByText(CHOSEN)).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+		await waitFor(() => expect(button("Change")).toHaveFocus());
+		expect(reads).toBe(1);
+		expect(queryClient.getQueryState([QUERY_ROOTS.me])?.isInvalidated).toBe(
+			true,
+		);
+	});
+
+	test("Change opens it again with the choice as it is", async () => {
+		const { user } = setup({
+			items: FIVE.map((goal, n) => ({ ...goal, keepEditable: n > 1 })),
+			chosen: true,
+		});
+		expect(lockedRows()).toEqual(["Emergency fund", "Vacation"]);
+		await user.click(button("Change"));
+		expect(
+			screen
+				.getAllByRole("checkbox", { checked: true })
+				.map((each) => (each as HTMLInputElement).value),
+		).toEqual(FIVE.slice(2).map(({ id }) => id));
+		await user.click(button("Not now"));
+		await noDialog();
+		expect(screen.getByText(CHOSEN)).toBeVisible();
+		await waitFor(() => expect(button("Change")).toHaveFocus());
+	});
+
+	test("Choose Goals in a locked Goal's panel: chosen, it can be edited, and the focus stays on its plan", async () => {
+		const { user } = setup();
+		await user.click(rowOf("Scooter"));
+		expect(within(panel()).queryByRole("button", { name: "Edit" })).toBeNull();
+		await user.click(
+			within(panel()).getByRole("button", { name: "Choose Goals" }),
+		);
+		await toggle(user, "New laptop");
+		await toggle(user, "Scooter");
+		await user.click(button("Save choice"));
+		await noDialog();
+		expect(within(panel()).getByRole("button", { name: "Edit" })).toBeVisible();
+		expect(
+			within(panel()).queryByRole("button", { name: "Choose Goals" }),
+		).toBeNull();
+		await waitFor(() =>
+			expect(button("Change the date or target")).toHaveFocus(),
+		);
+	});
+
+	test("a locked Goal that reached its target has no plan once chosen: its row takes the focus", async () => {
+		const { user } = setup({
+			items: [
+				...FIVE.slice(0, 4),
+				goalItem("vacation", {
+					record: {
+						id: FIVE[4]!.id,
+						name: "Scooter",
+						createdAt: FIVE[4]!.createdAt,
+					},
+					money: { progressMinor: 3000000 },
+				}),
+			],
+		});
+		await user.click(rowOf("Scooter"));
+		await user.click(button("Choose Goals"));
+		await toggle(user, "New laptop");
+		await toggle(user, "Scooter");
+		await user.click(button("Save choice"));
+		await noDialog();
+		expect(
+			within(panel()).getByRole("button", { name: "Mark as completed" }),
+		).toBeVisible();
+		await waitFor(() => expect(rowOf("Scooter")).toHaveFocus());
+	});
+
+	test("the page's keys do nothing under it", async () => {
+		const { user } = setup();
+		await user.click(rowOf("Vacation"));
+		await user.click(button("Choose"));
+		await user.keyboard("eat{Delete}");
+		expect(screen.getAllByRole("dialog")).toEqual([dialog()]);
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	});
+
+	test("A, T and E do nothing on a locked Goal; Archive and Delete are left", async () => {
+		const { user } = setup();
+		await user.click(rowOf("Scooter"));
+		await user.keyboard("ate");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(
+			within(panel())
+				.getAllByRole("button")
+				.map((each) => each.textContent)
+				.slice(-2),
+		).toEqual(["Archive", "Delete"]);
+	});
+
+	// AC-F06-37
+	test("archiving locked Goals: the count follows, and with the last one the banner goes", async () => {
+		const { user } = setup();
+		const archive = async (name: string) => {
+			await user.click(rowOf(name));
+			await user.click(
+				within(panel()).getByRole("button", { name: "Archive" }),
+			);
+			await user.click(button(/^Archive and return/));
+			await noDialog();
+		};
+		await archive("Scooter");
+		expect(
+			screen.getByText(
+				"Premium ended, so 1 Goal is locked. Choose which 3 stay editable.",
+			),
+		).toBeVisible();
+		await archive("Baby fund");
+		expect(screen.queryByText(/Premium ended/)).toBeNull();
+		expect(screen.queryByRole("button", { name: "Choose" })).toBeNull();
+	});
+
+	describe("the link from another page's banner, /goals?choose=1", () => {
+		test("opens the dialog and drops the parameter", async () => {
+			const { calls } = setup({ search: "?choose=1" });
+			expect(dialog()).toBeVisible();
+			await waitFor(() =>
+				expect(calls).toEqual([{ mode: "replace", href: "/goals" }]),
+			);
+		});
+
+		test("one locked Goal is enough to choose", () => {
+			setup({ search: "?choose=1", items: FIVE.slice(0, 4) });
+			expect(dialog()).toBeVisible();
+		});
+
+		test("waits for the Goals to load", async () => {
+			setup({ search: "?choose=1", seeded: false });
+			expect(dialog()).toBeNull();
+			await waitFor(() => expect(dialog()).toBeVisible());
+		});
+
+		test("with nothing locked it opens nothing, and the parameter still goes", async () => {
+			const { calls } = setup({
+				search: "?choose=1",
+				items: FIVE.slice(0, 3),
+			});
+			await waitFor(() => expect(calls).toHaveLength(1));
+			expect(calls[0]?.href).toBe("/goals");
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+
+		test("closed, it stays closed when the Goals are read again, and the focus has a place", async () => {
+			const { user, queryClient } = setup({ search: "?choose=1" });
+			await user.click(button("Not now"));
+			await noDialog();
+			await waitFor(() => expect(button("New Goal")).toHaveFocus());
+			await act(() =>
+				queryClient.invalidateQueries({ queryKey: goalKeys.all }),
+			);
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+
+		test("with ?open= too, the Goal is selected under it and both parameters go", async () => {
+			const { calls } = setup({
+				search: `?open=${FIVE[4]!.id}&choose=1`,
+			});
+			expect(dialog()).toBeVisible();
+			await waitFor(() => expect(calls).toHaveLength(2));
+			expect(calls[1]?.href).toBe("/goals");
+			expect(
+				screen.getByText("Scooter is locked.", { selector: "strong" }),
+			).toBeInTheDocument();
 		});
 	});
 });

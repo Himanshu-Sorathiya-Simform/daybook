@@ -9,11 +9,12 @@ import type { Confirmed } from "../lib/notices";
 import { refreshAfterGoalWrite } from "../lib/refresh";
 import { readGoalWriteError } from "../lib/write-errors";
 
-/** One write of a dialog. */
-export type GoalAttempt = {
+/** One write of a dialog. `Saved` is what it reports once confirmed: for a choice of editable
+ * Goals, which has no notice, nothing. */
+export type GoalAttempt<Saved = Confirmed> = {
 	/** Sends it with a new key: against `current` when it follows a conflict, else against the
 	 * Goal as the dialog opened. Answers what to confirm. */
-	send: (current: GoalItem | null) => Promise<Confirmed>;
+	send: (current: GoalItem | null) => Promise<Saved>;
 	/** What it would leave of the Goal saved now, for the conflict view. */
 	over: (current: GoalItem) => ConflictFields;
 	/** It deletes the Goal, so the conflict view asks that. */
@@ -36,9 +37,9 @@ export type GoalConflict = {
 	onClose: () => void;
 };
 
-export type GoalWriteOptions = {
+export type GoalWriteOptions<Saved = Confirmed> = {
 	onClose: () => void;
-	onSaved: (confirmed: Confirmed) => void;
+	onSaved: (saved: Saved) => void;
 	/** A 422's messages, by path. Answers the first that no box of the dialog takes. */
 	onFields: (fields: Record<string, string>) => string | null;
 	/** An earlier try of this dialog was saved (D-708): the next one needs new ids. */
@@ -61,7 +62,7 @@ export type GoalWriteOptions = {
  * sends the same write against the saved Goal, Keep theirs reads the page again and closes the
  * dialog, and closing the view goes back to it.
  */
-export function useGoalWrite({
+export function useGoalWrite<Saved = Confirmed>({
 	onClose,
 	onSaved,
 	onFields,
@@ -69,12 +70,12 @@ export function useGoalWrite({
 	onLimit,
 	onFailure,
 	failedText,
-}: GoalWriteOptions) {
+}: GoalWriteOptions<Saved>) {
 	const queryClient = useQueryClient();
 	const sending = useOnce();
 	const [failure, setFailure] = useState<string | null>(null);
 	const [refused, setRefused] = useState<{
-		attempt: GoalAttempt;
+		attempt: GoalAttempt<Saved>;
 		current: GoalItem;
 	} | null>(null);
 
@@ -83,7 +84,7 @@ export function useGoalWrite({
 		else setFailure(message);
 	};
 
-	const refuse = async (error: unknown, attempt: GoalAttempt) => {
+	const refuse = async (error: unknown, attempt: GoalAttempt<Saved>) => {
 		const outcome = readGoalWriteError(error, failedText);
 		if (outcome.kind === "conflict") {
 			setRefused({ attempt, current: outcome.current });
@@ -119,7 +120,10 @@ export function useGoalWrite({
 			});
 	};
 
-	const submit = async (attempt: GoalAttempt, current: GoalItem | null = null) => {
+	const submit = async (
+		attempt: GoalAttempt<Saved>,
+		current: GoalItem | null = null,
+	) => {
 		const request = sending.run(() => attempt.send(current));
 		if (request === null) return;
 		setFailure(null);
@@ -157,7 +161,7 @@ export function useGoalWrite({
 		);
 
 	return {
-		submit: (attempt: GoalAttempt) => submit(attempt),
+		submit: (attempt: GoalAttempt<Saved>) => submit(attempt),
 		failure,
 		clearFailure: () => setFailure(null),
 		conflict,

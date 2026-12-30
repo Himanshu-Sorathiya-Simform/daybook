@@ -17,6 +17,7 @@ import { SHORTCUTS_COOKIE, writeDeviceCookie } from "@/lib/device-cookies";
 import { writeSidebarChoice } from "@/lib/sidebar";
 import { BottomBar } from "./BottomBar";
 import { Header } from "./Header";
+import { LapseBanner } from "./LapseBanner";
 import { NavShortcuts } from "./NavShortcuts";
 import { SessionCheck } from "./SessionCheck";
 import { SessionExpiredBanner } from "./SessionExpiredBanner";
@@ -51,7 +52,7 @@ function HelpShortcut({ onOpen }: Readonly<{ onOpen: () => void }>) {
 
 /**
  * The frame of every logged-in page (root section 4): the session check and its banner, the
- * sidebar from 768px up, the header, the page, the bottom bar below 768px, and the toasts.
+ * lapse banner, the sidebar from 768px up, the header, the page, the bottom bar below 768px, and the toasts.
  * React Aria links navigate through Next's router, so the shell stays mounted between pages,
  * and React Aria formats dates in the profile's locale. It also makes the boot catch-up call, which
  * creates the Subscription charges that are due (root 5.2). The header's and the bottom bar's Add
@@ -113,6 +114,7 @@ export function AppShell({
 						</a>
 						{/* Signing out ends the session first, and that is no expiry to warn about. */}
 						{logout === "idle" && <SessionExpiredBanner />}
+						<LapseBanner />
 						<div className="bg-page flex min-h-dvh">
 							<Sidebar
 								pathname={pathname}

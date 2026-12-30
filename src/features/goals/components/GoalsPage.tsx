@@ -7,6 +7,7 @@ import { UndoNotice } from "@/components/feedback/UndoNotice";
 import { Section } from "@/components/surfaces/Section";
 import { useDocked } from "@/hooks/useDocked";
 import { useGoals } from "@/hooks/useGoals";
+import { useLinkParam } from "@/hooks/useLinkParam";
 import { useOnline } from "@/hooks/useOnline";
 import { useOpenParam } from "@/hooks/useOpenParam";
 import { arrowsFor } from "@/hooks/useRowArrows";
@@ -18,6 +19,7 @@ import type { WeekStart } from "@/lib/geo";
 import type { GoalItem } from "@/lib/goals/answers";
 import type { GoalFormats } from "@/lib/goals/labels";
 import type { EndedState } from "@/lib/goals/model";
+import { CHOOSE_PARAM } from "@/lib/open-param";
 import { pageShape } from "@/lib/page-shape";
 import { useGoalNotice } from "../hooks/useGoalNotice";
 import { useGoalSelection } from "../hooks/useGoalSelection";
@@ -37,6 +39,7 @@ import {
 	VIEW_KEY,
 } from "../lib/view";
 import { AddMoneyDialog, type MoneyDialogProps } from "./AddMoneyDialog";
+import { ChooseGoalsDialog } from "./ChooseGoalsDialog";
 import { ConflictDialog } from "./ConflictDialog";
 import { DeleteGoalDialog } from "./DeleteGoalDialog";
 import { EndGoalDialog } from "./EndGoalDialog";
@@ -46,6 +49,7 @@ import { GoalIdeas } from "./GoalIdeas";
 import { GoalList } from "./GoalList";
 import { GoalPanel } from "./GoalPanel";
 import { GoalsHeader } from "./GoalsHeader";
+import { GoalsLockNotice } from "./GoalsLockNotice";
 import { GoalsSkeleton } from "./GoalsSkeleton";
 import { GoalsSummary } from "./GoalsSummary";
 import { LimitPopover } from "./LimitPopover";
@@ -72,7 +76,7 @@ const reveal = (notice: HTMLElement | null) =>
 type EndDialog = { kind: "end"; goal: GoalItem; to: EndedState };
 
 /** The dialog that is open: New Goal or Edit, Add money, Take money out, Share out, Complete,
- * Archive or Delete. */
+ * Archive, Delete or the choice of editable Goals. */
 type OpenDialog =
 	| {
 			kind: "form";
@@ -83,11 +87,16 @@ type OpenDialog =
 	  }
 	| { kind: "add" | "take-out" | "delete"; goal: GoalItem }
 	| EndDialog
-	| { kind: "share"; goal: null };
+	| { kind: "share"; goal: null }
+	| {
+			kind: "choose";
+			/** The locked Goal it was opened from, or `null`. */
+			goal: GoalItem | null;
+	  };
 
 /**
- * The Goals page (F06 section 6), from top to bottom: the header, the summary and the list
- * (BR-F06-22). Loading shows a skeleton; a user with no Goal, the empty message with
+ * The Goals page (F06 section 6), from top to bottom: the header, what a lapse of Premium locked,
+ * the summary and the list (BR-F06-22). Loading shows a skeleton; a user with no Goal, the empty message with
  * its ideas (BR-F06-45); a failed load, or no connection with nothing saved, the error with Retry.
  * Offline, the saved list stays with "as of" beside the title.
  * - **The view:** List or Timeline from 768 px, remembered on the device; below, the List.
@@ -100,6 +109,8 @@ type OpenDialog =
  *   room, over the form when the server finds it full (BR-F06-30). A confirmed one shows the
  *   notice, with Undo except after a delete, in the panel when it is about the selected Goal,
  *   else above the list.
+ * - **Locks** (BR-F06-15, BR-F06-40): the notice, a locked Goal's panel and `?choose=1` open the
+ *   choice of editable Goals.
  */
 export function GoalsPage({
 	locale,
@@ -165,6 +176,12 @@ export function GoalsPage({
 			:	(column.current?.querySelector<HTMLElement>("[data-add-goal]") ?? null);
 		setLimit({ reopen });
 	};
+	const chooseGoals = (goal: GoalItem | null) =>
+		setDialog({ kind: "choose", goal });
+	// The lapse banner of every other page leads here. With nothing locked there is no choice.
+	useLinkParam(CHOOSE_PARAM, list !== undefined, () => {
+		if (list && list.summary.lockedCount > 0) chooseGoals(null);
+	});
 	const notices = useGoalNotice(locale);
 	const openForm = (form: Omit<Extract<OpenDialog, { kind: "form" }>, "kind">) => {
 		anchor.current = null;
@@ -203,6 +220,7 @@ export function GoalsPage({
 		onArchive: end("archived"),
 		onReopen: reopen,
 		onDelete: (goal) => setDialog({ kind: "delete", goal }),
+		onChoose: chooseGoals,
 	};
 	useGoalShortcuts({
 		goal: list?.items.find((goal) => goal.id === selected) ?? null,
@@ -246,6 +264,10 @@ export function GoalsPage({
 		if (list && !isEmpty)
 			return (
 				<>
+					<GoalsLockNotice
+						summary={list.summary}
+						onChoose={() => chooseGoals(null)}
+					/>
 					<GoalsSummary
 						list={list}
 						formats={locale}
@@ -454,6 +476,14 @@ function OpenedDialog({
 			);
 		case "share":
 			return <ShareOutDialog {...rest} />;
+		case "choose":
+			return (
+				<ChooseGoalsDialog
+					list={rest.list}
+					formats={rest.formats}
+					onClose={rest.onClose}
+				/>
+			);
 		case "end":
 			return (
 				<EndGoalDialog

@@ -33,6 +33,8 @@ export type GoalActions = {
 	onArchive: (goal: GoalItem) => void;
 	onReopen: (goal: GoalItem) => void;
 	onDelete: (goal: GoalItem) => void;
+	/** Opens the choice of editable Goals, from a locked one. */
+	onChoose: (goal: GoalItem) => void;
 };
 
 export type GoalDetailProps = {
@@ -80,6 +82,7 @@ export function GoalDetail({
 			goalStatus(goal, formats)
 		:	null;
 	const plan = goalPlan(goal, formats, limit);
+	const planAction = plan?.action ?? null;
 	const accepts = goalAccepts(goal);
 	const canAdd = canAddMoney(goal);
 	const canTake = canTakeOut(goal);
@@ -180,9 +183,13 @@ export function GoalDetail({
 					lead={plan.lead}
 					rest={plan.rest}
 					action={
-						plan.action && {
-							label: PLAN_ACTIONS[plan.action],
-							onPress: () => actions.onEdit(goal, true),
+						planAction && {
+							label: PLAN_ACTIONS[planAction],
+							onPress: () => {
+								if (planAction === "chooseGoals")
+									actions.onChoose(goal);
+								else actions.onEdit(goal, true);
+							},
 						}
 					}
 				/>

@@ -58,6 +58,7 @@ function show(
 		onArchive: vi.fn(),
 		onReopen: vi.fn(),
 		onDelete: vi.fn(),
+		onChoose: vi.fn(),
 	};
 	const items = goal ? [goal] : GOLDEN_GOAL_LIST.items;
 	render(
@@ -309,6 +310,33 @@ describe("what it offers (BR-F06-23, D-707)", () => {
 		const { onReopen, user } = show(goal);
 		await user.click(button("Reopen")!);
 		expect(onReopen).toHaveBeenCalledExactlyOnceWith(goal);
+	});
+
+	// BR-F06-14
+	test("a locked Goal says what can still be done, with Choose Goals and no Upgrade", async () => {
+		const goal = goalItem("vacation", { item: { locked: true } });
+		const { onChoose, onEdit, user } = show(goal);
+		expect(
+			within(panel()).getByText(
+				(_text, node) =>
+					node?.tagName === "P"
+					&& node.textContent
+						=== "Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals. You can still archive it and get its money back.",
+			),
+		).toBeVisible();
+		expect(button("Upgrade")).toBeNull();
+		await user.click(button("Choose Goals")!);
+		expect(onChoose).toHaveBeenCalledExactlyOnceWith(goal);
+		expect(onEdit).not.toHaveBeenCalled();
+	});
+
+	test("only a locked Goal offers Choose Goals", async () => {
+		const goal = goalItem("emergencyFund");
+		const { onChoose, onEdit, user } = show(goal);
+		expect(button("Choose Goals")).toBeNull();
+		await user.click(button("Set a date")!);
+		expect(onEdit).toHaveBeenCalledExactlyOnceWith(goal, true);
+		expect(onChoose).not.toHaveBeenCalled();
 	});
 
 	test("while it is sent another press does nothing", async () => {

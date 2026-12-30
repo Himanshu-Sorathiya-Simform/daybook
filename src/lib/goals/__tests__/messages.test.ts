@@ -11,8 +11,10 @@ import {
 	GOAL_MESSAGES,
 	freeIncludesText,
 	goalLimitMessage,
+	goalsLockedText,
 	hasTransactionsMessage,
 	transactionsText,
+	lapseText,
 	lockedMessage,
 	reopenFirstMessage,
 	reopenToEditMessage,
@@ -95,6 +97,20 @@ test.each([
 	[
 		lockedMessage("Vacation", 1),
 		"Vacation is locked. Upgrade, or choose it as your editable Goal.",
+	],
+	[goalsLockedText(2), "2 Goals are locked."],
+	[goalsLockedText(1), "1 Goal is locked."],
+	[
+		lapseText(2, 3),
+		"Premium ended, so 2 Goals are locked. Choose which 3 stay editable.",
+	],
+	[
+		lapseText(1, 3),
+		"Premium ended, so 1 Goal is locked. Choose which 3 stay editable.",
+	],
+	[
+		lapseText(4, 1),
+		"Premium ended, so 4 Goals are locked. Choose which one stays editable.",
 	],
 	[chooseExactlyMessage(3), "Choose exactly 3 Goals."],
 	[chooseExactlyMessage(1), "Choose exactly 1 Goal."],

@@ -199,6 +199,18 @@ export const LIMIT_TEXT = {
 	archive: "Archive",
 } as const;
 
+/** What the lapse banner or notice offers, and the dialog it opens (BR-F06-15, BR-F06-40). */
+export const CHOOSE_TEXT = {
+	choose: "Choose",
+	change: "Change",
+	intro: "Nothing is deleted. The others stay visible but can't change, and you can still archive them and get their money back.",
+	editable: "Stays editable",
+	locked: "Locked",
+	notNow: "Not now",
+	save: "Save choice",
+	failed: "Your choice could not be saved. Check your connection and try again.",
+} as const;
+
 /** Share out's own words (BR-F06-26). */
 export const SHARE_TEXT = {
 	title: "Share out your savings",
@@ -220,9 +232,10 @@ export const WRITE_TEXT = {
 	undoChanged: "This was changed on another device, so it can't be undone.",
 } as const;
 
-/** What the buttons beside a Goal's plan say (BR-F06-23, step 6). */
+/** What the buttons beside a Goal's plan say (BR-F06-23, step 6; BR-F06-14 for a locked one). */
 export const PLAN_ACTIONS = {
 	setDate: "Set a date",
 	changeDate: "Change the date or target",
 	newDate: "Choose a new date",
+	chooseGoals: "Choose Goals",
 } as const;
