@@ -29,6 +29,8 @@ export type GoalNotices = {
 	notice: GoalNotice | null;
 	/** A confirmed write's notice replaces the one before it. */
 	confirm: (write: Confirmed) => void;
+	/** A write with no dialog that was refused, or could not be sent: why, with Dismiss. */
+	fail: (goalId: string, message: string) => void;
 	undo: () => void;
 	dismiss: () => void;
 	/** Undo has been sent: the notice's buttons rest, and the conflict view's. */
@@ -52,7 +54,8 @@ const against = (plan: UndoPlan, current: GoalItem): UndoPlan => ({
  * nothing, and the notice reads why; when something had changed elsewhere the page reads again.
  * A 409 with a Goal opens the conflict view: Keep mine undoes the write on the saved Goal, Keep
  * theirs sends nothing and ends the notice, and closing the view leaves both. An answer that
- * comes after the notice was replaced leaves the newer one alone.
+ * comes after the notice was replaced leaves the newer one alone. A write with no dialog that
+ * failed reads its reason here too, with Dismiss.
  */
 export function useGoalNotice(formats: GoalFormats): GoalNotices {
 	const queryClient = useQueryClient();
@@ -133,16 +136,16 @@ export function useGoalNotice(formats: GoalFormats): GoalNotices {
 		};
 	};
 
+	const show = (next: WriteNotice, failure: string | null = null) => {
+		counter.current += 1;
+		setNotice({ ...next, id: counter.current, failure });
+	};
+
 	return {
 		notice,
-		confirm: (write) => {
-			counter.current += 1;
-			setNotice({
-				...confirmedNotice(write, formats),
-				id: counter.current,
-				failure: null,
-			});
-		},
+		confirm: (write) => show(confirmedNotice(write, formats)),
+		fail: (goalId, message) =>
+			show({ goalId, text: message, undo: null }, message),
 		undo: () => {
 			if (notice?.undo) send(notice.id, notice.undo);
 		},

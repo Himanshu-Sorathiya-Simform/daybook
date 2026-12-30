@@ -38,8 +38,8 @@ export type MoneyDestinationProps = {
 };
 
 /**
- * Where money taken out of a Goal goes (BR-F06-25), with the chosen place's own boxes right under
- * it, in a group with its name. Payee and Category work together as in the entry dialog (D-698).
+ * Where money taken out of a Goal goes (BR-F06-25, BR-F06-28), with the chosen place's own boxes
+ * right under it, in a group with its name. Payee and Category work together as in the entry dialog (D-698).
  */
 export function MoneyDestination({
 	label,
@@ -53,6 +53,7 @@ export function MoneyDestination({
 	isDisabled,
 }: Readonly<MoneyDestinationProps>) {
 	const kind = kindOf(values, others);
+	const place = options.find((option) => option.value === kind)?.label ?? "";
 	const target = kind === "goal" ? targetOf(values, others) : null;
 	const isMoving = kind === "goal" && (others.length > 1 || amountMinor !== null);
 	return (
@@ -64,10 +65,12 @@ export function MoneyDestination({
 			isDisabled={isDisabled}
 			detail={
 				kind === "expense" ?
-					<Expense {...{ values, onChange, messages, isDisabled }} />
+					<Expense
+						{...{ place, values, onChange, messages, isDisabled }}
+					/>
 				: isMoving ?
 					<Moving
-						{...{ others, target, amountMinor, formats }}
+						{...{ place, others, target, amountMinor, formats }}
 						{...{ onChange, messages, isDisabled }}
 					/>
 				:	null
@@ -76,8 +79,12 @@ export function MoneyDestination({
 	);
 }
 
+/** The chosen place's name, which names the group of its boxes. */
+type Placed = { place: string };
+
 /** Which Goal it moves to, when there are several, and what that does to its percent. */
 function Moving({
+	place,
 	others,
 	target,
 	amountMinor,
@@ -86,13 +93,14 @@ function Moving({
 	messages,
 	isDisabled,
 }: Readonly<
-	Omit<MoneyDestinationProps, "label" | "options" | "values"> & {
-		target: GoalItem | null;
-	}
+	Placed
+		& Omit<MoneyDestinationProps, "label" | "options" | "values"> & {
+			target: GoalItem | null;
+		}
 >) {
 	return (
 		<fieldset
-			aria-label={TAKE_OUT_TEXT.anotherGoal}
+			aria-label={place}
 			className="flex min-w-0 flex-col gap-2"
 		>
 			{others.length > 1 && (
@@ -120,12 +128,17 @@ function Moving({
 
 /** Who was paid and for what (D-698). */
 function Expense({
+	place,
 	values,
 	onChange,
 	messages,
 	isDisabled,
 }: Readonly<
-	Pick<MoneyDestinationProps, "values" | "onChange" | "messages" | "isDisabled">
+	Placed
+		& Pick<
+			MoneyDestinationProps,
+			"values" | "onChange" | "messages" | "isDisabled"
+		>
 >) {
 	const payees = usePayees().data;
 	const fill = usePayeeCategory({
@@ -142,7 +155,7 @@ function Expense({
 	);
 	return (
 		<fieldset
-			aria-label={TAKE_OUT_TEXT.expense}
+			aria-label={place}
 			className="flex min-w-0 flex-col gap-3"
 		>
 			<PayeeField

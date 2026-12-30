@@ -12,19 +12,20 @@ import type { GoalItem } from "@/lib/goals/answers";
 import { type GoalFormats, requiredLine } from "@/lib/goals/labels";
 import { LIST_TEXT } from "../lib/messages";
 import { endedAmount, endedLine, progressLine } from "../lib/rows";
-import { goalStatus, STATUS_ACTION_LABELS } from "../lib/status";
+import { goalStatus, type StatusAction, STATUS_ACTION_LABELS } from "../lib/status";
 
 export type GoalRowProps = {
 	goal: GoalItem;
 	formats: GoalFormats;
-	/** "Choose a new date", beside the status of a Goal whose date passed. */
-	onNewDate: () => void;
+	/** The button beside the status: Mark as completed, or Choose a new date. */
+	onStatusAction: (action: StatusAction) => void;
 };
 
 /** An active Goal's bar, percent and date, monthly need and status. */
-function ActiveFigures({ goal, formats, onNewDate }: Readonly<GoalRowProps>) {
+function ActiveFigures({ goal, formats, onStatusAction }: Readonly<GoalRowProps>) {
 	const need = requiredLine(goal, formats);
 	const status = goalStatus(goal, formats);
+	const action = status?.action ?? null;
 	return (
 		<>
 			<GoalBar
@@ -45,13 +46,13 @@ function ActiveFigures({ goal, formats, onNewDate }: Readonly<GoalRowProps>) {
 						)}{" "}
 						{status.rest}
 					</span>
-					{status.action === "newDate" && (
+					{action !== null && (
 						<Button
 							variant="secondary"
 							size="sm"
-							onPress={onNewDate}
+							onPress={() => onStatusAction(action)}
 						>
-							{STATUS_ACTION_LABELS.newDate}
+							{STATUS_ACTION_LABELS[action]}
 						</Button>
 					)}
 				</span>
@@ -82,7 +83,7 @@ function rowText(goal: GoalItem, f: GoalFormats): string {
  * ended and what is still in it. The status is always text, never a color alone, and
  * what it offers is a button of its own. Pressing the row selects the Goal.
  */
-export function GoalRow({ goal, formats, onNewDate }: Readonly<GoalRowProps>) {
+export function GoalRow({ goal, formats, onStatusAction }: Readonly<GoalRowProps>) {
 	const isActive = goal.state === "active";
 	return (
 		<AriaGridListItem
@@ -125,7 +126,7 @@ export function GoalRow({ goal, formats, onNewDate }: Readonly<GoalRowProps>) {
 					<ActiveFigures
 						goal={goal}
 						formats={formats}
-						onNewDate={onNewDate}
+						onStatusAction={onStatusAction}
 					/>
 				:	<span className="text-caption text-ink-2">
 						{endedLine(goal, formats)}

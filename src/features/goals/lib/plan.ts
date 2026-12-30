@@ -43,6 +43,7 @@ export function keysHint(
 		canAddMoney(goal) && "A to add money",
 		canTakeOut(goal) && "T to take money out",
 		goalAccepts(goal).edit && "E to edit",
+		"Delete to delete",
 		"Esc to close",
 	]
 		.filter(Boolean)

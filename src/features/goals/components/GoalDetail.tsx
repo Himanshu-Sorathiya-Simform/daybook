@@ -18,10 +18,22 @@ import { LIST_TEXT, PANEL_TEXT, PLAN_ACTIONS } from "../lib/messages";
 import { canAddMoney, canTakeOut } from "../lib/money";
 import { goalPlan, keysHint } from "../lib/plan";
 import { dayOf } from "../lib/rows";
-import { goalStatus } from "../lib/status";
+import { goalStatus, STATUS_ACTION_LABELS } from "../lib/status";
 import { MoneyInOut } from "./MoneyInOut";
 import { PlanBox } from "./PlanBox";
 import { ProgressChart } from "./ProgressChart";
+
+/** What can be done to a Goal, each on the Goal it is given. */
+export type GoalActions = {
+	onAddMoney: (goal: GoalItem) => void;
+	onTakeOut: (goal: GoalItem) => void;
+	/** Opens Edit, on the date when `atDate`. */
+	onEdit: (goal: GoalItem, atDate: boolean) => void;
+	onComplete: (goal: GoalItem) => void;
+	onArchive: (goal: GoalItem) => void;
+	onReopen: (goal: GoalItem) => void;
+	onDelete: (goal: GoalItem) => void;
+};
 
 export type GoalDetailProps = {
 	goal: GoalItem;
@@ -30,10 +42,9 @@ export type GoalDetailProps = {
 	limit: number | null;
 	/** The Undo notice, when it is about this Goal (BR-F06-31). */
 	notice?: ReactNode;
-	onAddMoney: () => void;
-	onTakeOut: () => void;
-	/** Opens Edit, on the date when `atDate`. */
-	onEdit: (atDate: boolean) => void;
+	actions: GoalActions;
+	/** Reopen has been sent. */
+	isReopening: boolean;
 	onClose: () => void;
 };
 
@@ -46,8 +57,9 @@ const beside = (goal: GoalItem, f: GoalFormats): string =>
 /**
  * The selected Goal (BR-F06-23), from top to bottom: what it is, with Close details, which
  * stays in view while the rest scrolls; the amount in it with the bar; the Undo notice; that
- * it reached its target; Add money and Take money out, which on a phone stay at the bottom of
- * the sheet; its plan; its progress chart; its latest Transactions; and Edit. The chart says once, with
+ * it reached its target, with Mark as completed; Add money and Take money out, which on a phone stay at the bottom of
+ * the sheet; its plan; its progress chart; its latest Transactions; and Edit and Archive, or Reopen,
+ * then Delete. The chart says once, with
  * Retry, that they could not be read.
  */
 export function GoalDetail({
@@ -55,9 +67,8 @@ export function GoalDetail({
 	formats,
 	limit,
 	notice,
-	onAddMoney,
-	onTakeOut,
-	onEdit,
+	actions,
+	isReopening,
 	onClose,
 }: Readonly<GoalDetailProps>) {
 	const transactions = useGoalTransactions(goal.id);
@@ -69,6 +80,7 @@ export function GoalDetail({
 			goalStatus(goal, formats)
 		:	null;
 	const plan = goalPlan(goal, formats, limit);
+	const accepts = goalAccepts(goal);
 	const canAdd = canAddMoney(goal);
 	const canTake = canTakeOut(goal);
 	return (
@@ -136,6 +148,10 @@ export function GoalDetail({
 				<PlanBox
 					lead={reached.lead}
 					rest={reached.rest}
+					action={{
+						label: STATUS_ACTION_LABELS.complete,
+						onPress: () => actions.onComplete(goal),
+					}}
 				/>
 			)}
 			{(canAdd || canTake) && (
@@ -143,7 +159,7 @@ export function GoalDetail({
 					{canAdd && (
 						<Button
 							className="justify-center max-md:order-last max-md:min-h-12 max-md:flex-1"
-							onPress={onAddMoney}
+							onPress={() => actions.onAddMoney(goal)}
 						>
 							{PANEL_TEXT.add}
 						</Button>
@@ -152,7 +168,7 @@ export function GoalDetail({
 						<Button
 							variant={canAdd ? "secondary" : "primary"}
 							className="justify-center max-md:min-h-12 max-md:flex-1"
-							onPress={onTakeOut}
+							onPress={() => actions.onTakeOut(goal)}
 						>
 							{PANEL_TEXT.takeOut}
 						</Button>
@@ -166,7 +182,7 @@ export function GoalDetail({
 					action={
 						plan.action && {
 							label: PLAN_ACTIONS[plan.action],
-							onPress: () => onEdit(true),
+							onPress: () => actions.onEdit(goal, true),
 						}
 					}
 				/>
@@ -185,16 +201,39 @@ export function GoalDetail({
 					formats={formats}
 				/>
 			)}
-			{goalAccepts(goal).edit && (
-				<div className="flex flex-wrap gap-2">
+			<div className="flex flex-wrap gap-2">
+				{accepts.edit && (
 					<Button
 						variant="secondary"
-						onPress={() => onEdit(false)}
+						onPress={() => actions.onEdit(goal, false)}
 					>
 						{PANEL_TEXT.edit}
 					</Button>
-				</div>
-			)}
+				)}
+				{accepts.archive && (
+					<Button
+						variant="secondary"
+						onPress={() => actions.onArchive(goal)}
+					>
+						{PANEL_TEXT.archive}
+					</Button>
+				)}
+				{accepts.reopen && (
+					<Button
+						variant="secondary"
+						isPending={isReopening}
+						onPress={() => actions.onReopen(goal)}
+					>
+						{PANEL_TEXT.reopen}
+					</Button>
+				)}
+				<Button
+					variant="danger"
+					onPress={() => actions.onDelete(goal)}
+				>
+					{PANEL_TEXT.delete}
+				</Button>
+			</div>
 			<span className="flex-1" />
 			<p className="text-caption text-ink-3 max-md:hidden">{keysHint(goal)}</p>
 		</div>

@@ -37,10 +37,12 @@ function show(
 	{
 		answer = () => ok(pageOf(VACATION)),
 		isDocked = true,
+		isReopening = false,
 		notice,
 	}: {
 		answer?: (path: string) => Response | Promise<Response>;
 		isDocked?: boolean;
+		isReopening?: boolean;
 		notice?: ReactNode;
 	} = {},
 ) {
@@ -48,9 +50,15 @@ function show(
 		answer(request.path),
 	);
 	const onClose = vi.fn();
-	const onEdit = vi.fn();
-	const onAddMoney = vi.fn();
-	const onTakeOut = vi.fn();
+	const actions = {
+		onEdit: vi.fn(),
+		onAddMoney: vi.fn(),
+		onTakeOut: vi.fn(),
+		onComplete: vi.fn(),
+		onArchive: vi.fn(),
+		onReopen: vi.fn(),
+		onDelete: vi.fn(),
+	};
 	const items = goal ? [goal] : GOLDEN_GOAL_LIST.items;
 	render(
 		<AppProviders
@@ -63,9 +71,8 @@ function show(
 				selected={goal?.id ?? null}
 				formats={GOLDEN_FORMATS}
 				notice={notice}
-				onAddMoney={onAddMoney}
-				onTakeOut={onTakeOut}
-				onEdit={onEdit}
+				actions={actions}
+				isReopening={isReopening}
 				onClose={onClose}
 			/>
 		</AppProviders>,
@@ -73,9 +80,7 @@ function show(
 	return {
 		reads,
 		onClose,
-		onEdit,
-		onAddMoney,
-		onTakeOut,
+		...actions,
 		user: userEvent.setup(),
 	};
 }
@@ -158,10 +163,12 @@ describe("golden Vacation", () => {
 			"Change the date or target",
 			"View as table",
 			"Edit",
+			"Archive",
+			"Delete",
 		]);
 		expect(
 			within(panel()).getByText(
-				"A to add money · T to take money out · E to edit · Esc to close",
+				"A to add money · T to take money out · E to edit · Delete to delete · Esc to close",
 			),
 		).toBeVisible();
 		await user.click(screen.getByRole("button", { name: "Close details" }));
@@ -231,7 +238,9 @@ describe("what it offers (BR-F06-23, D-707)", () => {
 		expect(button("Add money")).toBeNull();
 		expect(
 			within(panel()).getByText(
-				goal.locked ? "Esc to close" : "T to take money out · Esc to close",
+				goal.locked ?
+					"Delete to delete · Esc to close"
+				:	"T to take money out · Delete to delete · Esc to close",
 			),
 		).toBeVisible();
 	});
@@ -263,6 +272,74 @@ describe("what it offers (BR-F06-23, D-707)", () => {
 			for (const each of buttons) expect(each).toHaveClass("bg-accent");
 		},
 	);
+
+	test.each([
+		["active", {}, ["Edit", "Archive", "Delete"]],
+		["locked", { locked: true }, ["Archive", "Delete"]],
+		["completed", { state: "completed" }, ["Reopen", "Delete"]],
+		["archived", { state: "archived" }, ["Reopen", "Delete"]],
+	] as const)(
+		"%s: its last buttons (BR-F06-23, BR-F06-19)",
+		(_name, item, shown) => {
+			show(goalItem("vacation", { item }));
+			const names = within(panel())
+				.getAllByRole("button")
+				.map((each) => each.textContent ?? "");
+			expect(names.slice(-shown.length)).toEqual(shown);
+			for (const name of ["Edit", "Archive", "Reopen"])
+				expect(names.includes(name)).toBe(
+					shown.some((each) => each === name),
+				);
+		},
+	);
+
+	test("Archive, Delete and Reopen are each about the Goal", async () => {
+		const goal = goalItem("vacation");
+		const { onArchive, onDelete, onReopen, onComplete, user } = show(goal);
+		await user.click(button("Archive")!);
+		expect(onArchive).toHaveBeenCalledExactlyOnceWith(goal);
+		await user.click(button("Delete")!);
+		expect(onDelete).toHaveBeenCalledExactlyOnceWith(goal);
+		expect(onReopen).not.toHaveBeenCalled();
+		expect(onComplete).not.toHaveBeenCalled();
+	});
+
+	test("Reopen is about the Goal", async () => {
+		const goal = goalItem("vacation", { item: { state: "archived" } });
+		const { onReopen, user } = show(goal);
+		await user.click(button("Reopen")!);
+		expect(onReopen).toHaveBeenCalledExactlyOnceWith(goal);
+	});
+
+	test("while it is sent another press does nothing", async () => {
+		const { onReopen, user } = show(
+			goalItem("vacation", { item: { state: "archived" } }),
+			{ isReopening: true },
+		);
+		await user.click(screen.getByRole("button", { name: /Reopen/ }));
+		expect(onReopen).not.toHaveBeenCalled();
+	});
+
+	test("Mark as completed stands in the box of a Goal that reached its target, unless it is locked", async () => {
+		const goal = goalItem("vacation", { money: { progressMinor: 3000000 } });
+		const { onComplete, user } = show(goal);
+		await user.click(button("Mark as completed")!);
+		expect(onComplete).toHaveBeenCalledExactlyOnceWith(goal);
+	});
+
+	test.each([
+		["below its target", goalItem("vacation")],
+		[
+			"locked",
+			goalItem("vacation", {
+				money: { progressMinor: 3000000 },
+				item: { locked: true },
+			}),
+		],
+	])("%s it can't be marked as completed", (_name, goal) => {
+		show(goal);
+		expect(button("Mark as completed")).toBeNull();
+	});
 
 	test("on a phone they stay at the bottom of the sheet, 48 px tall", () => {
 		show(goalItem("vacation"), { isDocked: false });

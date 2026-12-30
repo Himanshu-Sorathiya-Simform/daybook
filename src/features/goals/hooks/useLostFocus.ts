@@ -12,12 +12,14 @@ const OVERLAYS = '[role="dialog"], [role="alertdialog"]';
  * plan's button once the plan is set, a notice that ended (NFR-13). Each time `step` changes it
  * waits for any dialog to close and, only when nothing has the focus by then, focuses the row
  * of `goalId` in `area`, or the page's New Goal button when there is no such row. Focus that is
- * somewhere stays there.
+ * somewhere stays there. With `within`, one dialog stays open: it waits for any other over it,
+ * and unless the focus is in that dialog, it goes back to that element of it.
  */
 export function useLostFocus(
 	area: RefObject<HTMLElement | null>,
 	step: string,
 	goalId: string | null,
+	within: RefObject<HTMLElement | null> | null = null,
 ) {
 	const last = useRef(step);
 	const target = useRef(goalId);
@@ -31,12 +33,20 @@ export function useLostFocus(
 		let calm = 0;
 		let frame = 0;
 		const look = () => {
-			calm = document.querySelector(OVERLAYS) ? 0 : calm + 1;
+			const open = document.querySelectorAll(OVERLAYS).length;
+			calm = open > (within ? 1 : 0) ? 0 : calm + 1;
 			if (calm < CALM_FRAMES) {
 				if (--left > 0) frame = requestAnimationFrame(look);
 				return;
 			}
-			if (document.activeElement !== document.body) return;
+			const focused = document.activeElement;
+			if (within) {
+				// Focus on the page behind the open dialog is lost too.
+				const dialog = within.current?.closest(OVERLAYS);
+				if (!dialog?.contains(focused)) within.current?.focus();
+				return;
+			}
+			if (focused !== document.body) return;
 			const row =
 				target.current === null ?
 					null
@@ -49,5 +59,5 @@ export function useLostFocus(
 		};
 		frame = requestAnimationFrame(look);
 		return () => cancelAnimationFrame(frame);
-	}, [step, area]);
+	}, [step, area, within]);
 }

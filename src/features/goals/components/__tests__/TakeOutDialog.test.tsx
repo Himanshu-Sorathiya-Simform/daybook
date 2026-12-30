@@ -414,9 +414,9 @@ describe("to another Goal", () => {
 	test("the only one has no box of its own, with an amount or without", async () => {
 		const { user } = show();
 		await user.click(choice("To Emergency fund"));
-		expect(boxesOf("To another Goal")).toBeNull();
+		expect(boxesOf("To Emergency fund")).toBeNull();
 		await fill(user, "Amount", "2000");
-		expect(boxesOf("To another Goal")).toHaveTextContent(/^Emergency fund: /);
+		expect(boxesOf("To Emergency fund")).toHaveTextContent(/^Emergency fund: /);
 		expect(screen.queryByRole("button", { name: /Which Goal/ })).toBeNull();
 	});
 

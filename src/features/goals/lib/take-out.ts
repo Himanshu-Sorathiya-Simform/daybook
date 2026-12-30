@@ -21,6 +21,7 @@ import {
 	goalEffect,
 	unallocatedEffect,
 } from "./money";
+import type { MonthFigure } from "./month-figure";
 import { placeUnder } from "./place";
 
 /** Take money out's logic (BR-F06-25). */
@@ -78,10 +79,6 @@ export function takeOutMessages(
 	};
 }
 
-/** The month's spending as far as it is known: `"loading"`, or `null` when its read failed, which
- * leaves its line out (BR-F06-49). */
-export type MonthSpending = number | "loading" | null;
-
 /** What taking `amountMinor` out changes: the Goal; for an expense, the month's spending; and
  * what is unallocated, which only grows when the money comes back to it. */
 export function takeOutEffects(
@@ -91,7 +88,7 @@ export function takeOutEffects(
 	{
 		unallocatedMinor,
 		spending,
-	}: { unallocatedMinor: number; spending: MonthSpending },
+	}: { unallocatedMinor: number; spending: MonthFigure },
 	f: GoalFormats,
 ): Effect[] {
 	const effects = [goalEffect(goal, -amountMinor, f)];

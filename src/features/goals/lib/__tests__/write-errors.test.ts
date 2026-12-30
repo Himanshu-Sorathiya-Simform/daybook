@@ -6,6 +6,8 @@ import {
 	EarlierTryError,
 	readGoalUndoError,
 	readGoalWriteError,
+	readStateError,
+	RefusedError,
 } from "../write-errors";
 
 const CURRENT = goalItem("vacation", { record: { version: 9 } });
@@ -97,7 +99,6 @@ describe("a refused write from a dialog (F06 sections 7 and 8)", () => {
 	});
 
 	test.each([
-		[403, "premium_required"],
 		[422, "currency_mismatch"],
 		[429, "rate_limited"],
 	])("a %i %s is the server's own words", (status, code) => {
@@ -232,5 +233,150 @@ describe("a refused Undo (BR-F06-31)", () => {
 		expect(readGoalUndoError(refusal(401, "unauthenticated"))).toEqual({
 			kind: "handled",
 		});
+	});
+});
+
+describe("the refusals of Complete, Archive, Reopen and Delete", () => {
+	test("a 403 at the limit asks for room, with the server's words", () => {
+		expect(readGoalWriteError(refusal(403, "premium_required"))).toEqual({
+			kind: "limit",
+			message: "The server's words.",
+		});
+	});
+
+	test("another number of Transactions: its words, and the page is behind", () => {
+		expect(
+			readGoalWriteError(
+				refusal(409, "has_dependents", { details: { count: 4 } }),
+			),
+		).toEqual({
+			kind: "line",
+			message: "The server's words.",
+			isStale: true,
+		});
+	});
+
+	test("without an answer, the words the dialog gives", () => {
+		const read = (error: unknown) => readGoalWriteError(error, "Not deleted.");
+		expect(read(unanswered("network"))).toMatchObject({
+			message: "Not deleted.",
+			isStale: false,
+		});
+		expect(read(refusal(500, "internal"))).toMatchObject({
+			message: "Not deleted.",
+		});
+		expect(read(refusal(422, "goal_not_reached"))).toMatchObject({
+			message: "The server's words.",
+		});
+	});
+
+	test("a change that can't be made any more is a line, and the page is behind", () => {
+		expect(readGoalWriteError(new RefusedError("Not now."))).toEqual({
+			kind: "line",
+			message: "Not now.",
+			isStale: true,
+		});
+	});
+});
+
+describe("a 409 on a state change (BR-F06-29)", () => {
+	const GOAL = goalItem("vacation");
+	const AT = "2026-11-02T06:30:42.500Z";
+	const money = {
+		kind: "take-out" as const,
+		withdrawalId: "01930000-0000-7000-8000-000000000001",
+		amountMinor: 500000,
+		currency: "INR" as const,
+		occurredAt: AT,
+		occurredOn: "2026-11-02",
+		createdAt: AT,
+		to: { kind: "unallocated" as const },
+	};
+	const stale = (current: unknown) =>
+		refusal(409, "version_conflict", { details: { current } });
+	const read = (
+		current: ReturnType<typeof goalItem>,
+		state: "active" | "completed" | "archived",
+		{ takes = false, goal = GOAL } = {},
+	) => {
+		const error = stale(current);
+		try {
+			return readStateError(error, {
+				goal,
+				body: { state, changedAt: AT, ...(takes ? { money } : {}) },
+				limit: 3,
+			});
+		} catch (thrown) {
+			return thrown === error ? "asks" : (thrown as Error);
+		}
+	};
+	const archived = goalItem("vacation", {
+		record: { state: "archived", archivedAt: AT, version: 8 },
+	});
+	const completed = goalItem("vacation", {
+		record: { state: "completed", completedAt: AT, completedMinor: 3000000 },
+	});
+
+	test("still possible: thrown on, for the conflict view to ask", () => {
+		const renamed = goalItem("vacation", { record: { name: "Japan" } });
+		expect(read(renamed, "archived")).toBe("asks");
+		expect(read(renamed, "archived", { takes: true })).toBe("asks");
+		expect(read(archived, "active", { goal: archived })).toBe("asks");
+	});
+
+	test("already as asked, with the money still in it: done", () => {
+		expect(read(archived, "archived")).toEqual(archived);
+		expect(read(completed, "completed")).toEqual(completed);
+		expect(read(GOAL, "active", { goal: archived })).toEqual(GOAL);
+	});
+
+	test("already as asked, but the money was to leave or has left: it says so", () => {
+		const emptied = goalItem("vacation", {
+			record: { state: "archived", archivedAt: AT },
+			money: { progressMinor: 0 },
+		});
+		const ALREADY = new RefusedError("Vacation is already archived.");
+		expect(read(archived, "archived", { takes: true })).toEqual(ALREADY);
+		expect(read(emptied, "archived")).toEqual(ALREADY);
+	});
+
+	test.each([
+		[archived, "completed", "Reopen Vacation first."],
+		[completed, "archived", "Reopen Vacation first."],
+		[GOAL, "completed", "Vacation is below its target again."],
+		[
+			goalItem("vacation", {
+				money: { progressMinor: 3000000 },
+				item: { locked: true },
+			}),
+			"completed",
+			"Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals.",
+		],
+	] as const)("can't be made any more: why not", (current, state, message) => {
+		expect(read(current, state)).toEqual(new RefusedError(message));
+	});
+
+	test("any other error, or a 409 without a Goal, is thrown on as it is", () => {
+		const sent = {
+			goal: GOAL,
+			body: { state: "archived" as const, changedAt: AT },
+			limit: 3,
+		};
+		for (const error of [
+			new TypeError("a bug"),
+			unanswered("network"),
+			refusal(422, "validation_failed", { fields: { state: "No." } }),
+			refusal(409, "id_conflict", { details: { current: archived } }),
+			stale({}),
+			stale(undefined),
+		]) {
+			let thrown: unknown;
+			try {
+				readStateError(error, sent);
+			} catch (caught) {
+				thrown = caught;
+			}
+			expect(thrown).toBe(error);
+		}
 	});
 });

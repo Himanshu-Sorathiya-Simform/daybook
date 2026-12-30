@@ -5,8 +5,13 @@ import { type ReactNode, type Ref, useId } from "react";
 import { Button, type ButtonProps } from "@/components/actions/Button";
 import { FormAlert } from "@/components/feedback/FormAlert";
 import { OfflineNote } from "@/components/feedback/OfflineNote";
-import { Dialog, type DialogProps } from "@/components/surfaces/Dialog";
+import {
+	Dialog,
+	type DialogProps,
+	FOOTER_BUTTON,
+} from "@/components/surfaces/Dialog";
 import { useOnline } from "@/hooks/useOnline";
+import { cn } from "@/lib/cn";
 
 export type WriteDialogProps = {
 	title: string;
@@ -74,12 +79,13 @@ export function WriteDialog({
 						variant="secondary"
 						isDisabled={isPending}
 						onPress={onClose}
-						className="max-md:hidden"
+						className={cn(FOOTER_BUTTON, "max-md:hidden")}
 					>
 						{dismissLabel}
 					</Button>
 					<Button
 						variant={confirmVariant}
+						className={FOOTER_BUTTON}
 						isDisabled={!canSave}
 						isPending={isPending}
 						// The footer sits outside the form, so the button names it: pressing it and Enter

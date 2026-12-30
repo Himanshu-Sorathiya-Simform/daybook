@@ -17,12 +17,15 @@ import { asOfText } from "@/lib/date-format";
 import type { WeekStart } from "@/lib/geo";
 import type { GoalItem } from "@/lib/goals/answers";
 import type { GoalFormats } from "@/lib/goals/labels";
+import type { EndedState } from "@/lib/goals/model";
 import { pageShape } from "@/lib/page-shape";
 import { useGoalNotice } from "../hooks/useGoalNotice";
 import { useGoalSelection } from "../hooks/useGoalSelection";
 import { useGoalShortcuts } from "../hooks/useGoalShortcuts";
 import { useLostFocus } from "../hooks/useLostFocus";
+import { useReopenGoal } from "../hooks/useReopenGoal";
 import type { GoalPreset } from "../lib/ideas";
+import { isAtLimit } from "../lib/limit";
 import { PAGE_TEXT } from "../lib/messages";
 import { type Confirmed, writtenGoal } from "../lib/notices";
 import { activeCountText, emptyBody } from "../lib/summary";
@@ -35,6 +38,9 @@ import {
 } from "../lib/view";
 import { AddMoneyDialog, type MoneyDialogProps } from "./AddMoneyDialog";
 import { ConflictDialog } from "./ConflictDialog";
+import { DeleteGoalDialog } from "./DeleteGoalDialog";
+import { EndGoalDialog } from "./EndGoalDialog";
+import type { GoalActions } from "./GoalDetail";
 import { GoalFormDialog } from "./GoalFormDialog";
 import { GoalIdeas } from "./GoalIdeas";
 import { GoalList } from "./GoalList";
@@ -42,6 +48,7 @@ import { GoalPanel } from "./GoalPanel";
 import { GoalsHeader } from "./GoalsHeader";
 import { GoalsSkeleton } from "./GoalsSkeleton";
 import { GoalsSummary } from "./GoalsSummary";
+import { LimitPopover } from "./LimitPopover";
 import { ShareOutDialog } from "./ShareOutDialog";
 import { TakeOutDialog } from "./TakeOutDialog";
 
@@ -56,7 +63,16 @@ export type GoalsPageProps = {
 	initialWide?: boolean;
 };
 
-/** The dialog that is open: New Goal or Edit, Add money, Take money out or Share out. */
+/** A write's button can be far down the panel, and its notice stands near the top. The panel's
+ * header stays over it, hence the margin where this is used. */
+const reveal = (notice: HTMLElement | null) =>
+	notice?.scrollIntoView?.({ block: "nearest" });
+
+/** Complete or Archive, by what the Goal becomes. */
+type EndDialog = { kind: "end"; goal: GoalItem; to: EndedState };
+
+/** The dialog that is open: New Goal or Edit, Add money, Take money out, Share out, Complete,
+ * Archive or Delete. */
 type OpenDialog =
 	| {
 			kind: "form";
@@ -65,7 +81,8 @@ type OpenDialog =
 			preset?: GoalPreset;
 			atDate?: boolean;
 	  }
-	| { kind: "add" | "take-out"; goal: GoalItem }
+	| { kind: "add" | "take-out" | "delete"; goal: GoalItem }
+	| EndDialog
 	| { kind: "share"; goal: null };
 
 /**
@@ -78,8 +95,11 @@ type OpenDialog =
  *   drawer while a Goal is selected, where they only move focus. It is left out while loading,
  *   on error and with no Goal. `?open=<id>` selects a Goal, opening its group when it ended.
  * - **Writes:** New Goal and Edit are one form (BR-F06-27); Add money, Take money out and Share
- *   out move money (BR-F06-24 to BR-F06-26). A confirmed one shows the notice with Undo, in the
- *   panel when it is about the selected Goal, else above the list.
+ *   out move money (BR-F06-24 to BR-F06-26); Complete, Archive and Delete ask first, and Reopen
+ *   does not (BR-F06-28, BR-F06-20). At the limit New Goal and Reopen open the popover that makes
+ *   room, over the form when the server finds it full (BR-F06-30). A confirmed one shows the
+ *   notice, with Undo except after a delete, in the panel when it is about the selected Goal,
+ *   else above the list.
  */
 export function GoalsPage({
 	locale,
@@ -131,26 +151,70 @@ export function GoalsPage({
 	};
 
 	const [dialog, setDialog] = useState<OpenDialog | null>(null);
+	/** Complete or Archive over the form, which keeps its values under it. */
+	const [over, setOver] = useState<EndDialog | null>(null);
+	/** The limit popover, for the Goal to reopen or a new one. */
+	const [limit, setLimit] = useState<{ reopen: GoalItem | null } | null>(null);
+	/** What the popover opened at: over the form, a control of the form. */
+	const anchor = useRef<HTMLElement | null>(null);
+	const openLimit = (reopen: GoalItem | null) => {
+		const pressed = document.activeElement;
+		anchor.current =
+			pressed instanceof HTMLElement && pressed !== document.body ?
+				pressed
+			:	(column.current?.querySelector<HTMLElement>("[data-add-goal]") ?? null);
+		setLimit({ reopen });
+	};
 	const notices = useGoalNotice(locale);
-	const add = (preset?: GoalPreset) =>
-		setDialog({ kind: "form", goal: null, ...(preset ? { preset } : {}) });
-	const edit = (goal: GoalItem, atDate: boolean) =>
-		setDialog({ kind: "form", goal, atDate });
-	const addMoney = (goal: GoalItem) => setDialog({ kind: "add", goal });
-	const takeOut = (goal: GoalItem) => setDialog({ kind: "take-out", goal });
+	const openForm = (form: Omit<Extract<OpenDialog, { kind: "form" }>, "kind">) => {
+		anchor.current = null;
+		setDialog({ kind: "form", ...form });
+	};
+	const add = (preset?: GoalPreset) => {
+		if (list && isAtLimit(list.summary)) openLimit(null);
+		else openForm({ goal: null, ...(preset ? { preset } : {}) });
+	};
+	const edit = (goal: GoalItem, atDate: boolean) => openForm({ goal, atDate });
+	const end = (to: EndedState) => (goal: GoalItem) =>
+		setDialog({ kind: "end", goal, to });
 	/** A confirmed write shows its notice, and its Goal becomes the selection when the panel is
 	 * docked or something was selected. Share out is about several, and leaves it (D-704). */
 	const confirmed = (write: Confirmed) => {
 		notices.confirm(write);
 		const goalId = writtenGoal(write);
 		if (goalId !== null && (docked || selected !== null)) choose(goalId);
+		if (write.kind === "delete" && write.before.id === selected) choose(null);
+		if (write.kind === "complete" || write.kind === "archive") {
+			const { state } = write.saved.goal;
+			setOpen((was) => ({ ...was, [state]: true }));
+		}
+	};
+	const { reopen, ...reopening } = useReopenGoal({
+		list,
+		onSaved: confirmed,
+		onLimit: openLimit,
+		onFailed: (goal, message) => notices.fail(goal.id, message),
+	});
+	const actions: GoalActions = {
+		onAddMoney: (goal) => setDialog({ kind: "add", goal }),
+		onTakeOut: (goal) => setDialog({ kind: "take-out", goal }),
+		onEdit: edit,
+		onComplete: end("completed"),
+		onArchive: end("archived"),
+		onReopen: reopen,
+		onDelete: (goal) => setDialog({ kind: "delete", goal }),
 	};
 	useGoalShortcuts({
 		goal: list?.items.find((goal) => goal.id === selected) ?? null,
-		isCovered: dialog !== null || notices.conflict !== null,
-		onAddMoney: addMoney,
-		onTakeOut: takeOut,
+		isCovered:
+			dialog !== null
+			|| limit !== null
+			|| notices.conflict !== null
+			|| reopening.conflict !== null,
+		onAddMoney: actions.onAddMoney,
+		onTakeOut: actions.onTakeOut,
 		onEdit: (goal) => edit(goal, false),
+		onDelete: actions.onDelete,
 		onClear: close,
 	});
 
@@ -170,11 +234,12 @@ export function GoalsPage({
 	const noticeAbove = isInPanel ? null : noticeNode;
 	useLostFocus(
 		column,
-		`${dialog !== null} ${notice?.id ?? 0}`,
-		// With no Goal of its own, Share out leaves the focus to New Goal.
+		`${dialog !== null} ${over !== null} ${limit !== null} ${notice?.id ?? 0}`,
+		// With no Goal of its own, Share out and Delete leave the focus to New Goal.
 		notice && notice.goalId === null ?
 			""
 		:	(notice?.goalId ?? dialog?.goal?.id ?? null),
+		dialog?.kind === "form" ? anchor : null,
 	);
 
 	const body = () => {
@@ -198,8 +263,12 @@ export function GoalsPage({
 						selected={selected}
 						onSelect={select}
 						onAdd={() => add()}
-						onNewDate={(goal) => edit(goal, true)}
-						arrows={arrowsFor(drawerOpen, docked)}
+						onStatusAction={(goal, action) =>
+							action === "complete" ?
+								actions.onComplete(goal)
+							:	edit(goal, true)
+						}
+						arrows={arrowsFor(drawerOpen || limit !== null, docked)}
 					/>
 				</>
 			);
@@ -268,10 +337,19 @@ export function GoalsPage({
 					list={list}
 					selected={selected}
 					formats={locale}
-					notice={isInPanel ? noticeNode : null}
-					onAddMoney={addMoney}
-					onTakeOut={takeOut}
-					onEdit={edit}
+					notice={
+						isInPanel && (
+							<div
+								key={notice.id}
+								ref={reveal}
+								className="scroll-mt-16"
+							>
+								{noticeNode}
+							</div>
+						)
+					}
+					actions={actions}
+					isReopening={reopening.isPending}
 					onClose={close}
 				/>
 			)}
@@ -283,6 +361,33 @@ export function GoalsPage({
 					formats={locale}
 					onClose={() => setDialog(null)}
 					onSaved={confirmed}
+					onLimit={() => openLimit(null)}
+					onArchiveInstead={actions.onArchive}
+				/>
+			)}
+			{list && over && (
+				<EndGoalDialog
+					goal={over.goal}
+					to={over.to}
+					list={list}
+					formats={locale}
+					onClose={() => setOver(null)}
+					onSaved={confirmed}
+				/>
+			)}
+			{list && limit && (
+				<LimitPopover
+					anchor={anchor}
+					list={list}
+					reopen={limit.reopen}
+					formats={locale}
+					onEnd={(goal, to) => {
+						setLimit(null);
+						const ending: EndDialog = { kind: "end", goal, to };
+						if (dialog === null) setDialog(ending);
+						else setOver(ending);
+					}}
+					onClose={() => setLimit(null)}
 				/>
 			)}
 			{notices.conflict && (
@@ -290,6 +395,13 @@ export function GoalsPage({
 					conflict={notices.conflict}
 					formats={locale}
 					isPending={notices.isUndoing}
+				/>
+			)}
+			{reopening.conflict && (
+				<ConflictDialog
+					conflict={reopening.conflict}
+					formats={locale}
+					isPending={reopening.isPending}
 				/>
 			)}
 		</div>
@@ -300,12 +412,16 @@ export function GoalsPage({
 function OpenedDialog({
 	dialog,
 	firstDayOfWeek,
+	onLimit,
+	onArchiveInstead,
 	...rest
 }: Readonly<
-	{ dialog: OpenDialog; firstDayOfWeek: WeekStart } & Omit<
-		MoneyDialogProps,
-		"goal"
-	>
+	{
+		dialog: OpenDialog;
+		firstDayOfWeek: WeekStart;
+		onLimit: () => void;
+		onArchiveInstead: (goal: GoalItem) => void;
+	} & Omit<MoneyDialogProps, "goal">
 >) {
 	switch (dialog.kind) {
 		case "form": {
@@ -317,6 +433,7 @@ function OpenedDialog({
 					{...(preset ? { preset } : {})}
 					atDate={atDate ?? false}
 					firstDayOfWeek={firstDayOfWeek}
+					onLimit={onLimit}
 				/>
 			);
 		}
@@ -337,5 +454,21 @@ function OpenedDialog({
 			);
 		case "share":
 			return <ShareOutDialog {...rest} />;
+		case "end":
+			return (
+				<EndGoalDialog
+					{...rest}
+					goal={dialog.goal}
+					to={dialog.to}
+				/>
+			);
+		case "delete":
+			return (
+				<DeleteGoalDialog
+					{...rest}
+					goal={dialog.goal}
+					onArchiveInstead={onArchiveInstead}
+				/>
+			);
 	}
 }

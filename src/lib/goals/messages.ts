@@ -1,7 +1,7 @@
 import { SUBSCRIPTION_MESSAGES } from "@/lib/subscriptions/messages";
 import { TRANSACTION_MESSAGES } from "@/lib/transactions/schemas";
 
-import { type GoalState, MAX_ITEMS } from "./model";
+import { type EndedState, type GoalState, MAX_ITEMS } from "./model";
 
 /** F06 section 8's messages, and the API-only ones a client sees only when it breaks a rule.
  * Those that name a Goal or an amount are functions below, so the server and the page write the
@@ -50,10 +50,9 @@ export const GOAL_MESSAGES = {
 	systemField: TRANSACTION_MESSAGES.systemField,
 } as const;
 
-type EndedState = Exclude<GoalState, "active">;
-
 const goals = (count: number) => (count === 1 ? "1 Goal" : `${count} Goals`);
-const transactions = (count: number) =>
+/** "1 Transaction", "3 Transactions". */
+export const transactionsText = (count: number) =>
 	count === 1 ? "1 Transaction" : `${count} Transactions`;
 
 /** "Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals." (BR-F06-14) */
@@ -108,10 +107,15 @@ export function staleMoneyMessage(name: string, amount: string): string {
 	return `${name} now has ${amount} in it. Check the amount and try again.`;
 }
 
+/** "Free includes 3 active Goals", as the limit popover's title has it (BR-F06-30). */
+export function freeIncludesText(limit: number): string {
+	const active = limit === 1 ? "1 active Goal" : `${limit} active Goals`;
+	return `Free includes ${active}`;
+}
+
 /** "Free includes 3 active Goals. Complete or archive one, or upgrade for unlimited Goals." */
 export function goalLimitMessage(limit: number): string {
-	const active = limit === 1 ? "1 active Goal" : `${limit} active Goals`;
-	return `Free includes ${active}. Complete or archive one, or upgrade for unlimited Goals.`;
+	return `${freeIncludesText(limit)}. Complete or archive one, or upgrade for unlimited Goals.`;
 }
 
 /** "Choose exactly 3 Goals." (BR-F06-13) */
@@ -119,9 +123,11 @@ export function chooseExactlyMessage(limit: number): string {
 	return `Choose exactly ${goals(limit)}.`;
 }
 
-/** "Vacation has 3 Transactions. Archive it to keep them, or delete it with its Transactions." */
+/** "Vacation has 3 Transactions. Archive it to keep them, or delete it with its Transactions.",
+ * or, when the last of them has gone since the dialog named them, that it has none (D-692). */
 export function hasTransactionsMessage(name: string, count: number): string {
-	return `${name} has ${transactions(count)}. Archive it to keep them, or delete it with its Transactions.`;
+	if (count === 0) return `${name} has no Transactions now. Check and try again.`;
+	return `${name} has ${transactionsText(count)}. Archive it to keep them, or delete it with its Transactions.`;
 }
 
 /** "Vacation has other Transactions now, so it can't be undone. Delete it instead." */

@@ -56,6 +56,9 @@ export const PANEL_TEXT = {
 	add: "Add money",
 	takeOut: "Take money out",
 	edit: "Edit",
+	archive: "Archive",
+	reopen: "Reopen",
+	delete: "Delete",
 	moneyTitle: "Money in and out",
 	moneyLoading: "Loading money in and out",
 	added: "Added",
@@ -149,6 +152,51 @@ export const TAKE_OUT_TEXT = {
 	anotherGoal: "To another Goal",
 	goalNote: "Moves it in one step.",
 	whichGoal: "Which Goal",
+} as const;
+
+/** What Complete and Archive say (BR-F06-28). */
+export const ENDING_TEXT = {
+	completeTitle: (name: string) => `${name} reached its target`,
+	archiveTitle: (name: string) => `Archive ${name}?`,
+	notNow: "Not now",
+	keepGoal: (name: string) => `Keep ${name}`,
+	complete: "Mark as completed",
+	archive: (name: string) => `Archive ${name}`,
+	keep: "Keep it here until I spend it",
+	keepNote: (name: string) =>
+		`${name} moves to Completed. You can still take the money out from there.`,
+	leave: (name: string) => `Leave it in ${name}`,
+	leaveNote: "It stays set aside, and doesn't show as money you can use.",
+	spent: "I've spent it",
+	spentNote: "Adds the expense and empties the Goal.",
+	archiveSpent: "I spent it",
+	archiveSpentNote: "Also adds the expense.",
+	unallocated: "Return it to my unallocated savings",
+	unallocatedNote: "It stays yours to spend or save.",
+	anotherGoal: "Move it to another Goal",
+	toGoal: (name: string) => `Move it to ${name}`,
+} as const;
+
+/** What Delete says (BR-F06-19, BR-F06-20). */
+export const DELETE_TEXT = {
+	title: (name: string) => `Delete ${name}?`,
+	keep: (name: string) => `Keep ${name}`,
+	noRows: "It has no Transactions, so nothing else changes.",
+	noUndo: "This can't be undone.",
+	unchanged: "Income and spending don't change.",
+	history: "To keep the history,",
+	archiveInstead: "archive it instead",
+	failed: "The Goal could not be deleted. Check your connection and try again.",
+	/** The label of the months' line while they are not known yet. */
+	toGoals: "To Goals",
+} as const;
+
+/** What the limit popover's rows say (BR-F06-30). */
+export const LIMIT_TEXT = {
+	reached: "Reached its target",
+	nothingAdded: "Nothing added yet",
+	complete: "Complete",
+	archive: "Archive",
 } as const;
 
 /** Share out's own words (BR-F06-26). */

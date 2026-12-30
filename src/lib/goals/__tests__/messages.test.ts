@@ -9,8 +9,10 @@ import {
 	belowZeroMessage,
 	createUndoBlockedMessage,
 	GOAL_MESSAGES,
+	freeIncludesText,
 	goalLimitMessage,
 	hasTransactionsMessage,
+	transactionsText,
 	lockedMessage,
 	reopenFirstMessage,
 	reopenToEditMessage,
@@ -100,6 +102,16 @@ test.each([
 		hasTransactionsMessage("Vacation", 3),
 		"Vacation has 3 Transactions. Archive it to keep them, or delete it with its Transactions.",
 	],
+	// The dialog had named some, and they went elsewhere meanwhile.
+	[
+		hasTransactionsMessage("Vacation", 0),
+		"Vacation has no Transactions now. Check and try again.",
+	],
+	[freeIncludesText(3), "Free includes 3 active Goals"],
+	[freeIncludesText(1), "Free includes 1 active Goal"],
+	[transactionsText(0), "0 Transactions"],
+	[transactionsText(1), "1 Transaction"],
+	[transactionsText(3), "3 Transactions"],
 	[
 		hasTransactionsMessage("Vacation", 1),
 		"Vacation has 1 Transaction. Archive it to keep them, or delete it with its Transactions.",

@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { useRef } from "react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { useLostFocus } from "../useLostFocus";
 
@@ -17,6 +17,10 @@ type Props = {
 	rows?: string[];
 	dialog?: "dialog" | "alertdialog" | null;
 	hasAdd?: boolean;
+	/** A dialog that stays open, whose own button the focus goes back to. */
+	hasForm?: boolean;
+	/** Whether that button is known. */
+	isKnown?: boolean;
 };
 
 function Page({
@@ -25,9 +29,21 @@ function Page({
 	rows = ["a", "b"],
 	dialog = null,
 	hasAdd = true,
+	hasForm = false,
+	isKnown = true,
 }: Props) {
 	const area = useRef<HTMLDivElement>(null);
-	useLostFocus(area, step, goalId);
+	const save = useRef<HTMLButtonElement>(null);
+	const unknown = useRef<HTMLButtonElement>(null);
+	useLostFocus(
+		area,
+		step,
+		goalId,
+		hasForm ?
+			isKnown ? save
+			:	unknown
+		:	null,
+	);
 	return (
 		<>
 			<div ref={area}>
@@ -48,6 +64,12 @@ function Page({
 			>
 				outside
 			</div>
+			{hasForm && (
+				<div role="dialog">
+					<button ref={save}>Create Goal</button>
+					<input aria-label="Name" />
+				</div>
+			)}
 			{dialog && <div role={dialog} />}
 		</>
 	);
@@ -144,4 +166,41 @@ test("nothing moves once the page is gone", () => {
 	unmount();
 	expect(() => frames(100)).not.toThrow();
 	expect(vi.getTimerCount()).toBe(0);
+});
+
+describe("with a dialog that stays open (BR-F06-30)", () => {
+	const save = () => screen.getByRole("button", { name: "Create Goal" });
+
+	test("it waits for the one over it, then its own button has the focus", () => {
+		const { go } = setup({ step: "1", hasForm: true, dialog: "dialog" });
+		go({ step: "2", goalId: "a", hasForm: true, dialog: "dialog" });
+		frames(20);
+		expect(document.body).toHaveFocus();
+		go({ step: "2", goalId: "a", hasForm: true });
+		frames(10);
+		expect(save()).toHaveFocus();
+	});
+
+	test("focus somewhere in it stays there", () => {
+		const { go } = setup({ step: "1", hasForm: true });
+		act(() => screen.getByRole("textbox").focus());
+		go({ step: "2", hasForm: true });
+		frames(10);
+		expect(screen.getByRole("textbox")).toHaveFocus();
+	});
+
+	test("focus on the page behind it is lost too", () => {
+		const { go } = setup({ step: "1", hasForm: true });
+		act(() => screen.getByText("b").focus());
+		go({ step: "2", hasForm: true });
+		frames(10);
+		expect(save()).toHaveFocus();
+	});
+
+	test("with its button unknown the page behind it takes nothing", () => {
+		const { go } = setup({ step: "1", hasForm: true });
+		go({ step: "2", goalId: "a", hasForm: true, isKnown: false });
+		frames(100);
+		expect(document.body).toHaveFocus();
+	});
 });

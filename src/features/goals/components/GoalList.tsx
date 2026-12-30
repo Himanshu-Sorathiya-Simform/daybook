@@ -10,16 +10,15 @@ import { Section } from "@/components/surfaces/Section";
 import { type RowArrows, useRowArrows } from "@/hooks/useRowArrows";
 import type { GoalItem } from "@/lib/goals/answers";
 import type { GoalFormats } from "@/lib/goals/labels";
-import type { GoalState } from "@/lib/goals/model";
+import type { EndedState } from "@/lib/goals/model";
 import { pickedId, selectedIn } from "@/lib/selection";
 import { LIST_TEXT, PAGE_TEXT } from "../lib/messages";
 import { groupGoals, stillInText } from "../lib/rows";
+import type { StatusAction } from "../lib/status";
 import { toGoText } from "../lib/summary";
 import type { GoalsView } from "../lib/view";
 import { GoalRow } from "./GoalRow";
 import { GoalTimeline } from "./GoalTimeline";
-
-export type EndedState = Exclude<GoalState, "active">;
 
 export type GoalListProps = {
 	items: readonly GoalItem[];
@@ -34,8 +33,8 @@ export type GoalListProps = {
 	onSelect: (id: string | null) => void;
 	/** New Goal, when none is active. */
 	onAdd: () => void;
-	/** "Choose a new date", beside the status of a Goal whose date passed. */
-	onNewDate: (goal: GoalItem) => void;
+	/** The button beside a status: Mark as completed, or Choose a new date. */
+	onStatusAction: (goal: GoalItem, action: StatusAction) => void;
 	/** What Up and Down do (BR-F06-39). */
 	arrows: RowArrows;
 };
@@ -47,11 +46,11 @@ function Rows({
 	formats,
 	selected,
 	onSelect,
-	onNewDate,
+	onStatusAction,
 }: Readonly<
 	{ label: string; goals: readonly GoalItem[] } & Pick<
 		GoalListProps,
-		"formats" | "selected" | "onSelect" | "onNewDate"
+		"formats" | "selected" | "onSelect" | "onStatusAction"
 	>
 >) {
 	return (
@@ -72,7 +71,7 @@ function Rows({
 					key={goal.id}
 					goal={goal}
 					formats={formats}
-					onNewDate={() => onNewDate(goal)}
+					onStatusAction={(action) => onStatusAction(goal, action)}
 				/>
 			))}
 		</AriaGridList>
@@ -93,7 +92,7 @@ export function GoalList({
 	selected,
 	onSelect,
 	onAdd,
-	onNewDate,
+	onStatusAction,
 	arrows,
 }: Readonly<GoalListProps>) {
 	// The rows' holder as state, so the shortcuts listen on it once it is on the page.
@@ -140,7 +139,7 @@ export function GoalList({
 							formats={formats}
 							selected={selected}
 							onSelect={onSelect}
-							onNewDate={onNewDate}
+							onStatusAction={onStatusAction}
 						/>
 					}
 				</Section>
@@ -173,7 +172,7 @@ export function GoalList({
 								formats={formats}
 								selected={selected}
 								onSelect={onSelect}
-								onNewDate={onNewDate}
+								onStatusAction={onStatusAction}
 							/>
 						</DisclosureGroup>
 					))}

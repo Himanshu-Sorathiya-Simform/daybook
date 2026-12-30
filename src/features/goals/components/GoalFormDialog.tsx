@@ -60,6 +60,8 @@ export type GoalFormDialogProps = {
 	firstDayOfWeek: WeekStart;
 	onClose: () => void;
 	onSaved: (confirmed: Confirmed) => void;
+	/** The server found no free place for a new Goal: opens the popover over the form. */
+	onLimit: () => void;
 };
 
 const PLANS = ["date", "amount", "none"] as const satisfies readonly PlanKind[];
@@ -80,6 +82,7 @@ export function GoalFormDialog({
 	firstDayOfWeek,
 	onClose,
 	onSaved,
+	onLimit,
 }: Readonly<GoalFormDialogProps>) {
 	// The form works on the Goal as it was when it opened, so a refetch never moves the version
 	// it is saved against, and another device's change meets a 409.
@@ -116,6 +119,7 @@ export function GoalFormDialog({
 		formats,
 		onClose,
 		onSaved,
+		onLimit,
 		onFields: (fields) => {
 			const placed = placeMessages(fields, form.state.values.plan);
 			setSaid(placed.fields);

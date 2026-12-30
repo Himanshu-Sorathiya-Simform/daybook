@@ -174,3 +174,13 @@ test("golden: 2,000.00 takes Emergency fund from 10.0% to 12.0%", () => {
 		after: "12.0%",
 	});
 });
+
+test("money that is kept sends no destination", () => {
+	expect(
+		destinationBody(
+			{ to: "keep", payee: "IndiGo", category: "food", toGoalId: null },
+			[],
+			"id",
+		),
+	).toBeNull();
+});

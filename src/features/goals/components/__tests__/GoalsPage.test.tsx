@@ -614,10 +614,10 @@ describe("selection and the panel (BR-F06-23, BR-F06-39)", () => {
 			});
 		});
 
-		test("Delete does nothing yet, and letters never jump to a row", async () => {
+		test("letters never jump to a row", async () => {
 			const { user } = docked();
 			await user.click(rowOf("Vacation"));
-			await user.keyboard("vm{Delete}{Backspace}");
+			await user.keyboard("vm");
 			expect(shownGoal()).toBe("Vacation");
 			expect(rowOf("Vacation")).toHaveFocus();
 		});
@@ -1911,5 +1911,639 @@ describe("moving money (BR-F06-24 to BR-F06-26, BR-F06-31, BR-F06-32)", () => {
 				"Added ₹25,000.00 to Vacation. It has reached its target.",
 			),
 		).toBeVisible();
+	});
+});
+
+describe("Complete, Archive, Reopen, Delete and the limit (BR-F06-28, BR-F06-30, BR-F06-31)", () => {
+	const VACATION = goalItem("vacation");
+	const FUND = goalItem("emergencyFund");
+	const make = (n: number, name: string, item: Partial<GoalItem> = {}) =>
+		goalItem("vacation", {
+			item: { id: `0192f1a0-0000-7000-8001-0000000000e${n}`, name, ...item },
+		});
+	const LAPTOP = make(1, "New laptop", { lastAddedOn: "2026-10-20" });
+	const SCOOTER = goalItem("vacation", {
+		record: { id: "0192f1a0-0000-7000-8001-0000000000e2", name: "Scooter" },
+		money: { progressMinor: 3000000 },
+	});
+	type Sent = {
+		state: GoalItem["state"];
+		changedAt: string;
+		money?: { withdrawalId: string; amountMinor: number };
+	};
+
+	/** A page on a small server that ends, reopens and deletes Goals, with a limit of 3. */
+	function setup({
+		items = [VACATION, FUND],
+		docked = true,
+		limit = 3,
+		patch,
+	}: {
+		items?: GoalItem[];
+		docked?: boolean;
+		limit?: number | null;
+		/** What a state change answers in place of being done, by its number. */
+		patch?: (index: number) => Response | null;
+	} = {}) {
+		media({ wide: true, docked });
+		let saved = items;
+		const list = () =>
+			listOf(saved, {
+				activeCount: saved.filter((goal) => goal.state === "active").length,
+				limit,
+			});
+		const view = renderPage({ seed: list(), answer: () => ok(list()) });
+		route(network, "get", "/api/transactions/summary", () =>
+			ok({ toGoalsMinor: 700000, currency: "INR" }),
+		);
+		const patches = items.map((item) =>
+			route(network, "patch", `/api/goals/${item.id}`, ({ body }, index) => {
+				const refused = patch?.(index);
+				if (refused) return refused;
+				const { state, changedAt, money } = body as Sent;
+				const was = saved.find((goal) => goal.id === item.id)!;
+				const goal: GoalItem = {
+					...was,
+					state,
+					completedAt: state === "completed" ? changedAt : null,
+					completedMinor: state === "completed" ? was.progressMinor : null,
+					archivedAt: state === "archived" ? changedAt : null,
+					progressMinor: money ? 0 : was.progressMinor,
+					version: was.version + 1,
+				};
+				saved = saved.map((each) => (each.id === item.id ? goal : each));
+				const rows =
+					money ?
+						[
+							{
+								...moved(
+									9,
+									"2026-11-02",
+									-money.amountMinor,
+									item.id,
+								),
+								id: money.withdrawalId,
+							},
+						]
+					:	[];
+				return ok({ goal, transactions: rows, currency: "INR" });
+			}),
+		);
+		const deletes = items.map((item) =>
+			route(network, "delete", `/api/goals/${item.id}`, () => {
+				saved = saved.filter((goal) => goal.id !== item.id);
+				return ok({ deletedTransactions: item.transactionCount });
+			}),
+		);
+		const posts = route(network, "post", "/api/goals", ({ body }) => {
+			if (limit !== null && list().summary.activeCount >= limit)
+				return refuse(403, "premium_required", {
+					message: "Free includes.",
+				});
+			const { id, name } = body as GoalItem;
+			const goal = make(9, name, { id, version: 1 });
+			saved = [...saved, goal];
+			return ok({ goal, transactions: [], currency: "INR" }, 201);
+		});
+		const undos = route(network, "post", "/api/goals/undo", () => {
+			saved = items;
+			return ok({ goals: [], deletedTransactions: 0, currency: "INR" });
+		});
+		return {
+			...view,
+			patches,
+			deletes,
+			posts,
+			undos,
+			/** Another device adds a Goal; this page has not read it yet. */
+			elsewhere: (goal: GoalItem) => {
+				saved = [...saved, goal];
+			},
+		};
+	}
+	type User = ReturnType<typeof setup>["user"];
+
+	const panel = () => screen.getByRole("complementary", { name: "Goal" });
+	const button = (name: string | RegExp) => screen.getByRole("button", { name });
+	const popover = () =>
+		screen.queryByRole("dialog", { name: "Free includes 3 active Goals" });
+	const noDialog = () =>
+		waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+		});
+	const isSelected = (name: string) =>
+		rowOf(name).getAttribute("aria-selected") === "true";
+	const inPanel = async (user: User, name: string, press: string) => {
+		await user.click(rowOf(name));
+		await user.click(within(panel()).getByRole("button", { name: press }));
+	};
+	const ARCHIVED =
+		"Vacation archived. ₹5,000.00 is back in your unallocated savings.";
+
+	test("Archive: its group opens, it stays selected with the notice, and Undo puts it back", async () => {
+		const { user, undos } = setup();
+		await inPanel(user, "Vacation", "Archive");
+		await user.click(button("Archive and return ₹5,000.00"));
+		await noDialog();
+		expect(within(panel()).getByText(ARCHIVED)).toBeVisible();
+		expect(rowNames("Archived")).toEqual(["Vacation"]);
+		expect(isSelected("Vacation")).toBe(true);
+		expect(
+			within(panel()).getByRole("heading", { name: "Archived Goal" }),
+		).toBeVisible();
+		expect(screen.getByText("1 of 3 active")).toBeVisible();
+		await waitFor(() => expect(rowOf("Vacation")).toHaveFocus());
+		await user.click(button("Undo"));
+		await waitFor(() => expect(screen.queryByText(ARCHIVED)).toBeNull());
+		expect(undos).toHaveLength(1);
+		expect(rowNames("Active")).toEqual(["Vacation", "Emergency fund"]);
+	});
+
+	test("the notice is scrolled to in the panel, once", async () => {
+		const scrolled = vi.fn();
+		Element.prototype.scrollIntoView = scrolled;
+		try {
+			const { user } = setup();
+			await inPanel(user, "Vacation", "Archive");
+			scrolled.mockClear();
+			await user.click(button("Archive and return ₹5,000.00"));
+			await noDialog();
+			await within(panel()).findByText(ARCHIVED);
+			const toNotice = () =>
+				scrolled.mock.contexts.filter((each) =>
+					(each as Element).textContent?.startsWith(ARCHIVED),
+				).length;
+			expect(toNotice()).toBe(1);
+			expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+		} finally {
+			// @ts-expect-error jsdom has none.
+			delete Element.prototype.scrollIntoView;
+		}
+	});
+
+	test("Complete, from the row: no row is selected by it, docked it is after", async () => {
+		const { user, patches } = setup({ items: [SCOOTER, FUND] });
+		await user.click(
+			within(rowOf("Scooter")).getByRole("button", {
+				name: /Mark as completed/,
+			}),
+		);
+		expect(isSelected("Scooter")).toBe(false);
+		expect(
+			screen.getByRole("dialog", { name: "Scooter reached its target" }),
+		).toBeVisible();
+		await user.click(
+			within(screen.getByRole("dialog")).getByRole("button", {
+				name: "Mark as completed",
+			}),
+		);
+		await noDialog();
+		expect(patches[0]?.[0]?.body).toMatchObject({ state: "completed" });
+		expect(rowNames("Completed")).toEqual(["Scooter"]);
+		expect(within(panel()).getByText("Scooter completed.")).toBeVisible();
+		expect(isSelected("Scooter")).toBe(true);
+	});
+
+	test("below 1180 px with nothing selected, no drawer opens after it", async () => {
+		const { user } = setup({ items: [SCOOTER, FUND], docked: false });
+		await user.click(
+			within(rowOf("Scooter")).getByRole("button", {
+				name: /Mark as completed/,
+			}),
+		);
+		await user.click(
+			within(screen.getByRole("dialog")).getByRole("button", {
+				name: "Mark as completed",
+			}),
+		);
+		await noDialog();
+		expect(screen.getByText("Scooter completed.")).toBeVisible();
+		expect(isSelected("Scooter")).toBe(false);
+	});
+
+	// AC-F06-35
+	test("a locked Goal archived: the notice has Dismiss and no Undo", async () => {
+		const many = [
+			{ ...VACATION, locked: true },
+			FUND,
+			LAPTOP,
+			make(3, "Camera"),
+		];
+		const { user } = setup({ items: many });
+		await inPanel(user, "Vacation", "Archive");
+		await user.click(button("Archive and return ₹5,000.00"));
+		await noDialog();
+		expect(within(panel()).getByText(ARCHIVED)).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+		await user.click(button("Dismiss"));
+		expect(screen.queryByText(ARCHIVED)).toBeNull();
+	});
+
+	describe("Delete", () => {
+		const DELETED = "Vacation deleted with its 3 Transactions.";
+		const confirm = "Delete Goal and 3 Transactions";
+
+		test("the Goal goes, the panel shows the overview, and the notice has no Undo", async () => {
+			const { user, deletes } = setup();
+			await inPanel(user, "Vacation", "Delete");
+			await user.click(button(confirm));
+			await noDialog();
+			expect(deletes[0]).toHaveLength(1);
+			expect(screen.getByText(DELETED)).toBeVisible();
+			expect(within(panel()).queryByText(DELETED)).toBeNull();
+			expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+			expect(rowNames("Active")).toEqual(["Emergency fund"]);
+			expect(
+				screen.getByRole("heading", { name: "Your Goals" }),
+			).toBeVisible();
+			await waitFor(() => expect(document.body).not.toHaveFocus());
+		});
+
+		test("the selection goes also when the page can't read again", async () => {
+			let isDown = false;
+			const { user, queryClient } = setup();
+			route(network, "get", "/api/goals", () => {
+				isDown = true;
+				return refuse(500, "internal");
+			});
+			await inPanel(user, "Vacation", "Delete");
+			await user.click(button(confirm));
+			await noDialog();
+			expect(isDown).toBe(true);
+			expect(queryClient.isMutating()).toBe(0);
+			expect(isSelected("Vacation")).toBe(false);
+			expect(
+				screen.getByRole("heading", { name: "Your Goals" }),
+			).toBeVisible();
+		});
+
+		test("the last one: the empty page, with the notice, and New Goal has the focus", async () => {
+			const { user } = setup({ items: [VACATION] });
+			await inPanel(user, "Vacation", "Delete");
+			await user.click(button(confirm));
+			await noDialog();
+			expect(screen.getByText(DELETED)).toBeVisible();
+			expect(screen.queryByRole("grid")).toBeNull();
+			await waitFor(() => expect(button("New Goal")).toHaveFocus());
+		});
+
+		test("the Delete key opens it for the selected Goal, and rests while it is open", async () => {
+			const { user, deletes } = setup();
+			await user.keyboard("{Delete}");
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+			await user.click(rowOf("Vacation"));
+			await user.keyboard("{Delete}");
+			expect(
+				screen.getByRole("alertdialog", { name: "Delete Vacation?" }),
+			).toBeVisible();
+			await user.keyboard("{Delete}{Backspace}");
+			expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+			expect(deletes[0]).toHaveLength(0);
+			await user.keyboard("{Escape}");
+			await noDialog();
+			expect(isSelected("Vacation")).toBe(true);
+			await waitFor(() => expect(rowOf("Vacation")).toHaveFocus());
+		});
+
+		test("archive it instead: Archive takes its place, on the same Goal", async () => {
+			const { user, deletes } = setup();
+			await inPanel(user, "Vacation", "Delete");
+			await user.click(button("archive it instead"));
+			expect(
+				await screen.findByRole("dialog", { name: "Archive Vacation?" }),
+			).toBeVisible();
+			await waitFor(() =>
+				expect(screen.queryByRole("alertdialog")).toBeNull(),
+			);
+			expect(deletes[0]).toHaveLength(0);
+		});
+
+		test("it is listed under Goals", async () => {
+			const { user } = setup();
+			await user.click(rowOf("Vacation"));
+			const keys = [...getHotkeyManager().registrations.state.values()]
+				.filter(({ options }) => options.enabled !== false)
+				.map(({ options }) => options.meta);
+			expect(keys).toContainEqual({
+				name: "Delete the selected Goal",
+				group: "Goals",
+			});
+		});
+	});
+
+	describe("Reopen", () => {
+		const DONE = make(4, "Road bike", {
+			state: "archived",
+			archivedAt: "2026-06-15T06:00:00.000Z",
+			progressMinor: 1000000,
+		});
+		const start = async (
+			options: NonNullable<Parameters<typeof setup>[0]> = {},
+		) => {
+			const view = setup({ items: [VACATION, FUND, DONE], ...options });
+			await view.user.click(button(/^Archived · /));
+			await view.user.click(rowOf("Road bike"));
+			return view;
+		};
+		const reopen = () => within(panel()).getByRole("button", { name: /Reopen/ });
+
+		test("it is active again at once, with its notice and Undo", async () => {
+			const { user, patches, undos } = await start();
+			await user.click(reopen());
+			expect(
+				await within(panel()).findByText("Road bike reopened."),
+			).toBeVisible();
+			expect(patches[2]?.[0]?.body).toEqual({
+				state: "active",
+				changedAt: expect.any(String) as string,
+			});
+			expect(patches[2]?.[0]?.headers.get("if-match")).toBe(
+				`"${DONE.version}"`,
+			);
+			expect(rowNames("Active")).toContain("Road bike");
+			expect(isSelected("Road bike")).toBe(true);
+			await waitFor(() => expect(rowOf("Road bike")).toHaveFocus());
+			await user.click(button("Undo"));
+			await waitFor(() => expect(undos).toHaveLength(1));
+			expect(undos[0]?.body).toMatchObject({
+				goal: {
+					previous: { state: "archived", archivedAt: DONE.archivedAt },
+				},
+			});
+		});
+
+		test("at the limit it opens the popover that names it, and sends nothing", async () => {
+			const { user, patches } = await start({
+				items: [VACATION, FUND, LAPTOP, DONE],
+			});
+			await user.click(reopen());
+			expect(popover()).toHaveTextContent(
+				"To reopen Road bike, make room first:",
+			);
+			expect(patches[3]).toHaveLength(0);
+			await user.keyboard("{Escape}");
+			await noDialog();
+			await waitFor(() => expect(reopen()).toHaveFocus());
+		});
+
+		test("the server finds no place: the page reads again, then the popover", async () => {
+			const { user, elsewhere, reads } = await start({
+				patch: () => refuse(403, "premium_required", { message: "Free." }),
+			});
+			elsewhere(LAPTOP);
+			await user.click(reopen());
+			await waitFor(() => expect(popover()).not.toBeNull());
+			expect(reads).toHaveLength(1);
+			expect(popover()).toHaveTextContent("New laptop");
+			expect(popover()).toHaveTextContent(
+				"To reopen Road bike, make room first:",
+			);
+		});
+
+		test("offline, or refused: the notice in the panel says why", async () => {
+			const { user, patches } = await start({
+				patch: () => refuse(500, "internal"),
+			});
+			await user.click(reopen());
+			expect(
+				await within(panel()).findByText(
+					"The Goal could not be saved. Check your connection and try again.",
+				),
+			).toBeVisible();
+			expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+			goOffline();
+			await user.click(reopen());
+			expect(
+				within(panel()).getByText("You are offline. Connect to save."),
+			).toBeVisible();
+			expect(patches[2]).toHaveLength(1);
+		});
+
+		test("a 422 reads the server's message there", async () => {
+			const { user } = await start({
+				patch: () =>
+					refuse(422, "validation_failed", {
+						fields: {
+							changedAt: "The change time can't be in the future.",
+						},
+					}),
+			});
+			await user.click(reopen());
+			expect(
+				await within(panel()).findByText(
+					"The change time can't be in the future.",
+				),
+			).toBeVisible();
+		});
+
+		test("signed out meanwhile: the app takes over, and no notice shows", async () => {
+			const { user, patches } = await start({
+				patch: () => refuse(401, "unauthenticated"),
+			});
+			await user.click(reopen());
+			await waitFor(() => expect(patches[2]).toHaveLength(1));
+			await waitFor(() =>
+				expect(reopen()).not.toHaveAttribute("data-pending"),
+			);
+			expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+		});
+
+		test("right after an Archive, with its notice still there: the row has the focus", async () => {
+			const { user } = setup();
+			await inPanel(user, "Vacation", "Archive");
+			await user.click(button("Archive and return ₹5,000.00"));
+			await noDialog();
+			await user.click(reopen());
+			expect(
+				await within(panel()).findByText("Vacation reopened."),
+			).toBeVisible();
+			await waitFor(() => expect(rowOf("Vacation")).toHaveFocus());
+		});
+
+		test("the page's keys rest under the conflict view", async () => {
+			const { user } = await start({
+				patch: () =>
+					refuse(409, "version_conflict", {
+						details: { current: { ...DONE, version: 9 } },
+					}),
+			});
+			await user.click(reopen());
+			await screen.findByRole("button", { name: "Keep theirs" });
+			await user.keyboard("t{Delete}");
+			expect(screen.getAllByRole("dialog")).toHaveLength(1);
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+		});
+
+		test("a change meanwhile asks, and Keep mine reopens it as it is now", async () => {
+			const current = { ...DONE, name: "Bike", version: 9 };
+			const { user, patches } = await start({
+				patch: (index) =>
+					index === 0 ?
+						refuse(409, "version_conflict", { details: { current } })
+					:	null,
+			});
+			await user.click(reopen());
+			const view = await screen.findByRole("dialog", {
+				name: "This Goal changed on another device",
+			});
+			expect(
+				within(view).getByRole("row", { name: /^State/ }),
+			).toHaveTextContent("ActiveArchived");
+			await user.click(button("Keep mine"));
+			await noDialog();
+			expect(patches[2]?.[1]?.headers.get("if-match")).toBe('"9"');
+			expect(rowNames("Active")).toContain("Road bike");
+		});
+
+		test("Keep theirs, and closing the view, send nothing more", async () => {
+			const { user, patches } = await start({
+				patch: () =>
+					refuse(409, "version_conflict", {
+						details: { current: { ...DONE, version: 9 } },
+					}),
+			});
+			await user.click(reopen());
+			await screen.findByRole("button", { name: "Keep theirs" });
+			await user.keyboard("{Escape}");
+			await noDialog();
+			await user.click(reopen());
+			await user.click(
+				await screen.findByRole("button", { name: "Keep theirs" }),
+			);
+			await noDialog();
+			expect(patches[2]).toHaveLength(2);
+			expect(screen.queryByText("Road bike reopened.")).toBeNull();
+		});
+	});
+
+	describe("at the limit", () => {
+		const FULL = [VACATION, FUND, LAPTOP];
+
+		test("New Goal opens the popover, and Escape gives the focus back", async () => {
+			const { user } = setup({ items: FULL });
+			await user.click(button("New Goal"));
+			expect(popover()).toHaveTextContent(
+				"Complete or archive one to make room:",
+			);
+			expect(screen.queryByRole("dialog", { name: "New Goal" })).toBeNull();
+			// The page behind it rests.
+			await user.keyboard("{Escape}");
+			await noDialog();
+			await waitFor(() => expect(button("New Goal")).toHaveFocus());
+		});
+
+		test("the page's keys and arrows rest under it", async () => {
+			const { user } = setup({ items: FULL });
+			await user.click(rowOf("Vacation"));
+			await user.click(button("New Goal"));
+			await user.keyboard("a{ArrowDown}{Delete}");
+			expect(popover()).not.toBeNull();
+			expect(isSelected("Vacation")).toBe(true);
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+			expect(screen.getAllByRole("dialog")).toHaveLength(1);
+		});
+
+		test("Premium has no limit: the form opens", async () => {
+			const { user } = setup({ items: FULL, limit: null });
+			await user.click(button("New Goal"));
+			expect(
+				await screen.findByRole("dialog", { name: "New Goal" }),
+			).toBeVisible();
+		});
+
+		test("its Archive opens that dialog alone, and room is made", async () => {
+			const { user } = setup({ items: FULL });
+			await user.click(button("New Goal"));
+			await user.click(button("Archive Vacation"));
+			expect(popover()).toBeNull();
+			await user.click(button("Archive and return ₹5,000.00"));
+			await noDialog();
+			expect(within(panel()).getByText(ARCHIVED)).toBeVisible();
+			expect(button("Undo")).toBeVisible();
+			await user.click(button("New Goal"));
+			expect(
+				await screen.findByRole("dialog", { name: "New Goal" }),
+			).toBeVisible();
+		});
+
+		test("its Complete opens Complete", async () => {
+			const { user } = setup({ items: [VACATION, FUND, SCOOTER] });
+			await user.click(button("New Goal"));
+			await user.click(button("Complete Scooter"));
+			expect(
+				screen.getByRole("dialog", { name: "Scooter reached its target" }),
+			).toBeVisible();
+			await user.click(button("Not now"));
+			await noDialog();
+			await waitFor(() => expect(rowOf("Scooter")).toHaveFocus());
+		});
+
+		// AC-F06-49
+		test("found full only by the server: the form stays under it, and saves once there is room", async () => {
+			const { user, elsewhere, posts } = setup();
+			elsewhere(LAPTOP);
+			await user.click(button("New Goal"));
+			await user.type(
+				await screen.findByRole("textbox", {
+					name: "What are you saving for?",
+				}),
+				"Car",
+			);
+			await user.type(
+				screen.getByRole("textbox", { name: "Target" }),
+				"80000",
+			);
+			await user.click(button("Create Goal"));
+			await waitFor(() => expect(popover()).not.toBeNull());
+			expect(popover()).toHaveTextContent("New laptop");
+			await user.click(button("Archive Vacation"));
+			await user.click(
+				await screen.findByRole("button", {
+					name: "Archive and return ₹5,000.00",
+				}),
+			);
+			await waitFor(() =>
+				expect(
+					screen.queryByRole("dialog", { name: "Archive Vacation?" }),
+				).toBeNull(),
+			);
+			expect(
+				screen.getByRole("textbox", { name: "What are you saving for?" }),
+			).toHaveValue("Car");
+			await waitFor(() => expect(button("Create Goal")).toHaveFocus());
+			await user.click(button("Create Goal"));
+			await noDialog();
+			expect(posts).toHaveLength(2);
+			expect((posts[1]?.body as GoalItem).id).toBe(
+				(posts[0]?.body as GoalItem).id,
+			);
+			expect(screen.getByText("Car created.")).toBeVisible();
+			expect(rowNames("Active")).toContain("Car");
+		});
+
+		test("closed without making room, the form is as it was", async () => {
+			const { user, elsewhere } = setup();
+			elsewhere(LAPTOP);
+			await user.click(button("New Goal"));
+			await user.type(
+				await screen.findByRole("textbox", {
+					name: "What are you saving for?",
+				}),
+				"Car",
+			);
+			await user.type(
+				screen.getByRole("textbox", { name: "Target" }),
+				"80000",
+			);
+			await user.click(button("Create Goal"));
+			await waitFor(() => expect(popover()).not.toBeNull());
+			await user.keyboard("{Escape}");
+			await waitFor(() => expect(popover()).toBeNull());
+			expect(screen.getByRole("dialog", { name: "New Goal" })).toBeVisible();
+			expect(
+				screen.getByRole("textbox", { name: "What are you saving for?" }),
+			).toHaveValue("Car");
+		});
 	});
 });

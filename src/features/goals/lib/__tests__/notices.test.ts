@@ -250,3 +250,179 @@ describe("money (BR-F06-31, BR-F06-32)", () => {
 		).toBe("new");
 	});
 });
+
+describe("Complete, Archive and Reopen (BR-F06-31)", () => {
+	const ENDED = "2026-11-02T06:30:42.500Z";
+	const completed = goalItem("vacation", {
+		record: {
+			state: "completed",
+			completedAt: ENDED,
+			completedMinor: 3000000,
+			version: 8,
+		},
+	});
+	const archived = goalItem("vacation", {
+		record: { state: "archived", archivedAt: ENDED, version: 8 },
+	});
+	const OUT = moved(1, "2026-11-02", -500000);
+	const SPENT: Transaction = {
+		...moved(2, "2026-11-02", 500000),
+		type: "expense",
+		payee: "IndiGo",
+		category: "travel",
+		goalId: null,
+		goal: null,
+		version: 2,
+	};
+	const TO_FUND: Transaction = {
+		...moved(3, "2026-11-02", 500000),
+		goal: { id: "f", name: "Emergency fund", icon: "shield", color: "blue" },
+	};
+	const ACTIVE = {
+		state: "active",
+		completedAt: null,
+		completedMinor: null,
+		archivedAt: null,
+	};
+	const end = (
+		kind: "complete" | "archive",
+		transactions: Transaction[] = [],
+		canUndo = true,
+		before = VACATION,
+	) =>
+		confirmedNotice(
+			{
+				kind,
+				before,
+				saved: {
+					goal: kind === "complete" ? completed : archived,
+					transactions,
+					currency: "INR",
+				},
+				canUndo,
+			},
+			f,
+		);
+
+	test("with the money kept: the state alone, and Undo makes it active", () => {
+		expect(end("complete")).toEqual({
+			goalId: VACATION.id,
+			text: "Vacation completed.",
+			undo: {
+				body: {
+					transactions: [],
+					goal: { id: VACATION.id, version: 8, previous: ACTIVE },
+				},
+				changes: { goals: "state", rows: "none" },
+			},
+		});
+		expect(end("archive").text).toBe("Vacation archived.");
+	});
+
+	test.each([
+		[[OUT], " ₹5,000.00 is back in your unallocated savings.", "goal"],
+		[[OUT, SPENT], " ₹5,000.00 recorded as spent at IndiGo.", "expense"],
+		[[OUT, TO_FUND], " ₹5,000.00 moved to Emergency fund.", "goal"],
+	])("where the money went, and Undo takes it back too", (rows, ending, kind) => {
+		const notice = end("archive", rows);
+		expect(notice.text).toBe(`Vacation archived.${ending}`);
+		expect(end("complete", rows).text).toBe(`Vacation completed.${ending}`);
+		expect(notice.undo?.body.transactions).toEqual(
+			rows.map(({ id, version }) => ({ id, version })),
+		);
+		expect(notice.undo?.changes).toEqual({ goals: "state", rows: kind });
+		expect(goalUndoSchema.safeParse(notice.undo?.body).success).toBe(true);
+	});
+
+	test("no Undo without a place to put it back in (AC-F06-35)", () => {
+		for (const kind of ["complete", "archive"] as const)
+			expect(end(kind, [OUT], false)).toMatchObject({
+				goalId: VACATION.id,
+				undo: null,
+			});
+	});
+
+	test("a retry that finds it ended already still puts it back as active", () => {
+		expect(end("archive", [OUT], true, archived).undo?.body.goal).toEqual({
+			id: VACATION.id,
+			version: 8,
+			previous: ACTIVE,
+		});
+	});
+
+	const reopen = (before: typeof VACATION) =>
+		confirmedNotice(
+			{
+				kind: "reopen",
+				before,
+				saved: answer({ record: { version: 9 } }),
+			},
+			f,
+		);
+
+	test("Reopen, from completed: Undo puts back when, and what it held then", () => {
+		const notice = reopen(completed);
+		expect(notice).toEqual({
+			goalId: VACATION.id,
+			text: "Vacation reopened.",
+			undo: {
+				body: {
+					transactions: [],
+					goal: {
+						id: VACATION.id,
+						version: 9,
+						previous: {
+							state: "completed",
+							completedAt: ENDED,
+							completedMinor: 3000000,
+							archivedAt: null,
+						},
+					},
+				},
+				changes: { goals: "state", rows: "none" },
+			},
+		});
+		expect(goalUndoSchema.safeParse(notice.undo?.body).success).toBe(true);
+	});
+
+	test("Reopen, from archived", () => {
+		const notice = reopen(archived);
+		expect(notice.undo?.body.goal?.previous).toEqual({
+			state: "archived",
+			completedAt: null,
+			completedMinor: null,
+			archivedAt: ENDED,
+		});
+		expect(goalUndoSchema.safeParse(notice.undo?.body).success).toBe(true);
+	});
+
+	test("each is about its Goal", () => {
+		const saved = answer();
+		expect(
+			writtenGoal({ kind: "archive", before: VACATION, saved, canUndo: true }),
+		).toBe(VACATION.id);
+		expect(writtenGoal({ kind: "reopen", before: archived, saved })).toBe(
+			VACATION.id,
+		);
+	});
+});
+
+describe("Delete (BR-F06-31)", () => {
+	test.each([
+		[0, "Vacation deleted."],
+		[1, "Vacation deleted with its 1 Transaction."],
+		[3, "Vacation deleted with its 3 Transactions."],
+	])("with %i Transactions, and no Undo", (deletedTransactions, text) => {
+		const write = {
+			kind: "delete",
+			before: VACATION,
+			deletedTransactions,
+		} as const;
+		expect(confirmedNotice(write, f)).toEqual({
+			goalId: null,
+			text,
+			undo: null,
+		});
+		expect(writtenGoal(write)).toBeNull();
+	});
+});

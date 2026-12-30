@@ -11,6 +11,9 @@ export const CONFLICT_TEXT = {
 	intro: "Your version and the saved one are side by side, with the differences marked.",
 	deleteIntro:
 		"It changed after you chose to undo it. Delete it anyway, or keep it as it is saved now.",
+	/** For Delete, in place of an Undo's. */
+	chosenDeleteIntro:
+		"It changed after you chose to delete it. Delete it anyway, or keep it as it is saved now.",
 	field: "Field",
 	mine: "Yours",
 	theirs: "Saved now",

@@ -11,9 +11,10 @@ import { TRANSACTION_MESSAGES } from "@/lib/transactions/schemas";
 import { TAKE_OUT_TEXT } from "./messages";
 
 /** Where money taken out of a Goal goes (BR-F06-25), for Take money out, and for Complete and
- * Archive after it. */
+ * Archive (BR-F06-28). */
 
-export type DestinationKind = "unallocated" | "expense" | "goal";
+/** Only Complete and Archive offer `keep`: the money stays where it is. */
+export type DestinationKind = "unallocated" | "expense" | "goal" | "keep";
 
 export type DestinationValues = {
 	to: DestinationKind;
@@ -105,7 +106,8 @@ export function destinationMessages(
 	return messages;
 }
 
-/** `to` of the request, or `null` while its own boxes are not filled in. `id` is the second
+/** `to` of the request, or `null` while its own boxes are not filled in, and for `keep`, which
+ * takes nothing out. `id` is the second
  * Transaction's. */
 export function destinationBody(
 	values: DestinationValues,
@@ -114,6 +116,8 @@ export function destinationBody(
 ): GoalTakeOutInput["to"] | null {
 	const { payee, category } = values;
 	switch (kindOf(values, others)) {
+		case "keep":
+			return null;
 		case "unallocated":
 			return { kind: "unallocated" };
 		case "expense":

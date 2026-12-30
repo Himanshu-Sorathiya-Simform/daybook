@@ -57,6 +57,7 @@ function show({
 	media({ wide });
 	const onClose = vi.fn();
 	const onSaved = vi.fn();
+	const onLimit = vi.fn();
 	const queryClient = testClient();
 	const list = {
 		...GOLDEN_GOAL_LIST,
@@ -72,6 +73,7 @@ function show({
 				firstDayOfWeek="monday"
 				onClose={onClose}
 				onSaved={onSaved}
+				onLimit={onLimit}
 				{...props}
 				goal={goal}
 				list={list}
@@ -82,6 +84,7 @@ function show({
 	return {
 		onClose,
 		onSaved,
+		onLimit,
 		queryClient,
 		/** The page hands the dialog a newer copy of its Goal. */
 		refresh: (goal: GoalFormDialogProps["goal"]) => view.rerender(ui(goal)),
@@ -666,18 +669,19 @@ describe("a write that is refused (F06 sections 7 and 8)", () => {
 		);
 	});
 
-	test("the limit is the server's words, and the form keeps its values", async () => {
-		const message =
-			"Free includes 3 active Goals. Complete or archive one, or upgrade for unlimited Goals.";
+	test("the limit: it asks for room once the page has read again, and keeps its values", async () => {
 		route(network, "get", "/api/me", () => refuse(500, "internal"));
 		route(network, "post", "/api/goals", () =>
-			refuse(403, "premium_required", { message }),
+			refuse(403, "premium_required", { message: "Free includes 3." }),
 		);
-		const { user, onClose } = show();
+		const { user, onClose, onLimit, queryClient } = show();
+		const list = watched(queryClient, goalKeys.list(), GOLDEN_GOAL_LIST);
+		onLimit.mockImplementation(() => expect(list.fetches()).toBe(1));
 		await user.type(box(NAME), "Car");
 		await fill(user, "Target", "100");
 		await save(user);
-		expect(await screen.findByRole("alert")).toHaveTextContent(message);
+		await waitFor(() => expect(onLimit).toHaveBeenCalledOnce());
+		expect(screen.queryByRole("alert")).toBeNull();
 		expect(box(NAME)).toHaveValue("Car");
 		expect(onClose).not.toHaveBeenCalled();
 	});

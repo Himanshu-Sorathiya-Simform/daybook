@@ -22,6 +22,7 @@ function setup({
 		onAddMoney: vi.fn(),
 		onTakeOut: vi.fn(),
 		onEdit: vi.fn(),
+		onDelete: vi.fn(),
 		onClear: vi.fn(),
 	};
 	render(
@@ -111,4 +112,44 @@ describe("the selected Goal's keys (BR-F06-39)", () => {
 		expect(onAddMoney).not.toHaveBeenCalled();
 		expect(onTakeOut).not.toHaveBeenCalled();
 	});
+
+	test.each(["Delete", "Backspace"])(
+		"%s deletes, once however long it is held",
+		async (key) => {
+			const { user, onDelete, onEdit } = setup();
+			await user.keyboard(`{${key}>3/}`);
+			expect(onDelete).toHaveBeenCalledExactlyOnceWith(VACATION);
+			expect(onEdit).not.toHaveBeenCalled();
+			await user.keyboard(`{${key}}`);
+			expect(onDelete).toHaveBeenCalledTimes(2);
+		},
+	);
+
+	test.each([
+		["locked", { locked: true }],
+		["completed", { state: "completed" }],
+		["archived, empty", { state: "archived", progressMinor: 0 }],
+	] as const)("a Goal that is %s can be deleted too", async (_name, item) => {
+		const goal = goalItem("vacation", { item });
+		const { user, onDelete } = setup({ goal });
+		await user.keyboard("{Delete}");
+		expect(onDelete).toHaveBeenCalledExactlyOnceWith(goal);
+	});
+
+	test("Delete rests with nothing selected, under a dialog, in a text field and with a modifier", async () => {
+		const { user, onDelete } = setup();
+		await user.keyboard("{Control>}{Delete}{/Control}{Shift>}{Delete}{/Shift}");
+		await user.click(screen.getByRole("textbox", { name: "Search" }));
+		await user.keyboard("{Delete}{Backspace}");
+		expect(onDelete).not.toHaveBeenCalled();
+	});
+
+	test.each([{ goal: null }, { isCovered: true }])(
+		"Delete rests: %o",
+		async (options) => {
+			const { user, onDelete } = setup(options);
+			await user.keyboard("{Delete}{Backspace}");
+			expect(onDelete).not.toHaveBeenCalled();
+		},
+	);
 });

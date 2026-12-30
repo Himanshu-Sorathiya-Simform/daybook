@@ -16,6 +16,8 @@ export type GoalAttempt = {
 	send: (current: GoalItem | null) => Promise<Confirmed>;
 	/** What it would leave of the Goal saved now, for the conflict view. */
 	over: (current: GoalItem) => ConflictFields;
+	/** It deletes the Goal, so the conflict view asks that. */
+	isDelete?: boolean;
 };
 
 /** What the conflict view shows, and what its buttons do. */
@@ -24,8 +26,10 @@ export type GoalConflict = {
 	yours: ConflictFields;
 	/** What Keep mine does, under the table. */
 	line: string | null;
-	/** An Undo that deletes: "Delete anyway" and "Keep it". */
+	/** A delete, or an Undo that is one: "Delete anyway" and "Keep it". */
 	isDelete: boolean;
+	/** The line over the table for a delete the user chose, in place of an Undo's. */
+	deleteIntro?: string;
 	onKeepMine: () => void;
 	onKeepTheirs: () => void;
 	/** Closing it without a choice. */
@@ -39,6 +43,13 @@ export type GoalWriteOptions = {
 	onFields: (fields: Record<string, string>) => string | null;
 	/** An earlier try of this dialog was saved (D-708): the next one needs new ids. */
 	onRepeat?: () => void;
+	/** The server found no free place (403): the popover that makes room opens (BR-F06-30). The
+	 * page has read the Goals again by then. */
+	onLimit?: () => void;
+	/** Where a refusal's line goes for a write with no dialog, in place of `failure`. */
+	onFailure?: (message: string) => void;
+	/** What to say when no answer came, in place of "The Goal could not be saved. …". */
+	failedText?: string;
 };
 
 /**
@@ -46,7 +57,7 @@ export type GoalWriteOptions = {
  * pressed twice in a frame (D-575). A confirmed one reports itself and closes the dialog. A
  * refusal keeps it open: messages under its boxes, or its own line, `failure`. A 404 says the
  * Goal was deleted on another device. That, and any refusal that means the page is behind, reads
- * it again. A 409 is `conflict`: Keep mine
+ * it again; a 403 at the limit does so and opens the popover. A 409 is `conflict`: Keep mine
  * sends the same write against the saved Goal, Keep theirs reads the page again and closes the
  * dialog, and closing the view goes back to it.
  */
@@ -55,6 +66,9 @@ export function useGoalWrite({
 	onSaved,
 	onFields,
 	onRepeat,
+	onLimit,
+	onFailure,
+	failedText,
 }: GoalWriteOptions) {
 	const queryClient = useQueryClient();
 	const sending = useOnce();
@@ -64,19 +78,32 @@ export function useGoalWrite({
 		current: GoalItem;
 	} | null>(null);
 
+	const say = (message: string | null) => {
+		if (message !== null && onFailure) onFailure(message);
+		else setFailure(message);
+	};
+
 	const refuse = async (error: unknown, attempt: GoalAttempt) => {
-		const outcome = readGoalWriteError(error);
+		const outcome = readGoalWriteError(error, failedText);
 		if (outcome.kind === "conflict") {
 			setRefused({ attempt, current: outcome.current });
 			return;
 		}
 		// Any other refusal shows where the write started.
 		setRefused(null);
-		if (outcome.kind === "fields") setFailure(onFields(outcome.fields));
+		if (outcome.kind === "limit" && onLimit) {
+			await refreshAfterGoalWrite(queryClient, {
+				goals: "count",
+				rows: "none",
+			});
+			onLimit();
+			return;
+		}
+		if (outcome.kind === "fields") say(onFields(outcome.fields));
 		else if (outcome.kind === "repeat" && onRepeat) {
 			onRepeat();
-			setFailure(WRITE_TEXT.earlierSaved);
-		} else if (outcome.kind !== "handled") setFailure(outcome.message);
+			say(WRITE_TEXT.earlierSaved);
+		} else if (outcome.kind !== "handled") say(outcome.message);
 		// The page checks with the server's own rules, so a refusal of what it let through means
 		// that it is behind: money moved, or a Goal ended or was deleted elsewhere.
 		const isGone = outcome.kind === "gone";
@@ -98,25 +125,31 @@ export function useGoalWrite({
 		setFailure(null);
 		try {
 			onSaved(await request);
+			setRefused(null);
 			onClose();
 		} catch (error) {
 			await refuse(error, attempt);
 		}
 	};
 
+	const isDelete = refused?.attempt.isDelete === true;
 	const conflict: GoalConflict | null =
 		refused === null ? null : (
 			{
 				current: refused.current,
 				yours: refused.attempt.over(refused.current),
-				line: CONFLICT_TEXT.writeLine,
-				isDelete: false,
+				line: isDelete ? null : CONFLICT_TEXT.writeLine,
+				isDelete,
+				...(isDelete ?
+					{ deleteIntro: CONFLICT_TEXT.chosenDeleteIntro }
+				:	{}),
 				onKeepMine: () => void submit(refused.attempt, refused.current),
 				onKeepTheirs: () => {
 					void refreshAfterGoalWrite(queryClient, {
 						goals: "state",
 						rows: "none",
 					});
+					setRefused(null);
 					onClose();
 				},
 				onClose: () => setRefused(null),

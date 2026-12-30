@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 
 import { DockedPanel } from "@/components/surfaces/DockedPanel";
 import { Drawer } from "@/components/surfaces/Drawer";
-import type { GoalItem, GoalList } from "@/lib/goals/answers";
+import type { GoalList } from "@/lib/goals/answers";
 import type { GoalFormats } from "@/lib/goals/labels";
 import { PANEL_TEXT } from "../lib/messages";
-import { GoalDetail } from "./GoalDetail";
+import { type GoalActions, GoalDetail } from "./GoalDetail";
 import { GoalOverview } from "./GoalOverview";
 
 export type GoalPanelProps = {
@@ -19,10 +19,9 @@ export type GoalPanelProps = {
 	formats: GoalFormats;
 	/** The Undo notice, when it is about the selected Goal. */
 	notice?: ReactNode;
-	onAddMoney: (goal: GoalItem) => void;
-	onTakeOut: (goal: GoalItem) => void;
-	/** Opens Edit on the selected Goal, on its date when `atDate`. */
-	onEdit: (goal: GoalItem, atDate: boolean) => void;
+	/** What the selected Goal's buttons do. */
+	actions: GoalActions;
+	isReopening?: boolean;
 	/** Clears the selection: Close details, and the drawer's Escape and scrim. */
 	onClose: () => void;
 };
@@ -38,9 +37,8 @@ export function GoalPanel({
 	selected,
 	formats,
 	notice,
-	onAddMoney,
-	onTakeOut,
-	onEdit,
+	actions,
+	isReopening = false,
 	onClose,
 }: Readonly<GoalPanelProps>) {
 	const goal = list.items.find((each) => each.id === selected);
@@ -51,9 +49,8 @@ export function GoalPanel({
 			formats={formats}
 			limit={list.summary.limit}
 			notice={notice}
-			onAddMoney={() => onAddMoney(goal)}
-			onTakeOut={() => onTakeOut(goal)}
-			onEdit={(atDate) => onEdit(goal, atDate)}
+			actions={actions}
+			isReopening={isReopening}
 			onClose={onClose}
 		/>
 	);

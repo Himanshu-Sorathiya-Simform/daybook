@@ -363,3 +363,113 @@ describe("an Undo that meets a change (BR-F06-29)", () => {
 		expect(conflict().line).toBeNull();
 	});
 });
+
+describe("a write with no dialog that was refused (BR-F06-09)", () => {
+	test("its reason is the notice, about its Goal, with no Undo", () => {
+		const view = setup();
+		view.confirm(EDITED);
+		const first = view.now().notice?.id;
+		act(() => view.now().fail(ID, "You are offline. Connect to save."));
+		expect(view.now().notice).toMatchObject({
+			goalId: ID,
+			text: "You are offline. Connect to save.",
+			failure: "You are offline. Connect to save.",
+			undo: null,
+		});
+		expect(view.now().notice?.id).not.toBe(first);
+		view.undo();
+		expect(view.undos).toHaveLength(0);
+		act(() => view.now().dismiss());
+		expect(view.now().notice).toBeNull();
+	});
+
+	test("the next write takes its place", () => {
+		const view = setup();
+		act(() => view.now().fail(ID, "Not now."));
+		view.confirm(EDITED);
+		expect(view.now().notice).toMatchObject({
+			text: "Japan saved.",
+			failure: null,
+		});
+	});
+});
+
+describe("Undo of a state change (BR-F06-32)", () => {
+	const ENDED = "2026-11-02T06:30:42.500Z";
+	const archived = goalItem("vacation", {
+		record: { state: "archived", archivedAt: ENDED, version: 4 },
+	});
+	const OUT = moved(2, "2026-11-02", -500000);
+	const ARCHIVED: Confirmed = {
+		kind: "archive",
+		before: VACATION,
+		saved: { goal: archived, transactions: [OUT], currency: "INR" },
+		canUndo: true,
+	};
+
+	test("puts the state and the money back in one request", async () => {
+		const view = setup();
+		view.confirm(ARCHIVED);
+		view.undo();
+		await waitFor(() => expect(view.now().notice).toBeNull());
+		expect(view.undos[0]?.body).toEqual({
+			transactions: [{ id: OUT.id, version: 1 }],
+			goal: {
+				id: ID,
+				version: 4,
+				previous: {
+					state: "active",
+					completedAt: null,
+					completedMinor: null,
+					archivedAt: null,
+				},
+			},
+		});
+		expect(view.read()).toContain("me");
+	});
+
+	test("without a place to put it back in, nothing is sent", () => {
+		const view = setup();
+		view.confirm({ ...ARCHIVED, canUndo: false });
+		view.undo();
+		expect(view.now().notice?.undo).toBeNull();
+		expect(view.undos).toHaveLength(0);
+	});
+
+	test("no free place any more: the notice says so", async () => {
+		const message = "Free includes 3 active Goals.";
+		const view = setup(() => refuse(403, "premium_required", { message }));
+		view.confirm(ARCHIVED);
+		view.undo();
+		await waitFor(() => expect(view.now().notice?.failure).toBe(message));
+		expect(view.now().notice?.undo).toBeNull();
+	});
+
+	test("changed since: the view compares the state it would have with the one saved", async () => {
+		const current = goalItem("vacation", {
+			record: {
+				name: "Goa",
+				state: "archived",
+				archivedAt: ENDED,
+				version: 9,
+			},
+		});
+		const view = setup((_seen, index) =>
+			index === 0 ?
+				refuse(409, "version_conflict", { details: { current } })
+			:	undone(),
+		);
+		view.confirm(ARCHIVED);
+		view.undo();
+		await waitFor(() => expect(view.now().conflict).not.toBeNull());
+		expect(view.now().conflict).toMatchObject({
+			yours: { name: "Goa", state: "active" },
+			current: { state: "archived" },
+			isDelete: false,
+			line: "Keep mine puts the Goal back as it was before your change.",
+		});
+		act(() => view.now().conflict?.onKeepMine());
+		await waitFor(() => expect(view.now().notice).toBeNull());
+		expect(view.undos[1]?.body).toMatchObject({ goal: { version: 9 } });
+	});
+});

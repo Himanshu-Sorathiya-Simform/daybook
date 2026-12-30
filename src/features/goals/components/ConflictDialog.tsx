@@ -27,18 +27,21 @@ function Cell({ text, look }: Readonly<ConflictRow["mine"]>) {
 	);
 }
 
-/** The Goal conflict view (BR-F06-29), after a 409 from a dialog or an Undo: the user's version
- * beside the one saved now, with a row for the name, the target, the date, the icon and color,
- * and the state. */
+/** The Goal conflict view (BR-F06-29), after a 409 from a dialog, Reopen or an Undo: the user's
+ * version beside the one saved now, with a row for the name, the target, the date, the icon and
+ * color, and the state. */
 export function ConflictDialog({
 	conflict,
 	formats,
 	isPending,
 }: Readonly<ConflictDialogProps>) {
-	const { current, yours, line, isDelete } = conflict;
+	const { current, yours, line, isDelete, deleteIntro } = conflict;
 	return (
 		<ConflictView
-			text={CONFLICT_TEXT}
+			text={{
+				...CONFLICT_TEXT,
+				deleteIntro: deleteIntro ?? CONFLICT_TEXT.deleteIntro,
+			}}
 			rowHeading={CONFLICT_TEXT.field}
 			isDelete={isDelete}
 			isOpen
