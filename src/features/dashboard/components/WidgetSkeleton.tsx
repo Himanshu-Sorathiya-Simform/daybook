@@ -16,6 +16,7 @@ import {
 	BUDGET_TOTAL,
 	BUDGETS_COLUMN,
 } from "./budgetsLayout";
+import { GOAL_HEAD, GOAL_LINES, GOAL_LIST, GOAL_ROW } from "./goalsLayout";
 import { WidgetFrame } from "./WidgetFrame";
 
 export type WidgetSkeletonProps = { id: Exclude<WidgetId, "heatmap"> };
@@ -95,7 +96,39 @@ const budgetsBody = () => (
 	</div>
 );
 
-/** The one line Goals and Investments show until F06 and F07: an empty state's own line. */
+/** Goals: 3 Goals, as many as Free keeps active, each with its icon, name and percent, the bar and
+ * the amounts. */
+const goalsBody = () => (
+	<ul className={GOAL_LIST}>
+		{[0, 1, 2].map((index) => (
+			<li key={index}>
+				<div className={GOAL_ROW}>
+					<Skeleton className="rounded-control size-7 shrink-0" />
+					<div className={GOAL_LINES}>
+						<div className={GOAL_HEAD}>
+							<LineSkeleton
+								size="body"
+								width="w-32"
+							/>
+							<span className="flex-1" />
+							<LineSkeleton
+								size="body"
+								width="w-12"
+							/>
+						</div>
+						<Skeleton className="h-2 rounded-full" />
+						<LineSkeleton
+							size="caption"
+							width="w-44"
+						/>
+					</div>
+				</div>
+			</li>
+		))}
+	</ul>
+);
+
+/** The one line Investments shows until F07: an empty state's own line. */
 const emptyLine = () => (
 	<div className="py-2">
 		<LineSkeleton
@@ -164,6 +197,7 @@ function body(id: WidgetSkeletonProps["id"]) {
 				</div>
 			);
 		case "goals":
+			return goalsBody();
 		case "investments":
 			return emptyLine();
 		case "upcoming":

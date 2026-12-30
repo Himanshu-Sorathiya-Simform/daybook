@@ -86,6 +86,7 @@ describe("the widgets' own words (F08 section 8)", () => {
 			addBudget: "Add a Budget",
 			totalBudgeted: "Total budgeted",
 			noGoals: "No Goals yet.",
+			locked: "Locked",
 			noInvestments: "No investments yet.",
 			simulated: "Simulated",
 			total: "Total",

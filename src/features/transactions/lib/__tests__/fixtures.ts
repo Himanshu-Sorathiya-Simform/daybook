@@ -1,3 +1,4 @@
+import { GOLDEN_GOALS } from "../../../../../seed/golden";
 import type {
 	BreakdownGroup,
 	SummaryAnswer,
@@ -37,6 +38,32 @@ export function row(overrides: Partial<TransactionAnswer> = {}): TransactionAnsw
 		currency: "INR",
 		...overrides,
 	};
+}
+
+/** Golden's Vacation Goal, as a Transaction names it. */
+export const VACATION = {
+	id: GOLDEN_GOALS.vacation.id,
+	name: "Vacation",
+	icon: "plane",
+	color: "teal",
+} as const;
+
+/** A Goal Transaction: golden row #22, 3,000.00 to Vacation on 15 Oct at 9:30 am, by default. */
+export function goalRow(
+	overrides: Partial<TransactionAnswer> = {},
+): TransactionAnswer {
+	return row({
+		id: "0199a000-0000-7000-8000-000000000022",
+		type: "goal_contribution",
+		amountMinor: 300000,
+		occurredOn: "2026-10-15",
+		occurredAt: "2026-10-15T04:00:00.000Z",
+		category: null,
+		payee: null,
+		goalId: VACATION.id,
+		goal: VACATION,
+		...overrides,
+	});
 }
 
 /** A UUIDv7-shaped id ending in `n`, so tests can tell rows apart. */

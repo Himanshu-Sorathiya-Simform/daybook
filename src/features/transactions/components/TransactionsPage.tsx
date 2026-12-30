@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { InvalidLinkNotice } from "@/components/feedback/InvalidLinkNotice";
 import { showToast } from "@/components/feedback/showToast";
 import { useDocked } from "@/hooks/useDocked";
+import { useGoals } from "@/hooks/useGoals";
 import { useOnline } from "@/hooks/useOnline";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/date-format";
@@ -31,6 +32,7 @@ import { useTransactionsUrl } from "../hooks/useTransactionsUrl";
 import { ENTRY_TEXT } from "../lib/entry";
 import type { LabelLocale } from "@/lib/transactions/labels";
 import type { TransactionAnswer } from "../lib/types";
+import { readOnlyReason } from "../lib/goals";
 import { withCategoryToggled } from "../lib/panel";
 import { FilterBar } from "./FilterBar";
 import { HeaderTotals } from "./HeaderTotals";
@@ -92,7 +94,9 @@ export function TransactionsPage({
 		onMissing: () => url.select(null),
 	});
 	const shown = selection?.state === "shown" ? selection.row : null;
-	// Goal rows wait for M2's Goal fields to be edited or copied (D-241).
+	// A row names its Goal but not the Goal's state or lock, which the Goals list holds (D-696).
+	const goals = useGoals({ enabled: shown !== null && shown.goalId !== null });
+	// TODO(F06): a Goal's row waits for the entry dialog to take Goals.
 	const anyDialog = dialogOpen || deleteOpen || viewDialog !== null;
 	const actionable = shown !== null && !isGoalType(shown.type) && !anyDialog;
 	const edit = () => {
@@ -221,6 +225,9 @@ export function TransactionsPage({
 			<TransactionPanel
 				isDocked={isDocked}
 				selection={selection}
+				readOnlyReason={
+					shown === null ? null : readOnlyReason(shown, goals.data)
+				}
 				summary={summary.isError ? undefined : summary.data}
 				isSummaryPending={
 					summary.isPending && summary.fetchStatus !== "paused"

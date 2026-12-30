@@ -1,4 +1,4 @@
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { goalKeys } from "@/lib/api/goals";
@@ -27,6 +27,22 @@ describe("useGoals (F06 section 11)", () => {
 		expect(seen.map((each) => each.path)).toEqual(["/api/goals"]);
 		expect(page.result.current.data).toEqual(GOLDEN_GOAL_LIST);
 		expect(queryClient.getQueryData(goalKeys.list())).toEqual(GOLDEN_GOAL_LIST);
+	});
+
+	test("asks nothing while it is not enabled, and answers what the cache holds", async () => {
+		const seen = route(network, "get", "/api/goals", () => ok(GOLDEN_GOAL_LIST));
+		const queryClient = testClient();
+		const { result, rerender } = renderHookInApp(
+			() => useGoals({ enabled: false }),
+			{ queryClient },
+		);
+		expect(result.current.data).toBeUndefined();
+		act(() => {
+			queryClient.setQueryData(goalKeys.list(), GOLDEN_GOAL_LIST);
+		});
+		rerender();
+		expect(result.current.data).toEqual(GOLDEN_GOAL_LIST);
+		expect(seen).toHaveLength(0);
 	});
 
 	test("a user with no Goals is a success, not an error", async () => {

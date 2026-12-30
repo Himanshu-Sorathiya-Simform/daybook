@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite
 import { renderInApp } from "@/components/app/__tests__/helpers";
 import { ok, refuse, route } from "../../hooks/__tests__/helpers";
 import type { LabelLocale } from "@/lib/transactions/labels";
-import { row } from "../../lib/__tests__/fixtures";
+import { goalRow, row, VACATION } from "../../lib/__tests__/fixtures";
 import type { PayeeHistoryAnswer, TransactionAnswer } from "../../lib/types";
 import { PanelDetail } from "../PanelDetail";
 
@@ -66,8 +66,13 @@ function renderDetail(
 	shown: TransactionAnswer = row(),
 	{
 		isOnline = true,
+		readOnlyReason,
 		answer = () => ok(history()),
-	}: { isOnline?: boolean; answer?: Parameters<typeof route>[3] } = {},
+	}: {
+		isOnline?: boolean;
+		readOnlyReason?: string | null;
+		answer?: Parameters<typeof route>[3];
+	} = {},
 ) {
 	const asked = route(network, "get", "/api/payees/history", answer);
 	const onClose = vi.fn();
@@ -79,6 +84,7 @@ function renderDetail(
 			row={shown}
 			locale={IN}
 			isOnline={isOnline}
+			{...(readOnlyReason === undefined ? {} : { readOnlyReason })}
 			onClose={onClose}
 			onEdit={onEdit}
 			onDuplicate={onDuplicate}
@@ -273,9 +279,7 @@ describe("PanelDetail (BR-F03-72)", () => {
 	});
 
 	test("a Goal row asks for no history, so no skeleton shows", () => {
-		renderDetail(
-			row({ type: "goal_contribution", category: null, payee: null }),
-		);
+		renderDetail(goalRow());
 
 		expect(screen.queryByRole("status")).toBeNull();
 	});
@@ -352,20 +356,63 @@ describe("PanelDetail (BR-F03-72)", () => {
 		).toBeInTheDocument();
 	});
 
-	test("a Goal row reads To Goal, asks for no history and has no actions until M2", async () => {
-		const { asked } = renderDetail(
-			row({ type: "goal_contribution", category: null, payee: null }),
-		);
+	test("a Goal row names its Goal, asks for no history and has no actions until the dialog takes Goals", async () => {
+		const { asked } = renderDetail(goalRow());
 
-		// The title and the Type row.
-		expect(screen.getAllByText("To Goal")).toHaveLength(2);
-		expect(details()["Goal"]).toBe("Goal");
-		expect(screen.getByText("−₹640.00")).toBeInTheDocument();
+		expect(screen.getByText("To Vacation")).toHaveClass("text-heading");
+		expect(details()).toMatchObject({ Type: "To Goal", Goal: "Vacation" });
+		expect(details()).not.toHaveProperty("Category");
+		expect(screen.getByText("−₹3,000.00")).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
 		expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
 		expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
 		await act(async () => {});
 		expect(asked).toEqual([]);
+	});
+
+	test("money taken out of a Goal shows a plus", () => {
+		renderDetail(goalRow({ type: "goal_withdrawal" }));
+
+		expect(screen.getByText("From Vacation")).toBeInTheDocument();
+		expect(details()["Type"]).toBe("From Goal");
+		expect(screen.getByText("+₹3,000.00")).toBeInTheDocument();
+	});
+
+	// D-696
+	test("the Goal's name leads to it on the Goals page", () => {
+		renderDetail(goalRow());
+
+		expect(screen.getByRole("link", { name: "Vacation" })).toHaveAttribute(
+			"href",
+			`/goals?open=${VACATION.id}`,
+		);
+	});
+
+	test("the avatar is the Goal's icon in its color", () => {
+		renderDetail(goalRow());
+
+		const icon = document.querySelector<SVGElement>(".lucide-plane")!;
+		expect(icon).toBeInTheDocument();
+		expect(icon.style.color).toBe("var(--goal-teal)");
+	});
+
+	// AC-F03-81
+	test("a read-only Goal's row says why where the actions would be, and keeps the rest", () => {
+		const reason =
+			"Vacation is completed, so its Transactions can't be changed.";
+		renderDetail(goalRow(), { readOnlyReason: reason });
+
+		expect(screen.getByText(reason)).toBeVisible();
+		for (const name of ["Edit", "Duplicate", "Delete"])
+			expect(screen.queryByRole("button", { name })).toBeNull();
+		expect(screen.queryByText(/E to edit/)).toBeNull();
+		expect(screen.getByRole("link", { name: "Vacation" })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Close details" })).toBeVisible();
+	});
+
+	test("with no reason there is no line for one", () => {
+		renderDetail(goalRow(), { readOnlyReason: null });
+		expect(screen.queryByText(/can't be changed|is locked/)).toBeNull();
 	});
 
 	test("a refund shows a plus, as money back", () => {

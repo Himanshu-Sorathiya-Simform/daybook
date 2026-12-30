@@ -1,6 +1,7 @@
 import { categoryLabel } from "@/lib/categories";
 import { formatDayHeader, formatTime } from "@/lib/date-format";
 import { formatMoney } from "@/lib/money";
+import { isGoalType } from "@/lib/transactions/model";
 import type { TransactionEditInput } from "@/lib/transactions/schemas";
 import type { EntryField } from "./entry";
 import { TYPE_LABELS } from "./filter-labels";
@@ -24,11 +25,15 @@ export const CONFLICT_TEXT = {
 	keepIt: "Keep it",
 } as const;
 
+/** A field the view compares: the dialog's own, and a Goal Transaction's Goal. */
+export type ConflictField = EntryField | "goal";
+
 /** The conflict view's field descriptors (BR-P1-26, BR-F03-78): each field's label, in the
  * dialog's order. */
-export const CONFLICT_FIELDS: readonly { field: EntryField; label: string }[] = [
+export const CONFLICT_FIELDS: readonly { field: ConflictField; label: string }[] = [
 	{ field: "type", label: "Type" },
 	{ field: "amount", label: "Amount" },
+	{ field: "goal", label: "Goal" },
 	{ field: "payee", label: "Payee" },
 	{ field: "category", label: "Category" },
 	{ field: "date", label: "Date" },
@@ -37,8 +42,15 @@ export const CONFLICT_FIELDS: readonly { field: EntryField; label: string }[] = 
 	{ field: "note", label: "Note" },
 ];
 
+/** What a Goal Transaction has no part of, and the rest have (TXN-3, D-713). */
+const NOT_ON_GOAL_ROWS: readonly ConflictField[] = [
+	"payee",
+	"category",
+	"description",
+];
+
 export type ConflictRow = {
-	field: EntryField;
+	field: ConflictField;
 	label: string;
 	mine: string;
 	theirs: string;
@@ -50,7 +62,7 @@ export type ConflictRow = {
  * "None" for empty text. */
 function shown(
 	row: TransactionAnswer,
-	field: EntryField,
+	field: ConflictField,
 	locale: LabelLocale,
 ): string {
 	switch (field) {
@@ -62,6 +74,8 @@ function shown(
 				locale.currency,
 				locale.numberLocale,
 			);
+		case "goal":
+			return row.goal?.name ?? "None";
 		case "payee":
 			return row.payee ?? "None";
 		case "category":
@@ -82,7 +96,8 @@ function shown(
 /**
  * The conflict view's rows (BR-P1-26, BR-F03-78): every field of the user's version, which is
  * their change over the row as they opened it, beside the row as it is saved now, each marked
- * when the two read differently.
+ * when the two read differently. A Goal Transaction has its Goal in place of the payee, the
+ * category and the description, which it never has.
  */
 export function conflictRows(
 	before: TransactionAnswer,
@@ -91,7 +106,11 @@ export function conflictRows(
 	locale: LabelLocale,
 ): ConflictRow[] {
 	const mine = { ...before, ...change } as TransactionAnswer;
-	return CONFLICT_FIELDS.map(({ field, label }) => {
+	const isGoal = isGoalType(before.type);
+	const fields = CONFLICT_FIELDS.filter(({ field }) =>
+		isGoal ? !NOT_ON_GOAL_ROWS.includes(field) : field !== "goal",
+	);
+	return fields.map(({ field, label }) => {
 		const ours = shown(mine, field, locale);
 		const theirs = shown(current, field, locale);
 		return { field, label, mine: ours, theirs, differs: ours !== theirs };
@@ -107,7 +126,7 @@ function listOf(words: readonly string[]): string {
 /** What Keep mine does (BR-F03-78): "Keep mine saves your change to Description and keeps the
  * rest as it is saved now." It names only the fields the user changed, which is all a resend
  * carries (BR-F03-24, flow 7.4). */
-export function keepMineLine(fields: readonly EntryField[]): string {
+export function keepMineLine(fields: readonly ConflictField[]): string {
 	const labels = CONFLICT_FIELDS.filter(({ field }) => fields.includes(field)).map(
 		({ label }) => label,
 	);

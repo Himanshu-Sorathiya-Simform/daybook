@@ -257,6 +257,8 @@ describe("golden October (F08 section 5)", () => {
 			{
 				id: expect.any(String) as string,
 				name: "Vacation",
+				icon: "plane",
+				color: "teal",
 				targetMinor: 3000000,
 				targetDate: "2027-03-31",
 				progressMinor: 500000,
@@ -268,6 +270,8 @@ describe("golden October (F08 section 5)", () => {
 			{
 				id: expect.any(String) as string,
 				name: "Emergency fund",
+				icon: "shield",
+				color: "blue",
 				targetMinor: 10000000,
 				targetDate: null,
 				progressMinor: 1000000,

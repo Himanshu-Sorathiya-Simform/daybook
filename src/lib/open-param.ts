@@ -4,6 +4,10 @@
  * (D-687). */
 export const OPEN_PARAM = "open";
 
+/** The Goals page with this Goal selected (D-687, D-696, D-712). */
+export const goalHref = (id: string): string =>
+	`/goals?${OPEN_PARAM}=${encodeURIComponent(id)}`;
+
 /** Opens the dialog that chooses the editable Goals (BR-F06-15, D-703). */
 export const CHOOSE_PARAM = "choose";
 /** Where the lapse banner of every other page leads. */

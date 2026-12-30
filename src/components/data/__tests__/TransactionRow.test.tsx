@@ -20,6 +20,9 @@ const swiggy: TransactionRowProps = {
 	numberLocale: IN,
 };
 
+/** Golden's Vacation Goal, as a Transaction names it. */
+const VACATION = { icon: "plane", color: "teal" } as const;
+
 function renderRow(
 	props: Partial<TransactionRowProps> = {},
 	omit?: "category" | "payee",
@@ -46,7 +49,7 @@ describe("title", () => {
 	test("shows a Goal row's title as given", () => {
 		const { title } = renderRow({
 			title: "To Vacation",
-			goal: true,
+			goal: VACATION,
 		});
 
 		expect(title).toHaveTextContent("To Vacation");
@@ -144,7 +147,7 @@ describe("subtitle", () => {
 });
 
 describe("Goal rows", () => {
-	const goal = { title: "To Vacation", goal: true, payee: "" } as const;
+	const goal = { title: "To Vacation", goal: VACATION, payee: "" } as const;
 
 	test("show only the time under the title: no dot, no category, no description", () => {
 		const { subtitle } = renderRow({ ...goal, description: "For Goa" });
@@ -158,7 +161,8 @@ describe("Goal rows", () => {
 		const { avatar } = renderRow(goal);
 
 		expect(avatar).toHaveAttribute("aria-hidden", "true");
-		expect(avatar.querySelector("svg")).toHaveClass("lucide-piggy-bank");
+		expect(avatar.querySelector("svg")).toHaveClass("lucide-plane");
+		expect(avatar.style.background).toContain("var(--goal-teal)");
 	});
 });
 
@@ -329,11 +333,21 @@ describe("changes", () => {
 			<TransactionRow
 				{...swiggy}
 				title="To Vacation"
-				goal
+				goal={VACATION}
 			/>,
 		);
 
 		expect(subtitle).toHaveTextContent(/^10:15 pm$/);
+	});
+
+	test("a pending Goal row keeps its icon, with the dashed edge", () => {
+		const { avatar } = renderRow({
+			title: "From Vacation",
+			goal: VACATION,
+			status: "pending",
+		});
+		expect(avatar).toHaveClass("border-dashed");
+		expect(avatar.querySelector("svg")).toHaveClass("lucide-plane");
 	});
 });
 

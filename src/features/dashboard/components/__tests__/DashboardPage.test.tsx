@@ -371,7 +371,11 @@ describe("a failed read (BR-F08-33, AC-F08-22)", () => {
 		});
 		expect(await screen.findByText("Spent in October 2026")).toBeVisible();
 		expect(screen.queryByText("You're offline.")).toBeNull();
-		expect(screen.getByText("No Goals yet.")).toBeVisible();
+		expect(
+			within(screen.getByRole("region", { name: "Goals" })).getByText(
+				"Vacation",
+			),
+		).toBeVisible();
 	});
 
 	test("a failed read fails the summary and the 7 widgets that read it, each with Retry, and keeps the heat map card (AC-F08-22)", async () => {
@@ -1150,7 +1154,9 @@ describe("the widgets under the summary (BR-F08-09 to BR-F08-17, AC-F08-31, AC-F
 		expect(
 			screen.getByRole("img", { name: /^Income and spending/ }),
 		).toBeVisible();
-		expect(within(region("Goals")).getByText("No Goals yet.")).toBeVisible();
+		expect(
+			within(region("Goals")).getByRole("link", { name: /^Vacation, 16\.7%/ }),
+		).toBeVisible();
 		expect(
 			within(region("Coming up")).getByText(
 				"₹20,273.92 a month across 4 Subscriptions",

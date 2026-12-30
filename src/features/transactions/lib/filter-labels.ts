@@ -17,12 +17,13 @@ export type FilterLocale = {
 	currency: CurrencyCode;
 };
 
-/** The types the Type filter offers. Until M2 brings Goals, it hides To Goal and From Goal
- * (F03 section 2). */
+/** The types the Type filter offers, in the entry dialog's order (BR-F03-39, BR-F03-48). */
 export const FILTER_TYPES = [
 	"expense",
 	"income",
 	"refund",
+	"goal_contribution",
+	"goal_withdrawal",
 ] as const satisfies readonly TxnType[];
 
 export const TYPE_LABELS: Record<TxnType, string> = {
@@ -112,6 +113,9 @@ export function choiceSummary<T extends string>(
 	return chosen.length === 1 ? label(chosen[0]!) : String(chosen.length);
 }
 
+/** The names two chips need that the filter does not hold: `null` while one is not known. */
+export type FilterNames = { subscription: string | null; goal: string | null };
+
 export type ActiveChip = {
 	id: string;
 	label: string;
@@ -141,12 +145,12 @@ function withoutValue<K extends "type" | "cat">(
 
 /** Every active filter as a removable chip (BR-F03-39), in the order of the controls: the
  * date, each type, each category, the amount, the source, a Subscription or a Goal, and the
- * search. A Subscription's chip reads "Netflix charges" given the name `subscriptionName`, and
- * "Subscription charges" without it; until F06 a Goal's reads "Goal" (D-541). */
+ * search. Given their names, a Subscription's chip reads "Netflix charges" and a Goal's reads
+ * "Vacation"; without, "Subscription charges" and "Goal" (D-541). */
 export function activeChips(
 	filter: TransactionFilter,
 	locale: FilterLocale,
-	subscriptionName?: string | null,
+	names: FilterNames,
 ): ActiveChip[] {
 	const chips: ActiveChip[] = [];
 	const add = (id: string, label: string, without: TransactionFilter) =>
@@ -174,11 +178,13 @@ export function activeChips(
 	if (filter.sub !== undefined) {
 		add(
 			"sub",
-			subscriptionChipLabel(subscriptionName),
+			subscriptionChipLabel(names.subscription),
 			omitFields(filter, "sub"),
 		);
 	}
-	if (filter.goal !== undefined) add("goal", "Goal", omitFields(filter, "goal"));
+	if (filter.goal !== undefined) {
+		add("goal", names.goal ?? "Goal", omitFields(filter, "goal"));
+	}
 	if (filter.q !== undefined) add("q", `“${filter.q}”`, omitFields(filter, "q"));
 	return chips;
 }

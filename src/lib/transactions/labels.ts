@@ -2,6 +2,7 @@ import type { TransactionRowProps } from "@/components/data/TransactionRow";
 import { categoryLabel, type CategoryKey } from "@/lib/categories";
 import type { CurrencyCode } from "@/lib/currency";
 import { formatDayHeader, formatTime } from "@/lib/date-format";
+import { GOAL_COLORS, GOAL_ICONS } from "@/lib/goals/model";
 import { formatMoney } from "@/lib/money";
 import { shiftDays } from "@/lib/time";
 import {
@@ -109,21 +110,36 @@ export function groupFigures(
 	return parts.join(" · ");
 }
 
-/**
- * What a list row shows for a Transaction (BR-F03-32), for `TransactionRow`. A Goal row reads
- * "To <Goal>" or "From <Goal>"; until M2 brings Goal names to the list (D-241), "To Goal" and
- * "From Goal".
- */
+/** A Transaction's title (BR-F03-32): the payee, or "To Vacation" and "From Vacation" on a Goal
+ * row. A Goal row whose Goal is not known reads "To Goal". */
+export function rowTitle(row: Pick<Transaction, "type" | "payee" | "goal">): string {
+	if (!isGoalType(row.type)) return row.payee ?? "";
+	const direction = row.type === "goal_contribution" ? "To" : "From";
+	return `${direction} ${row.goal?.name ?? "Goal"}`;
+}
+
+/** How a Goal row's avatar looks, as `Avatar` and `TransactionRow` take it: the Goal's icon and
+ * color, or a new Goal's when the Goal is not known. Nothing on any other row. */
+export function rowGoal(
+	row: Pick<Transaction, "type" | "goal">,
+): Pick<TransactionRowProps, "goal"> {
+	if (!isGoalType(row.type)) return {};
+	const { icon, color } = row.goal ?? {
+		icon: GOAL_ICONS[0],
+		color: GOAL_COLORS[0],
+	};
+	return { goal: { icon, color } };
+}
+
+/** What a list row shows for a Transaction (BR-F03-32), for `TransactionRow`. */
 export function rowDisplay(
 	row: Transaction,
 	group: Group,
 	locale: LabelLocale,
 ): Omit<TransactionRowProps, "density" | "className"> {
-	const goal = isGoalType(row.type);
-	const direction = row.type === "goal_contribution" ? "To" : "From";
 	const shown = {
-		title: goal ? `${direction} Goal` : (row.payee ?? ""),
-		goal,
+		title: rowTitle(row),
+		...rowGoal(row),
 		when: rowWhen(row, group, locale),
 		amountMinor: signedMinor(row),
 		currency: locale.currency,

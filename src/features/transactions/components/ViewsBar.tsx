@@ -22,6 +22,7 @@ import { useOnce } from "@/hooks/useOnce";
 import { useCreateView } from "../hooks/useCreateView";
 import { useDeleteView } from "../hooks/useDeleteView";
 import { useEditView } from "../hooks/useEditView";
+import { useFilterNames } from "../hooks/useFilterNames";
 import { useViews } from "../hooks/useViews";
 import { activeChips } from "../lib/filter-labels";
 import type { LabelLocale } from "@/lib/transactions/labels";
@@ -99,6 +100,7 @@ export function ViewsBar({
 	// One view write at a time, from the press itself: a second press sends nothing (D-615).
 	const writing = useOnce();
 	const noteId = useId();
+	const filterNames = useFilterNames(filter);
 	const items = views.data?.items;
 	const context = { today: locale.today, currency: locale.currency };
 	const current = { filter, list };
@@ -133,7 +135,9 @@ export function ViewsBar({
 
 	const saveAsView = async () => {
 		const fields = viewFields(current, context);
-		const chips = activeChips(filter, locale).map((chip) => chip.label);
+		const chips = activeChips(filter, locale, filterNames).map(
+			(chip) => chip.label,
+		);
 		const id = uuidV7();
 		const tried: string[] = [];
 		for (;;) {

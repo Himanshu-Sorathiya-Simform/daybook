@@ -66,7 +66,7 @@ describe("the trigger (BR-F03-39)", () => {
 });
 
 describe("the choices", () => {
-	test("offers Expense, Income and Refund, and no Goal type until M2", async () => {
+	test("offers the five types, the Goal ones last", async () => {
 		const { user } = renderMenu();
 
 		const dialog = await open(user);
@@ -75,7 +75,7 @@ describe("the choices", () => {
 			within(dialog)
 				.getAllByRole("checkbox")
 				.map((each) => each.closest("label")!.textContent),
-		).toEqual(["Expense", "Income", "Refund"]);
+		).toEqual(["Expense", "Income", "Refund", "To Goal", "From Goal"]);
 		expect(
 			within(dialog).getByRole("group", { name: "Type" }),
 		).toBeInTheDocument();
@@ -90,12 +90,25 @@ describe("the choices", () => {
 		expect(box("Income").closest("label")).toHaveTextContent("Income 0");
 	});
 
+	test("a Goal type can be chosen, with its own count", async () => {
+		const { user, onChange } = renderMenu({
+			counts: { ...COUNTS, goal_contribution: 3, goal_withdrawal: 1 },
+		});
+
+		await open(user);
+
+		expect(box("To Goal").closest("label")).toHaveTextContent("To Goal 3");
+		expect(box("From Goal").closest("label")).toHaveTextContent("From Goal 1");
+		await user.click(box("From Goal"));
+		expect(onChange).toHaveBeenCalledWith(["goal_withdrawal"]);
+	});
+
 	test("holds each count's place while the counts load", async () => {
 		const { user } = renderMenu({ countsPending: true });
 
 		const dialog = await open(user);
 
-		expect(dialog.querySelectorAll("label .bg-track")).toHaveLength(3);
+		expect(dialog.querySelectorAll("label .bg-track")).toHaveLength(5);
 	});
 
 	test("shows the counts, not placeholders, once they arrive", async () => {

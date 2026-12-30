@@ -48,8 +48,10 @@ describe("Recent Transactions (BR-F08-16, AC-F08-32)", () => {
 
 	test("a Goal row reads as one", () => {
 		show();
-		expect(screen.getByText("From Goal")).toBeVisible();
-		expect(screen.getByText("To Goal")).toBeVisible();
+		expect(screen.getByText("From Vacation")).toBeVisible();
+		expect(
+			screen.getByRole("link", { name: "To Vacation, 9:30 am, −₹3,000.00" }),
+		).toBeVisible();
 	});
 
 	test("a charge row says Auto", () => {

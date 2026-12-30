@@ -75,6 +75,8 @@ function widgetGoals(goals: readonly GoalItem[]): DashboardGoal[] {
 		.map((goal) => ({
 			id: goal.id,
 			name: goal.name,
+			icon: goal.icon,
+			color: goal.color,
 			targetMinor: goal.targetMinor,
 			targetDate: goal.targetDate,
 			progressMinor: goal.progressMinor,

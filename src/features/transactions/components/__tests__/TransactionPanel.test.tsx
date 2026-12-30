@@ -7,7 +7,7 @@ import { renderInApp } from "@/components/app/__tests__/helpers";
 import { ok, route } from "../../hooks/__tests__/helpers";
 import type { LabelLocale } from "@/lib/transactions/labels";
 import type { PanelSelection } from "../../lib/panel";
-import { CHECK_A_SUMMARY, row } from "../../lib/__tests__/fixtures";
+import { CHECK_A_SUMMARY, row, goalRow } from "../../lib/__tests__/fixtures";
 import { TransactionPanel, type TransactionPanelProps } from "../TransactionPanel";
 
 const network = setupServer();
@@ -81,6 +81,19 @@ describe("TransactionPanel docked (BR-F03-70)", () => {
 			screen.getByRole("heading", { name: "Transaction" }),
 		).toBeInTheDocument();
 		expect(screen.queryByText("11 Transactions")).toBeNull();
+	});
+
+	// AC-F03-81
+	test("hands the selected row's read-only reason to it, and to nothing else", () => {
+		const reason = "Vacation is archived, so its Transactions can't be changed.";
+		const { unmount } = renderPanel({
+			selection: { state: "shown", row: goalRow() },
+			readOnlyReason: reason,
+		});
+		expect(screen.getByText(reason)).toBeVisible();
+		unmount();
+		renderPanel({ readOnlyReason: reason });
+		expect(screen.queryByText(reason)).toBeNull();
 	});
 
 	test("a row loading alone keeps the pinned header over its skeleton", () => {

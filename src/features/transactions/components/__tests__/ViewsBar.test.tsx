@@ -37,7 +37,8 @@ import {
 	urlHarness,
 } from "../../hooks/__tests__/helpers";
 import { useTransactionsUrl } from "../../hooks/useTransactionsUrl";
-import { idOf } from "../../lib/__tests__/fixtures";
+import { GOLDEN_GOAL_LIST } from "@/lib/goals/__tests__/fixtures";
+import { idOf, VACATION } from "../../lib/__tests__/fixtures";
 import type { LabelLocale } from "@/lib/transactions/labels";
 import { type ViewDialog, ViewsBar } from "../ViewsBar";
 
@@ -454,6 +455,31 @@ describe("Save as view (BR-F03-67)", () => {
 		]);
 		expect(checked()).toEqual(["Last month, Food"]);
 		expect(button("Save view")).toBeInTheDocument();
+	});
+
+	// BR-F03-67, D-541: the name is the chips' own words, so it names the Goal and Subscription.
+	test("a view of a Goal and a Subscription is named after them", async () => {
+		const netflix = idOf(77);
+		route(network, "get", "/api/goals", () => ok(GOLDEN_GOAL_LIST));
+		route(network, "get", "/api/subscriptions", () =>
+			ok({ items: [{ id: netflix, name: "Netflix" }] }),
+		);
+		const { store, user, queryClient } = renderBar(
+			`?sub=${netflix}&goal=${VACATION.id}`,
+		);
+		await loaded();
+		await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+		const created = route(
+			network,
+			"post",
+			"/api/transaction-views",
+			accept(store),
+		);
+		await user.click(button("Save as view"));
+		await waitFor(() => expect(created).toHaveLength(1));
+		expect((created[0]?.body as SavedView).name).toBe(
+			"Netflix charges, Vacation",
+		);
 	});
 
 	test("the new view stays selected after the list reloads", async () => {

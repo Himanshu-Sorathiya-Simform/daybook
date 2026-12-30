@@ -3,12 +3,24 @@ import { describe, expect, test } from "vitest";
 import {
 	CHOOSE_GOALS_PATH,
 	CHOOSE_PARAM,
+	goalHref,
 	OPEN_PARAM,
 	readLinkParam,
 	withoutLinkParam,
 } from "../open-param";
 
 const ID = "0192f0c4-7a1e-7c3b-9d2a-000000000001";
+
+describe("goalHref (D-687, D-696)", () => {
+	test("is the Goals page with the Goal to select, which the page reads back", () => {
+		expect(goalHref(ID)).toBe(`/goals?open=${ID}`);
+		const { searchParams } = new URL(
+			goalHref("a&b=c d"),
+			"https://daybook.test",
+		);
+		expect(readLinkParam(searchParams, OPEN_PARAM)).toBe("a&b=c d");
+	});
+});
 
 describe("readLinkParam (BR-F05-21)", () => {
 	test("is the id in ?open=", () => {

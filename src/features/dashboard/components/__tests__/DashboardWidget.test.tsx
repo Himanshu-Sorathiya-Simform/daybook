@@ -49,7 +49,7 @@ describe("a widget with its month's figures (AC-F08-31)", () => {
 		["recent", "Sat, 31 Oct"],
 		["budgets", "Total budgeted"],
 		["categories", "Total"],
-		["goals", "No Goals yet."],
+		["goals", "Vacation"],
 		["upcoming", "Netflix"],
 		["investments", "No investments yet."],
 	] as const)("%s shows its own figures under its title", (id, text) => {

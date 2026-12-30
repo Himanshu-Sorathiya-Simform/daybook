@@ -7,7 +7,9 @@ import {
 	groupLabel,
 	type LabelLocale,
 	rowDisplay,
+	rowGoal,
 	rowName,
+	rowTitle,
 	rowWhen,
 	signedMinor,
 } from "../labels";
@@ -38,6 +40,28 @@ function row(overrides: Partial<Transaction> = {}): Transaction {
 		...overrides,
 	};
 }
+
+/** Golden's Vacation Goal, as a Transaction names it. */
+const VACATION = {
+	id: "0199a000-0000-7000-8001-000000000002",
+	name: "Vacation",
+	icon: "plane",
+	color: "teal",
+} as const;
+
+/** Golden #22: 3,000.00 to Vacation on 15 Oct at 9:30 am. */
+const goalRow = (overrides: Partial<Transaction> = {}) =>
+	row({
+		type: "goal_contribution",
+		amountMinor: 300000,
+		occurredOn: "2026-10-15",
+		occurredAt: "2026-10-15T04:00:00.000Z",
+		category: null,
+		payee: null,
+		goalId: VACATION.id,
+		goal: VACATION,
+		...overrides,
+	});
 
 // The golden profile (IN, INR) on the golden clock's day (TST-3).
 const IN: LabelLocale = {
@@ -460,13 +484,48 @@ describe("signedMinor (D-231)", () => {
 	});
 });
 
+describe("rowTitle and rowGoal (BR-F03-32)", () => {
+	test("a payee row reads its payee and has no Goal", () => {
+		expect(rowTitle(ROW_25)).toBe("Swiggy");
+		expect(rowGoal(ROW_25)).toEqual({});
+	});
+
+	test("a row without a payee has an empty title", () => {
+		expect(rowTitle(row({ payee: null }))).toBe("");
+	});
+
+	test("a Goal row reads To or From its Goal, whatever the name is", () => {
+		expect(rowTitle(goalRow())).toBe("To Vacation");
+		expect(rowTitle(goalRow({ type: "goal_withdrawal" }))).toBe("From Vacation");
+		const name = "घर का सपना 🏡";
+		expect(rowTitle(goalRow({ goal: { ...VACATION, name } }))).toBe(
+			`To ${name}`,
+		);
+	});
+
+	test("carries only the icon and the color", () => {
+		expect(rowGoal(goalRow())).toEqual({
+			goal: { icon: "plane", color: "teal" },
+		});
+	});
+
+	test("a Goal that is not known reads To Goal, with a new Goal's icon and color", () => {
+		expect(rowTitle(goalRow({ goal: null }))).toBe("To Goal");
+		expect(rowTitle(goalRow({ goal: null, type: "goal_withdrawal" }))).toBe(
+			"From Goal",
+		);
+		expect(rowGoal(goalRow({ goal: null }))).toEqual({
+			goal: { icon: "piggy-bank", color: "blue" },
+		});
+	});
+});
+
 describe("rowDisplay (BR-F03-32)", () => {
 	test("a payee row: title, initials, category, time and signed amount", () => {
 		expect(rowDisplay(ROW_25, "day", IN)).toEqual({
 			title: "Swiggy",
 			payee: "Swiggy",
 			category: "food",
-			goal: false,
 			when: "11:50 pm",
 			amountMinor: -38000,
 			currency: "INR",
@@ -507,15 +566,24 @@ describe("rowDisplay (BR-F03-32)", () => {
 	});
 
 	test.each([
-		["goal_contribution", "To Goal", -500000],
-		["goal_withdrawal", "From Goal", 500000],
-	] as const)("a %s row reads %s, as a Goal row", (type, title, signed) => {
-		const shown = rowDisplay(
-			row({ type, payee: null, category: null, amountMinor: 500000 }),
-			"day",
-			IN,
-		);
-		expect(shown).toMatchObject({ title, goal: true, amountMinor: signed });
+		["goal_contribution", "To Vacation", -300000],
+		["goal_withdrawal", "From Vacation", 300000],
+	] as const)(
+		"a %s row reads %s, with its Goal's icon and color",
+		(type, title, signed) => {
+			expect(rowDisplay(goalRow({ type }), "day", IN)).toEqual({
+				title,
+				goal: { icon: "plane", color: "teal" },
+				when: "9:30 am",
+				amountMinor: signed,
+				currency: "INR",
+				numberLocale: "hi-IN-u-nu-latn",
+			});
+		},
+	);
+
+	test("only a Goal row has a Goal to show", () => {
+		expect(rowDisplay(ROW_25, "day", IN)).not.toHaveProperty("goal");
 	});
 
 	test("follows the grouping for the time", () => {
@@ -568,20 +636,8 @@ describe("rowName (BR-F03-32)", () => {
 
 	test("a Goal row reads no category", () => {
 		expect(
-			rowName(
-				rowDisplay(
-					row({
-						type: "goal_contribution",
-						payee: null,
-						category: null,
-						amountMinor: 500000,
-					}),
-					"day",
-					IN,
-				),
-				IN,
-			),
-		).toBe("To Goal, 10:15 pm, −₹5,000.00");
+			rowName(rowDisplay(goalRow({ note: "From the bonus" }), "day", IN), IN),
+		).toBe("To Vacation, 9:30 am, −₹3,000.00");
 	});
 
 	test("a row without a category reads Other, as it shows", () => {

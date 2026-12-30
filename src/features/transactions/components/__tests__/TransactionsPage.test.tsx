@@ -48,7 +48,11 @@ import {
 	idOf,
 	page,
 	row,
+	goalRow,
+	VACATION,
 } from "../../lib/__tests__/fixtures";
+import { GOLDEN_GOAL_LIST, goalItem } from "@/lib/goals/__tests__/fixtures";
+import type { GoalItem, GoalList } from "@/lib/goals/answers";
 import type { LabelLocale } from "@/lib/transactions/labels";
 import {
 	transactionListOptions,
@@ -1969,7 +1973,7 @@ describe("filters (BR-F03-39, D-523)", () => {
 		await user.click(menu("Type"));
 		const dialog = await screen.findByRole("dialog", { name: "Type" });
 
-		expect(dialog.querySelectorAll("label .bg-track")).toHaveLength(3);
+		expect(dialog.querySelectorAll("label .bg-track")).toHaveLength(5);
 		release();
 		expect(
 			await screen.findByRole("checkbox", { name: "Expense 4" }),
@@ -2170,6 +2174,73 @@ describe("filters (BR-F03-39, D-523)", () => {
 			const reads = route(network, "get", "/api/subscriptions", () =>
 				ok(names),
 			);
+			const { queryClient } = renderFiltered(CHECK_B);
+			await grid();
+			await quiet(queryClient);
+			expect(reads).toHaveLength(0);
+		});
+	});
+
+	describe("a Goal chip (D-541)", () => {
+		const chips = () =>
+			within(screen.getByRole("grid", { name: "Active filters" }))
+				.getAllByRole("row")
+				.map((each) => each.textContent);
+		const goals = (respond: Parameters<typeof route>[3]) =>
+			route(network, "get", "/api/goals", respond);
+
+		test("reads the Goal's name once /api/goals answers, and keeps the types its own chips", async () => {
+			const reads = goals(() => ok(GOLDEN_GOAL_LIST));
+			renderFiltered(`?type=goal_contribution&goal=${VACATION.id}`);
+			await grid();
+			await waitFor(() => expect(chips()).toEqual(["To Goal", "Vacation"]));
+			expect(reads).toHaveLength(1);
+			expect(menu("Type To Goal")).toBeInTheDocument();
+		});
+
+		test("reads Goal while the Goals load", async () => {
+			goals(async () => {
+				await delay("infinite");
+				return ok(GOLDEN_GOAL_LIST);
+			});
+			renderFiltered(`?goal=${VACATION.id}`);
+			await grid();
+			expect(chips()).toEqual(["Goal"]);
+		});
+
+		test("reads Goal when the read fails", async () => {
+			const reads = goals(() => refuse(400, "bad_request"));
+			renderFiltered(`?goal=${VACATION.id}`);
+			await grid();
+			await waitFor(() => expect(reads).toHaveLength(1));
+			expect(chips()).toEqual(["Goal"]);
+		});
+
+		test("reads Goal for a deleted Goal", async () => {
+			const reads = goals(() => ok(GOLDEN_GOAL_LIST));
+			const { queryClient } = renderFiltered(`?goal=${idOf(255)}`);
+			await grid();
+			await waitFor(() => expect(reads).toHaveLength(1));
+			await quiet(queryClient);
+			expect(chips()).toEqual(["Goal"]);
+		});
+
+		test("removing the chip drops only the goal filter", async () => {
+			goals(() => ok(GOLDEN_GOAL_LIST));
+			const { user, calls } = renderFiltered(
+				`?type=goal_withdrawal&goal=${VACATION.id}`,
+			);
+			await grid();
+			await user.click(
+				await screen.findByRole("button", { name: "Remove Vacation" }),
+			);
+			expect(calls).toEqual([
+				{ mode: "push", href: "/transactions?type=goal_withdrawal" },
+			]);
+		});
+
+		test("a page with no goal filter and no Goal row selected never asks for the Goals", async () => {
+			const reads = goals(() => ok(GOLDEN_GOAL_LIST));
 			const { queryClient } = renderFiltered(CHECK_B);
 			await grid();
 			await quiet(queryClient);
@@ -3544,20 +3615,156 @@ describe("the panel and selection (BR-F03-70 to BR-F03-73, D-554)", () => {
 			);
 		});
 
-		test("a Goal row shows no actions, and E and D do nothing, until M2", async () => {
-			docked();
-			const goalRow = { ...golden(22) };
-			const { user } = renderPanel(`?txn=${goalRow.id}`, {
-				list: () =>
-					ok(page({ items: [goalRow], groups: [day("2026-10-15", 0)] })),
+		describe("a Goal Transaction (BR-F03-32, BR-F03-50, D-696)", () => {
+			const LOCKED =
+				"Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals.";
+			const COMPLETED =
+				"Vacation is completed, so its Transactions can't be changed.";
+			const goalsWith = (item: Partial<GoalItem>): GoalList => ({
+				...GOLDEN_GOAL_LIST,
+				items: [goalItem("vacation", { item }), goalItem("emergencyFund")],
 			});
-			await grid();
+			/** The page with golden #22 and #23 in the list and #22 selected. */
+			const show = (goals: Parameters<typeof route>[3], search = "") => {
+				docked();
+				const reads = route(network, "get", "/api/goals", goals);
+				const view = renderPanel(`?txn=${goalRow().id}${search}`, {
+					list: () =>
+						ok(
+							page({
+								items: [
+									goalRow({
+										id: idOf(23),
+										type: "goal_withdrawal",
+										amountMinor: 100000,
+										occurredOn: "2026-10-18",
+										occurredAt: "2026-10-18T12:15:00.000Z",
+									}),
+									goalRow(),
+									m1(21),
+								],
+								groups: [
+									day("2026-10-18", 0),
+									day("2026-10-15", 0),
+									day("2026-10-14", 290000),
+								],
+							}),
+						),
+				});
+				return { ...view, reads };
+			};
 
-			expect(
-				within(panel()).queryByRole("button", { name: "Edit" }),
-			).toBeNull();
-			await user.keyboard("ed{Enter}");
-			expect(screen.queryByRole("dialog")).toBeNull();
+			test("the list names the Goal, with its icon", async () => {
+				show(() => ok(GOLDEN_GOAL_LIST));
+				await grid();
+
+				const taken = rowNamed(/^From Vacation, 5:45 pm, \+₹1,000\.00$/);
+				expect(taken.querySelector(".lucide-plane")).not.toBeNull();
+				expect(
+					rowNamed(/^To Vacation, 9:30 am, −₹3,000\.00$/),
+				).toBeInTheDocument();
+			});
+
+			test("the panel names the Goal and links to it", async () => {
+				show(() => ok(GOLDEN_GOAL_LIST));
+				await grid();
+
+				expect(within(panel()).getByText("To Vacation")).toBeVisible();
+				expect(
+					within(panel()).getByRole("link", { name: "Vacation" }),
+				).toHaveAttribute("href", `/goals?open=${VACATION.id}`);
+			});
+
+			// AC-F03-81
+			test.each([
+				[{ state: "completed" }, COMPLETED],
+				[
+					{ state: "archived" },
+					"Vacation is archived, so its Transactions can't be changed.",
+				],
+				[{ locked: true }, LOCKED],
+			] as const)(
+				"of a Goal with %o shows why, and E, D, Enter and Delete do nothing",
+				async (item, reason) => {
+					const { user, reads } = show(() => ok(goalsWith(item)));
+					await grid();
+
+					expect(await within(panel()).findByText(reason)).toBeVisible();
+					expect(reads).toHaveLength(1);
+					await user.keyboard("ed{Enter}{Delete}{Backspace}");
+					expect(screen.queryByRole("dialog")).toBeNull();
+					expect(screen.queryByRole("alertdialog")).toBeNull();
+				},
+			);
+
+			test("an active Goal gives no reason, and has no actions until the dialog takes Goals", async () => {
+				const { user, queryClient } = show(() => ok(GOLDEN_GOAL_LIST));
+				await grid();
+				await quiet(queryClient);
+
+				expect(panel()).not.toHaveTextContent(/can't be changed|is locked/);
+				expect(
+					within(panel()).queryByRole("button", { name: "Edit" }),
+				).toBeNull();
+				await user.keyboard("ed{Enter}{Delete}");
+				expect(screen.queryByRole("dialog")).toBeNull();
+				expect(screen.queryByRole("alertdialog")).toBeNull();
+			});
+
+			test("while the Goals load, and when they fail, no reason shows and the rest does", async () => {
+				let answer: (response: Response) => void = () => {};
+				const { reads, queryClient } = show(
+					() =>
+						new Promise<Response>((resolve) => {
+							answer = resolve;
+						}) as never,
+				);
+				await grid();
+				await waitFor(() => expect(reads).toHaveLength(1));
+				expect(within(panel()).getByText("To Vacation")).toBeVisible();
+				expect(panel()).not.toHaveTextContent(/can't be changed/);
+
+				answer(refuse(400, "bad_request"));
+				await quiet(queryClient);
+				expect(within(panel()).getByText("To Vacation")).toBeVisible();
+				expect(panel()).not.toHaveTextContent(/can't be changed/);
+			});
+
+			test("the reason goes when another row is selected, whose actions show", async () => {
+				const { user } = show(() => ok(goalsWith({ state: "completed" })));
+				await grid();
+				await within(panel()).findByText(COMPLETED);
+
+				await user.click(rowNamed(/^BigBasket/));
+				expect(
+					await within(panel()).findByRole("button", { name: "Edit" }),
+				).toBeVisible();
+				expect(panel()).not.toHaveTextContent(COMPLETED);
+			});
+
+			test("a row with no Goal never asks for the Goals", async () => {
+				docked();
+				const reads = route(network, "get", "/api/goals", () =>
+					ok(GOLDEN_GOAL_LIST),
+				);
+				const { queryClient } = renderPanel(`?txn=${m1(24).id}`);
+				await grid();
+				await quiet(queryClient);
+				expect(reads).toHaveLength(0);
+			});
+
+			test("the filter's chip and the panel share one read of the Goals", async () => {
+				const { reads } = show(
+					() => ok(goalsWith({ state: "archived" })),
+					`&goal=${VACATION.id}`,
+				);
+				await grid();
+				await within(panel()).findByText(/is archived/);
+				expect(
+					screen.getByRole("button", { name: "Remove Vacation" }),
+				).toBeInTheDocument();
+				expect(reads).toHaveLength(1);
+			});
 		});
 	});
 

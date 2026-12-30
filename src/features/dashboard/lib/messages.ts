@@ -51,6 +51,7 @@ export const WIDGET_TEXT = {
 	addBudget: "Add a Budget",
 	totalBudgeted: "Total budgeted",
 	noGoals: "No Goals yet.",
+	locked: "Locked",
 	noInvestments: "No investments yet.",
 	simulated: "Simulated",
 	total: "Total",

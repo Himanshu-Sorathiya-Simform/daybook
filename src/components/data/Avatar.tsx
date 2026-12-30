@@ -1,18 +1,19 @@
 "use client";
 
-import { PiggyBank } from "lucide-react";
-
 import { CATEGORY_ICONS } from "@/components/data/categoryIcons";
+import { GOAL_ICON_MARKS } from "@/components/data/goalIcons";
 import { categoryColor, type CategoryKey } from "@/lib/categories";
 import { cn } from "@/lib/cn";
+import { goalColor } from "@/lib/goals/labels";
+import type { GoalColor, GoalIcon } from "@/lib/goals/model";
 import { initials } from "@/lib/initials";
 
 export type AvatarProps = {
 	/** The payee; the initials come from its first two words (BR-F03-32). */
 	payee?: string;
 	category?: CategoryKey;
-	/** A Goal Transaction shows a piggy bank instead of initials. */
-	goal?: boolean;
+	/** A Goal Transaction shows its Goal's icon, in the Goal's color, instead of initials. */
+	goal?: { icon: GoalIcon; color: GoalColor };
 	/** A pending row has a dashed edge. */
 	pending?: boolean;
 	size?: "sm" | "md" | "lg";
@@ -27,24 +28,26 @@ const sizes = {
 
 /**
  * A Transaction row's avatar: the payee's initials on a light tint of the category colour. With
- * no letters or digits it shows the category icon. It is hidden from screen readers, because the
- * row's title already names the payee.
+ * no letters or digits it shows the category icon. A Goal's row shows the Goal's icon on a tint of
+ * the Goal's color. It is hidden from screen readers, because the
+ * row's title already names the payee or the Goal.
  */
 export function Avatar({
 	payee = "",
 	category = "other",
-	goal = false,
+	goal,
 	pending = false,
 	size = "md",
 	className,
 }: Readonly<AvatarProps>) {
-	const color = categoryColor(goal ? "salary" : category);
+	const color = goal ? goalColor(goal.color) : categoryColor(category);
 	const letters = goal ? "" : initials(payee);
 	const CategoryIcon = CATEGORY_ICONS[category];
 	const mark = () => {
 		if (goal) {
+			const GoalMarkIcon = GOAL_ICON_MARKS[goal.icon];
 			return (
-				<PiggyBank
+				<GoalMarkIcon
 					className={sizes[size].icon}
 					style={{ color }}
 				/>
