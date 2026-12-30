@@ -356,6 +356,7 @@ describe("PanelDetail (BR-F03-72)", () => {
 		).toBeInTheDocument();
 	});
 
+	// AC-F03-82
 	test("a Goal row names its Goal, asks for no history and has its actions", async () => {
 		const { asked } = renderDetail(goalRow());
 

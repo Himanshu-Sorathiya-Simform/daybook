@@ -530,6 +530,7 @@ describe("when the server says no", () => {
 	});
 });
 
+// AC-F06-45
 describe("Save again after no answer, with another place (D-708)", () => {
 	const EARLIER = /^Your earlier try was saved\./;
 

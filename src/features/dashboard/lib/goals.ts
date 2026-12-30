@@ -2,7 +2,6 @@ import { moneyOf, percentOf } from "@/lib/budgets/labels";
 import type { DashboardGoal } from "@/lib/dashboard/answers";
 import { type GoalFormats, requiredLine } from "@/lib/goals/labels";
 import { goalHref } from "@/lib/open-param";
-import { WIDGET_TEXT } from "./messages";
 
 /** One Goal of the Goals widget (BR-F08-13). */
 export type GoalWidgetRow = Pick<
@@ -17,8 +16,6 @@ export type GoalWidgetRow = Pick<
 	need: string | null;
 	/** The Goal on the Goals page. */
 	href: string;
-	/** What a screen reader reads for the row's link: all it shows, in order. */
-	label: string;
 };
 
 /** The month's Goals as the widget shows them (BR-F08-13), in the answer's order. */
@@ -31,7 +28,6 @@ export function goalRows(
 		const percent = percentOf(percentTenths, formats);
 		const figures = `${moneyOf(goal.progressMinor, formats)} of ${moneyOf(goal.targetMinor, formats)}`;
 		const need = requiredLine(goal, formats);
-		const said = [name, locked && WIDGET_TEXT.locked, percent, figures, need];
 		return {
 			id,
 			name,
@@ -43,7 +39,6 @@ export function goalRows(
 			figures,
 			need,
 			href: goalHref(id),
-			label: said.filter(Boolean).join(", "),
 		};
 	});
 }

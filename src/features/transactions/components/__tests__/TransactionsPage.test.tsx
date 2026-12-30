@@ -3654,6 +3654,7 @@ describe("the panel and selection (BR-F03-70 to BR-F03-73, D-554)", () => {
 				return { ...view, reads };
 			};
 
+			// AC-F03-82
 			test("the list names the Goal, with its icon", async () => {
 				show(() => ok(GOLDEN_GOAL_LIST));
 				await grid();

@@ -252,7 +252,7 @@ export function GoalsPage({
 	const noticeAbove = isInPanel ? null : noticeNode;
 	useLostFocus(
 		column,
-		`${dialog !== null} ${over !== null} ${limit !== null} ${notice?.id ?? 0}`,
+		`${dialog !== null} ${over !== null} ${limit !== null} ${notice?.id ?? 0} ${notice?.failure ?? ""}`,
 		// With no Goal of its own, Share out and Delete leave the focus to New Goal.
 		notice && notice.goalId === null ?
 			""

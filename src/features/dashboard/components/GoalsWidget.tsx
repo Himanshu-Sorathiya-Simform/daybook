@@ -23,7 +23,8 @@ export type GoalsWidgetProps = { data: DashboardAnswer; locale: PageLocale };
  * Goals (BR-F08-13, D-712): the first 4 active Goals in the Goals page's order, each with its
  * icon, name, percent and bar, its amounts, what it needs each month, and a lock badge when it is
  * locked, opening the Goal on the Goals page. Progress is all-time, whatever the month. "View all"
- * opens the Goals page. Without an active Goal it says so.
+ * opens the Goals page. Without an active Goal it says so. A row's link is named by what it shows,
+ * with commas only a screen reader gets, so its name always holds the words on screen.
  */
 export function GoalsWidget({ data, locale }: Readonly<GoalsWidgetProps>) {
 	const rows = goalRows(data.goals, locale);
@@ -49,7 +50,6 @@ export function GoalsWidget({ data, locale }: Readonly<GoalsWidgetProps>) {
 						<li key={row.id}>
 							<AriaLink
 								href={row.href}
-								aria-label={row.label}
 								className={cn(
 									GOAL_ROW,
 									"rounded-control focus-visible:focus-ring hover:bg-soft text-ink cursor-pointer font-normal no-underline outline-none hover:no-underline",
@@ -65,18 +65,25 @@ export function GoalsWidget({ data, locale }: Readonly<GoalsWidgetProps>) {
 										<span className="text-body min-w-0 truncate font-semibold">
 											{row.name}
 										</span>
+										<span className="sr-only">,</span>{" "}
 										{row.locked && (
-											<Badge
-												tone="outline"
-												icon={Lock}
-											>
-												{WIDGET_TEXT.locked}
-											</Badge>
+											<>
+												<Badge
+													tone="outline"
+													icon={Lock}
+												>
+													{WIDGET_TEXT.locked}
+												</Badge>
+												<span className="sr-only">
+													,
+												</span>{" "}
+											</>
 										)}
 										<span className="flex-1" />
 										<span className="text-body figures font-semibold">
 											{row.percent}
 										</span>
+										<span className="sr-only">,</span>{" "}
 									</span>
 									<GoalBar
 										percentTenths={row.percentTenths}
@@ -85,7 +92,10 @@ export function GoalsWidget({ data, locale }: Readonly<GoalsWidgetProps>) {
 									<span className="text-caption text-ink-2 figures flex flex-wrap justify-between gap-x-3">
 										<span>{row.figures}</span>
 										{row.need !== null && (
-											<span>{row.need}</span>
+											<>
+												<span className="sr-only">,</span>{" "}
+												<span>{row.need}</span>
+											</>
 										)}
 									</span>
 								</span>

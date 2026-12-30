@@ -318,8 +318,10 @@ export function EntryDialog({
 				footer={
 					readOnly !== null ?
 						<Button
+							// Its own button: React would turn Delete into it, and autoFocus acts on a new one.
+							key="close"
 							variant="secondary"
-							// The box that had focus is disabled now, and Escape needs focus here.
+							// What had focus is disabled or gone now, and Escape needs focus here.
 							autoFocus
 							onPress={requestClose}
 						>

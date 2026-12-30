@@ -101,6 +101,30 @@ describe("the states of a Goal", () => {
 		expect(within(open!).queryByText("Locked")).toBeNull();
 	});
 
+	// NFR-5: a label of its own would hide the words on screen from voice control.
+	test.each([
+		[
+			"locked",
+			{ locked: true },
+			"Vacation, Locked, 16.7%, ₹5,000.00 of ₹30,000.00, ₹6,250.00 a month to make March",
+		],
+		[
+			"without a monthly amount",
+			{ requiredStatus: "none" },
+			"Vacation, 16.7%, ₹5,000.00 of ₹30,000.00",
+		],
+	] as const)(
+		"the link of a Goal %s is named by its own text",
+		(_, item, name) => {
+			showGoals(item);
+			const link = within(rows()[0]!).getByRole("link", { name });
+			expect(link).not.toHaveAttribute("aria-label");
+			expect(link).toHaveTextContent(name);
+			for (const comma of within(link).getAllByText(","))
+				expect(comma).toHaveClass("sr-only");
+		},
+	);
+
 	test("a full Goal's bar ends at the target", () => {
 		showGoals({ percentTenths: 1100, requiredStatus: "reached" });
 		expect(barOf(rows()[0]!)!.style.width).toBe("100%");

@@ -23,20 +23,17 @@ describe("goalRows (BR-F08-13)", () => {
 			figures: "₹5,000.00 of ₹30,000.00",
 			need: "₹6,250.00 a month to make March",
 			href: `/goals?open=${goalItem("vacation").id}`,
-			label: "Vacation, 16.7%, ₹5,000.00 of ₹30,000.00, ₹6,250.00 a month to make March",
 		});
 		expect(fund).toMatchObject({
 			percent: "10.0%",
 			figures: "₹10,000.00 of ₹1,00,000.00",
 			need: null,
-			label: "Emergency fund, 10.0%, ₹10,000.00 of ₹1,00,000.00",
 		});
 	});
 
-	test("a locked Goal says so after its name", () => {
+	test("a locked Goal says it is locked", () => {
 		expect(one({ locked: true })).toMatchObject({
 			locked: true,
-			label: "Vacation, Locked, 16.7%, ₹5,000.00 of ₹30,000.00, ₹6,250.00 a month to make March",
 		});
 	});
 
@@ -45,7 +42,6 @@ describe("goalRows (BR-F08-13)", () => {
 		(requiredStatus) => {
 			const row = one({ requiredStatus });
 			expect(row.need).toBeNull();
-			expect(row.label).toBe("Vacation, 16.7%, ₹5,000.00 of ₹30,000.00");
 		},
 	);
 

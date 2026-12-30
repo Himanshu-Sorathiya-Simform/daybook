@@ -269,7 +269,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
 
 **Deleting (D-100, D-263)**
 
-- **BR-F06-19** A Goal with no Transactions is deleted directly, after "Delete Vacation?" with "It has no Transactions, so nothing else changes."
+- **BR-F06-19** A Goal with no Transactions is deleted directly, after "Delete Vacation?" with "It has no Transactions, so nothing else changes. This can't be undone."
 - **BR-F06-20** A Goal with Transactions is deleted with them, or archived instead.
 
     - **The dialog,** "Delete Vacation?", says "Its 3 Transactions are deleted too, so past months change.", then what changes: To Goals of up to 3 months, newest first, before and after ("2 earlier months change too." for the rest), and unallocated savings. The months come from the Goal's Transactions, and each month's To Goals from F03's summary (D-697). While the Transactions load, the month lines are a skeleton; when they fail, the lines are left out. Either way the Goal can be deleted, since the count comes from the Goal itself. It ends "Income and spending don't change. This can't be undone." and, for an active Goal, "To keep the history, archive it instead.", which opens Archive. The buttons are "Keep Vacation" and "Delete Goal and 3 Transactions".

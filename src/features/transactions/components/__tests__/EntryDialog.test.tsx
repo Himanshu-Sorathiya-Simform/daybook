@@ -2723,6 +2723,7 @@ describe("Goal types (BR-F03-48, BR-F03-51)", () => {
 		});
 	});
 
+	// AC-F03-83
 	describe("editing a Goal Transaction", () => {
 		test("opens with its Goal, the other group's types disabled and why", async () => {
 			goals();
@@ -2801,38 +2802,52 @@ describe("Goal types (BR-F03-48, BR-F03-51)", () => {
 		});
 
 		// BR-F03-50, flow 7.3
-		test("a Goal that turns out completed makes it read-only, with the reason and Close alone", async () => {
-			let state: GoalItem["state"] = "active";
-			goals(() =>
-				ok(listOf([goalItem("vacation", { item: { state } }), FUND])),
-			);
-			const REASON =
-				"Vacation is completed, so its Transactions can't be changed.";
-			const sent = edits(() => {
-				state = "completed";
-				return refuse(422, "goal_read_only", { message: REASON });
-			});
-			const { user, onClose } = renderDialog({ ...edit(), onDelete: vi.fn() });
-			await screen.findByRole("radiogroup", { name: "Goal" });
-			await type(user, "2500");
-			await user.click(button("Save"));
-			await waitFor(() => expect(amount()).toBeDisabled());
+		test.each(["Close", "Escape"])(
+			"a Goal that turns out completed makes it read-only, with the reason and Close alone; %s closes it",
+			async (way) => {
+				let state: GoalItem["state"] = "active";
+				goals(() =>
+					ok(listOf([goalItem("vacation", { item: { state } }), FUND])),
+				);
+				const REASON =
+					"Vacation is completed, so its Transactions can't be changed.";
+				const sent = edits(() => {
+					state = "completed";
+					return refuse(422, "goal_read_only", { message: REASON });
+				});
+				const { user, onClose } = renderDialog({
+					...edit(),
+					onDelete: vi.fn(),
+				});
+				await screen.findByRole("radiogroup", { name: "Goal" });
+				await type(user, "2500");
+				await user.click(button("Save"));
+				await waitFor(() => expect(amount()).toBeDisabled());
 
-			expect(screen.getAllByText(REASON)).toHaveLength(1);
-			expect(typeRadio("From Goal")).toBeDisabled();
-			expect(goal(/^Emergency/)).toBeDisabled();
-			expect(dateButton()).toBeDisabled();
-			for (const name of ["Save", "Delete", "Cancel"])
-				expect(screen.queryByRole("button", { name })).toBeNull();
-			await user.keyboard("{Control>}{Enter}{/Control}");
-			expect(sent).toHaveLength(1);
-			// Nothing typed can be saved, so closing does not ask.
-			await user.click(
-				screen.getAllByRole("button", { name: "Close" }).at(-1)!,
-			);
-			expect(onClose).toHaveBeenCalledOnce();
-			expect(screen.queryByRole("alertdialog")).toBeNull();
-		});
+				expect(screen.getAllByText(REASON)).toHaveLength(1);
+				expect(typeRadio("From Goal")).toBeDisabled();
+				expect(goal(/^Emergency/)).toBeDisabled();
+				expect(dateButton()).toBeDisabled();
+				for (const name of ["Save", "Delete", "Cancel"])
+					expect(screen.queryByRole("button", { name })).toBeNull();
+				await user.keyboard("{Control>}{Enter}{/Control}");
+				expect(sent).toHaveLength(1);
+				// Nothing typed can be saved, so closing does not ask.
+				// Save had the focus and is gone.
+				await waitFor(() =>
+					expect(
+						screen.getAllByRole("button", { name: "Close" }).at(-1),
+					).toHaveFocus(),
+				);
+				if (way === "Escape") await user.keyboard("{Escape}");
+				else
+					await user.click(
+						screen.getAllByRole("button", { name: "Close" }).at(-1)!,
+					);
+				expect(onClose).toHaveBeenCalledOnce();
+				expect(screen.queryByRole("alertdialog")).toBeNull();
+			},
+		);
 
 		test("a locked Goal is read-only as soon as the Goals say so, offline line and all", async () => {
 			goals(() =>

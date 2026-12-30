@@ -121,6 +121,13 @@ function goOffline() {
 	});
 }
 
+/** Lets the page finish looking for lost focus after a dialog closed (`useLostFocus`), so that
+ * look cannot place the focus for the step a test is about. */
+const focusSettled = () =>
+	act(async () => {
+		for (let frame = 0; frame < 10; frame++)
+			await new Promise((resolve) => requestAnimationFrame(resolve));
+	});
 const loading = () => screen.queryByRole("status", { name: "Loading Goals" });
 const rowOf = (name: string) =>
 	screen
@@ -1262,10 +1269,13 @@ describe("creating and editing", () => {
 		const { user } = setup({ undo: () => refuse(422, "validation_failed") });
 		await user.click(button("New Goal"));
 		await create(user, "New laptop");
+		await focusSettled();
 		await user.click(button("Undo"));
 		const failure = await within(panel()).findByRole("alert");
 		expect(failure).toHaveTextContent("This change can't be undone any more.");
 		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+		// Undo had the focus and is gone; Dismiss, once it is gone too, gives it to the row again.
+		await waitFor(() => expect(rowOf("New laptop")).toHaveFocus());
 		await user.click(button("Dismiss"));
 		expect(screen.queryByRole("alert")).toBeNull();
 		await waitFor(() => expect(rowOf("New laptop")).toHaveFocus());
@@ -1748,6 +1758,7 @@ describe("moving money (BR-F06-24 to BR-F06-26, BR-F06-31, BR-F06-32)", () => {
 		await waitFor(() => expect(rowOf("Vacation")).toHaveFocus());
 	});
 
+	// AC-F06-46
 	test("Share it out with nothing selected: the notice is above the list, docked too", async () => {
 		const { user, shares, undos } = setup();
 		await user.click(button("Share it out"));
@@ -2356,6 +2367,7 @@ describe("Complete, Archive, Reopen, Delete and the limit (BR-F06-28, BR-F06-30,
 			await inPanel(user, "Vacation", "Archive");
 			await user.click(button("Archive and return ₹5,000.00"));
 			await noDialog();
+			await focusSettled();
 			await user.click(reopen());
 			expect(
 				await within(panel()).findByText("Vacation reopened."),
