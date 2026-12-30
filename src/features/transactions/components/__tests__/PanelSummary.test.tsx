@@ -357,3 +357,53 @@ describe("the category buttons (BR-F03-71, D-623)", () => {
 		expect(screen.getByText("11 Transactions")).toBeVisible();
 	});
 });
+
+describe("its edges and looks", () => {
+	const show = (props: Partial<Parameters<typeof PanelSummary>[0]> = {}) =>
+		render(
+			<PanelSummary
+				summary={CHECK_A_SUMMARY}
+				isPending={false}
+				locale={IN}
+				{...props}
+			/>,
+		);
+
+	test("while it loads the caller's classes go on the placeholder", () => {
+		show({ isPending: true, className: "probe" });
+		expect(screen.getByRole("status")).toHaveClass("probe");
+	});
+
+	test("the dates are a small line of their own", () => {
+		show();
+		expect(screen.getByText("1 Oct to 31 Oct")).toHaveClass("text-caption");
+	});
+
+	test("one category alone still has its part", () => {
+		show({
+			summary: {
+				...CHECK_A_SUMMARY,
+				byCategory: CHECK_A_SUMMARY.byCategory!.slice(0, 1),
+			},
+		});
+		expect(items("Out by category")).toEqual(["Housing₹18,000.00"]);
+	});
+
+	test("each payee has a small avatar with its own initials", () => {
+		show();
+		const avatars = [
+			...screen
+				.getByRole("region", { name: "Top payees by Out" })
+				.querySelectorAll("li > span[aria-hidden]"),
+		];
+		expect(avatars).toHaveLength(4);
+		for (const avatar of avatars) expect(avatar).toHaveClass("size-7");
+		expect(
+			avatars.map((avatar) =>
+				avatar
+					.querySelector("[data-initials]")
+					?.getAttribute("data-initials"),
+			),
+		).toEqual(["SA", "CR", "BI", "ZO"]);
+	});
+});

@@ -109,5 +109,7 @@ describe("useFocusAfterRemove (BR-F03-73)", () => {
 			await vi.advanceTimersByTimeAsync(2000);
 		});
 		expect(document.activeElement).toBe(document.body);
+		// It stopped asking for frames.
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });

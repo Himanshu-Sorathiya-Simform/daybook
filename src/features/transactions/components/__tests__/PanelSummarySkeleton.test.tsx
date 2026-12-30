@@ -52,3 +52,37 @@ describe("PanelSummarySkeleton (BR-F03-71)", () => {
 		expect(screen.getByRole("status")).toHaveClass("extra", "flex-col");
 	});
 });
+
+/** Each line's text style and its bar's width, in order. */
+const lines = (container: HTMLElement) =>
+	[...container.querySelectorAll(".h-lh")].map((line) => [
+		/text-\S+/.exec(line.className)?.[0],
+		/(?:^| )(w-\S+)/.exec(line.firstElementChild!.className)?.[1],
+	]);
+
+test("every line stands at the size and about the width of what it waits for", () => {
+	const { container } = render(<PanelSummarySkeleton />);
+	const repeat = (times: number, rows: string[][]) =>
+		Array.from({ length: times }, () => rows).flat();
+	expect(lines(container)).toEqual([
+		["text-heading", "w-40"],
+		["text-caption", "w-32"],
+		...repeat(5, [
+			["text-body", "w-20"],
+			["text-body", "w-16"],
+		]),
+		...repeat(4, [
+			["text-body", "w-28"],
+			["text-body", "w-20"],
+		]),
+	]);
+});
+
+test("the category bars get shorter, as the real ones do", () => {
+	const { container } = render(<PanelSummarySkeleton />);
+	expect(
+		[...container.querySelectorAll(".rounded-bar")].map(
+			(bar) => /(?:^| )(w-\S+)/.exec(bar.className)?.[1],
+		),
+	).toEqual(["w-full", "w-4/5", "w-3/5", "w-2/5", "w-1/4"]);
+});

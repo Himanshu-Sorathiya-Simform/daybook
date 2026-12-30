@@ -97,3 +97,10 @@ describe("GoalPicker (BR-F03-51)", () => {
 		expect(screen.getByRole("radiogroup")).toHaveClass("mt-4", "flex-col");
 	});
 });
+
+test("each tile's mark is small, in its Goal's color", () => {
+	setup();
+	const mark = tile(FUND).querySelector(".lucide-shield")!.parentElement!;
+	expect(mark).toHaveClass("size-7");
+	expect(mark.style.color).toBe("var(--goal-blue)");
+});

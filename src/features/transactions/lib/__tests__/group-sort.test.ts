@@ -193,3 +193,9 @@ describe("withGroup (BR-F03-55, D-529)", () => {
 		expect(params).toEqual(list("amount", "desc", "none"));
 	});
 });
+
+test("Day under an amount sort, which no link can hold, gives way to no grouping", () => {
+	expect(withSort(list("amount", "desc", "day"), "smallest")).toEqual(
+		list("amount", "asc", "none"),
+	);
+});

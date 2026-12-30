@@ -177,3 +177,86 @@ describe("CustomRange (BR-F03-39, D-538, D-543)", () => {
 		expect(container.firstElementChild).toHaveClass("flex", "pt-2");
 	});
 });
+
+describe("the calendar beside the fields", () => {
+	test("typing waits 300 ms", () => {
+		expect(DATE_COMMIT_MS).toBe(300);
+	});
+
+	test("choosing two days fills both fields before the page answers", async () => {
+		const { user } = renderRange({ months: 1 });
+		await user.click(day("1 November 2026"));
+		await user.click(day("2 November 2026"));
+		expect(part("From", "day")).toHaveAttribute("aria-valuenow", "1");
+		expect(part("To", "day")).toHaveAttribute("aria-valuenow", "2");
+	});
+
+	test("choosing days drops a typed change still waiting", async () => {
+		const { user, onChange } = renderRange({
+			value: { start: "2026-11-01", end: "2026-11-02" },
+			months: 1,
+		});
+		const from = part("From", "month");
+		act(() => from.focus());
+		await user.keyboard("{ArrowDown}");
+		// The press on the calendar leaves the field, which sends what was typed first.
+		onChange.mockClear();
+		await user.click(day("1 November 2026"));
+		onChange.mockClear();
+		await user.click(day("1 November 2026"));
+		await act(() => vi.advanceTimersByTimeAsync(DATE_COMMIT_MS));
+		expect(onChange.mock.calls).toEqual([
+			[{ start: "2026-11-01", end: "2026-11-01" }],
+		]);
+	});
+
+	test("shows the range, two months unless told one, no day after today, and the week's own start", () => {
+		const { setValue } = renderRange({ firstDayOfWeek: "saturday" });
+		setValue({ start: "2026-10-05", end: "2026-10-05" });
+		expect(screen.getAllByRole("grid")).toHaveLength(2);
+		const weekdays = screen
+			.getAllByRole("columnheader", { hidden: true })
+			.map((each) => each.textContent?.[0]);
+		expect(weekdays.slice(0, 3)).toEqual(["S", "S", "M"]);
+		expect(day("5 October 2026").closest("[aria-selected]")).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+	});
+
+	test("one month is one month, with tomorrow disabled", () => {
+		renderRange({ months: 1 });
+		expect(screen.getAllByRole("grid")).toHaveLength(1);
+		expect(day("3 November 2026")).toHaveAttribute("aria-disabled", "true");
+		expect(day("2 November 2026")).not.toHaveAttribute("aria-disabled");
+	});
+
+	test("one day reads in the singular", () => {
+		renderRange({ value: { start: "2026-10-05", end: "2026-10-05" }, count: 1 });
+		expect(screen.getByText("1 day · 1 Transaction")).toBeVisible();
+	});
+
+	test("the same day typed in both fields is a range of one day, not an error", async () => {
+		const { user, onChange } = renderRange({
+			value: { start: "2026-10-05", end: "2026-10-06" },
+		});
+		act(() => part("From", "day").focus());
+		await user.keyboard("{ArrowUp}");
+		expect(screen.queryByText(/on or before To/)).toBeNull();
+		await act(() => vi.advanceTimersByTimeAsync(DATE_COMMIT_MS));
+		expect(onChange).toHaveBeenCalledExactlyOnceWith({
+			start: "2026-10-06",
+			end: "2026-10-06",
+		});
+	});
+
+	test("a new end alone, or a new start alone, reaches its field", () => {
+		const { setValue } = renderRange({
+			value: { start: "2026-10-05", end: "2026-10-20" },
+		});
+		setValue({ start: "2026-10-05", end: "2026-10-21" });
+		expect(part("To", "day")).toHaveAttribute("aria-valuenow", "21");
+		setValue({ start: "2026-10-04", end: "2026-10-21" });
+		expect(part("From", "day")).toHaveAttribute("aria-valuenow", "4");
+	});
+});

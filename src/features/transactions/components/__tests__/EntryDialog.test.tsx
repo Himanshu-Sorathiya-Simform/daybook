@@ -1,3 +1,4 @@
+import { getHotkeyManager } from "@tanstack/react-hotkeys";
 import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -2862,6 +2863,9 @@ describe("Goal types (BR-F03-48, BR-F03-51)", () => {
 			expect(
 				screen.getAllByRole("button", { name: "Close" }).at(-1),
 			).toHaveFocus();
+			expect(
+				screen.getAllByRole("button", { name: "Close" }).at(-1),
+			).toHaveClass("border-line-strong", "bg-page");
 			vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 			act(() => {
 				window.dispatchEvent(new Event("offline"));
@@ -2910,5 +2914,282 @@ describe("Goal types (BR-F03-48, BR-F03-51)", () => {
 			await pickType(user, "Refund");
 			expect(radio("Food")).toBeChecked();
 		});
+	});
+});
+
+describe("what the dialog hands to its parts", () => {
+	const refusedOn = (fields: Record<string, string>) =>
+		creates(() => refuse(422, "validation_failed", { fields }));
+	const enter = (user: User) => user.keyboard("{Control>}{Enter}{/Control}");
+
+	test("Ctrl Enter is listed as Save, under Forms, and Save says so", async () => {
+		renderDialog();
+		await screen.findByRole("heading", { name: "New Transaction" });
+		expect(
+			[...getHotkeyManager().registrations.state.values()].map(
+				({ options }) => [options.meta?.name, options.meta?.group],
+			),
+		).toContainEqual(["Save", "Forms"]);
+		await waitFor(() =>
+			expect(button("Save")).toHaveAttribute(
+				"aria-keyshortcuts",
+				expect.stringMatching(/Enter$/),
+			),
+		);
+	});
+
+	test("the browser never checks the form with words of its own", () => {
+		renderDialog();
+		expect(document.querySelector("form")).toHaveAttribute("novalidate");
+	});
+
+	test("Cancel and Save and add another are outlined, and Add a note is small and quiet with a plus", () => {
+		renderDialog();
+		for (const name of ["Cancel", "Save and add another"])
+			expect(button(name)).toHaveClass("border-line-strong", "bg-page");
+		expect(button("Add a note")).toHaveClass(
+			"h-8",
+			"bg-transparent",
+			"text-accent",
+		);
+		expect(button("Add a note").querySelector(".lucide-plus")).not.toBeNull();
+	});
+
+	test("an edit's Delete is red", async () => {
+		renderDialog({ mode: { kind: "edit", row: row() }, onDelete: vi.fn() });
+		await screen.findByRole("heading", { name: "Edit Transaction" });
+		expect(button("Delete")).toHaveClass("text-neg");
+	});
+
+	test("Description and Note read as optional", async () => {
+		const { user } = renderDialog();
+		expect(screen.getAllByText("(optional)")).toHaveLength(1);
+		await user.click(button("Add a note"));
+		expect(screen.getAllByText("(optional)")).toHaveLength(2);
+	});
+
+	test("the amount shows the locale's own currency sign", () => {
+		renderDialog({ locale: { ...IN, currency: "USD", numberLocale: "en-CA" } });
+		expect(amount().parentElement).toHaveTextContent("US$");
+	});
+
+	test("the calendar marks today and starts on the profile's day", async () => {
+		const { user } = renderDialog({ firstDayOfWeek: "saturday" });
+		await user.click(dateButton());
+		await screen.findByRole("dialog", { name: "Choose a date" });
+		expect(
+			screen
+				.getAllByRole("columnheader", hidden)
+				.slice(0, 3)
+				.map((each) => each.textContent?.[0]),
+		).toEqual(["S", "S", "M"]);
+		const days = screen
+			.getAllByRole("button", { name: /November 2026/, ...hidden })
+			.filter((each) => each.classList.contains("ring-accent"));
+		expect(days.map((each) => each.textContent)).toEqual(["2"]);
+	});
+
+	test("+ 8 more shows every tile, and Save and add another folds them again", async () => {
+		creates();
+		const { user } = renderDialog();
+		await waitFor(() => expect(tileNames()).toHaveLength(7));
+		await user.click(button("+ 8 more categories"));
+		expect(tileNames().length).toBeGreaterThan(7);
+		const fewer = button("Show fewer");
+		expect(fewer).toHaveAttribute("aria-expanded", "true");
+		await user.click(fewer);
+		expect(tileNames()).toHaveLength(7);
+		await user.click(button("+ 8 more categories"));
+		await fillValid(user);
+		await user.click(button("Save and add another"));
+		await waitFor(() => expect(amount()).toHaveValue(""));
+		expect(tileNames()).toHaveLength(7);
+		expect(button("+ 8 more categories")).toBeInTheDocument();
+	});
+
+	test("Save and add another drops the hint of the last payee's category", async () => {
+		creates();
+		const { user } = renderDialog();
+		await user.click(amount());
+		await user.keyboard("640");
+		await choosePayee(user, "swig", /^Swiggy/);
+		expect(described(group("Category"))).not.toBe("");
+		await user.click(button("Save and add another"));
+		await waitFor(() => expect(amount()).toHaveValue(""));
+		expect(described(group("Category"))).toBe("");
+	});
+
+	test("while a save is out, every field waits", async () => {
+		let answer: (value: Response) => void = () => {};
+		creates(() => new Promise<Response>((resolve) => (answer = resolve)));
+		const { user, onClose } = renderDialog();
+		await fillValid(user);
+		await user.click(button("Save"));
+		await waitFor(() => expect(amount()).toBeDisabled());
+		expect(typeRadio("Income")).toBeDisabled();
+		expect(payee()).toBeDisabled();
+		expect(radio("Food")).toBeDisabled();
+		expect(textbox("Description")).toBeDisabled();
+		expect(timePart("hour")).toHaveAttribute("aria-disabled", "true");
+		expect(button("Add a note")).toHaveAttribute("aria-disabled", "true");
+		await act(async () => answer(ok(row(), 201)));
+		await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+	});
+
+	test("while a save is out, an open note waits too", async () => {
+		let answer: (value: Response) => void = () => {};
+		creates(() => new Promise<Response>((resolve) => (answer = resolve)));
+		const { user, onClose } = renderDialog();
+		await fillValid(user);
+		await user.click(button("Add a note"));
+		await user.click(button("Save"));
+		await waitFor(() => expect(textbox("Note")).toBeDisabled());
+		await act(async () => answer(ok(row(), 201)));
+		await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+	});
+
+	test("the amount's refusal goes when the amount changes", async () => {
+		refusedOn({ amountMinor: "Not this one." });
+		const { user } = renderDialog();
+		await fillValid(user);
+		await user.click(button("Save"));
+		expect(await screen.findByText("Not this one.")).toBeVisible();
+		await user.type(amount(), "1");
+		expect(screen.queryByText("Not this one.")).toBeNull();
+	});
+
+	test("the category's refusal goes when another is chosen", async () => {
+		refusedOn({ category: "Not this one." });
+		const { user } = renderDialog();
+		await fillValid(user);
+		await user.click(button("Save"));
+		expect(await screen.findByText("Not this one.")).toBeVisible();
+		await user.click(tile("Housing"));
+		expect(screen.queryByText("Not this one.")).toBeNull();
+	});
+
+	test("the date's refusal goes when the date changes", async () => {
+		refusedOn({ occurredOn: "Not this one." });
+		const { user } = renderDialog();
+		await fillValid(user);
+		await user.click(button("Save"));
+		expect(await screen.findByText("Not this one.")).toBeVisible();
+		await user.click(dateButton());
+		await screen.findByRole("dialog", { name: "Choose a date" });
+		await user.click(
+			screen.getByRole("button", { name: /, 1 November 2026/, ...hidden }),
+		);
+		await waitFor(() => expect(screen.queryByText("Not this one.")).toBeNull());
+	});
+
+	test("the time's refusal goes when the time changes", async () => {
+		refusedOn({ occurredAt: "Not this one." });
+		const { user } = renderDialog();
+		await fillValid(user);
+		await user.click(button("Save"));
+		expect(await screen.findByText("Not this one.")).toBeVisible();
+		act(() => timePart("hour").focus());
+		await user.keyboard("{ArrowDown}");
+		expect(screen.queryByText("Not this one.")).toBeNull();
+	});
+
+	test("the note's refusal goes when the note changes", async () => {
+		refusedOn({ note: "Not this one." });
+		const { user } = renderDialog();
+		await fillValid(user);
+		await user.click(button("Add a note"));
+		await user.keyboard("Hi");
+		await user.click(button("Save"));
+		expect(await screen.findByText("Not this one.")).toBeVisible();
+		await user.type(textbox("Note"), "x");
+		expect(screen.queryByText("Not this one.")).toBeNull();
+	});
+
+	test("a second Save drops what the first was told, even when it fails another way", async () => {
+		creates((_request, index) =>
+			index === 0 ?
+				refuse(422, "validation_failed", {
+					fields: { payee: "Not this one." },
+				})
+			:	refuse(500, "internal"),
+		);
+		const { user } = renderDialog();
+		await fillValid(user);
+		await user.click(button("Save"));
+		expect(await screen.findByText("Not this one.")).toBeVisible();
+		await user.click(button("Save"));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Your change wasn't saved. Try again.",
+		);
+		expect(screen.queryByText("Not this one.")).toBeNull();
+	});
+
+	test("Discard takes its own question away too", async () => {
+		const { user } = renderDialog();
+		await user.click(amount());
+		await user.keyboard("640{Escape}");
+		await user.click(await screen.findByRole("button", { name: "Discard" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+	});
+
+	test("the link from a charge to its Subscription closes the dialog on its way", async () => {
+		const id = "0192f0c4-7a1e-7c3b-9d2a-000000000001";
+		const { user, onClose } = renderDialog({
+			mode: {
+				kind: "edit",
+				row: row({
+					source: "subscription",
+					payee: "Netflix",
+					dueOn: "2026-10-05",
+					subscriptionId: id,
+					subscription: { id, name: "Netflix" },
+				}),
+			},
+		});
+		await user.click(
+			await screen.findByRole("link", { name: "Auto from Netflix" }),
+		);
+		expect(onClose).toHaveBeenCalledOnce();
+	});
+
+	test("in the conflict view Ctrl Enter saves nothing, and Keep mine spins while it saves", async () => {
+		const mine = row();
+		let answer: (value: Response) => void = () => {};
+		const sent = route(
+			network,
+			"patch",
+			`/api/transactions/${mine.id}`,
+			(_request, index) =>
+				index === 0 ?
+					refuse(409, "version_conflict", {
+						details: {
+							current: { ...mine, amountMinor: 66000, version: 2 },
+						},
+					})
+				:	new Promise<Response>((resolve) => (answer = resolve)),
+		);
+		const { user, onClose, queryClient } = renderDialog({
+			mode: { kind: "edit", row: mine },
+		});
+		await screen.findByRole("heading", { name: "Edit Transaction" });
+		await user.clear(amount());
+		await user.type(amount(), "700");
+		await user.click(button("Save"));
+		const view = await screen.findByRole("dialog", {
+			name: "This Transaction changed on another device",
+		});
+		act(() => view.focus());
+		await enter(user);
+		await quiet(queryClient);
+		expect(sent).toHaveLength(1);
+		await user.click(within(view).getByRole("button", { name: "Keep mine" }));
+		await waitFor(() => expect(sent).toHaveLength(2));
+		await waitFor(() =>
+			expect(
+				within(view).getByRole("button", { name: /Keep mine/ }),
+			).toHaveAttribute("data-pending", "true"),
+		);
+		await act(async () => answer(ok({ ...mine, version: 3 })));
+		await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 	});
 });

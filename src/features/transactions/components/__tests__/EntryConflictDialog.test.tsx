@@ -109,3 +109,11 @@ describe("EntryConflictDialog (BR-F03-24, BR-F03-78)", () => {
 		expect(goalLine()).toHaveTextContent(/None.*Vacation/);
 	});
 });
+
+test("while a choice is being saved, neither choice can be pressed again", async () => {
+	const { user, onKeepMine, onKeepTheirs } = setup({ isPending: true });
+	for (const name of [CONFLICT_TEXT.keepMine, CONFLICT_TEXT.keepTheirs])
+		await user.click(screen.getByRole("button", { name: new RegExp(name) }));
+	expect(onKeepMine).not.toHaveBeenCalled();
+	expect(onKeepTheirs).not.toHaveBeenCalled();
+});

@@ -286,3 +286,23 @@ describe("useInView (BR-F03-30)", () => {
 		});
 	});
 });
+
+test("one of several reports in view is enough", () => {
+	const onVisible = vi.fn();
+	render(
+		<Probe
+			active
+			onVisible={onVisible}
+		/>,
+	);
+	const watched = observers.at(-1)!;
+	const entry = (isIntersecting: boolean) =>
+		({
+			isIntersecting,
+			target: watched.targets[0],
+		}) as IntersectionObserverEntry;
+	act(() =>
+		watched.callback([entry(false), entry(true)], {} as IntersectionObserver),
+	);
+	expect(onVisible).toHaveBeenCalledOnce();
+});

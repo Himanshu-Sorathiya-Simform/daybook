@@ -41,3 +41,20 @@ describe("PanelDetailSkeleton (BR-F03-70)", () => {
 		expect(screen.queryByText(/₹/)).toBeNull();
 	});
 });
+
+/** Each line's text style and its bar's width, in order. */
+const lines = (container: HTMLElement) =>
+	[...container.querySelectorAll(".h-lh")].map((line) => [
+		/text-\S+/.exec(line.className)?.[0],
+		/(?:^| )(w-\S+)/.exec(line.firstElementChild!.className)?.[1],
+	]);
+
+test("every line stands at the size and about the width of what it waits for", () => {
+	const { container } = render(<PanelDetailSkeleton />);
+	expect(lines(container)).toEqual([
+		["text-heading", "w-40"],
+		["text-caption", "w-28"],
+		...Array.from({ length: 5 }, () => ["text-body", "w-2/3"]),
+		["text-caption", "w-3/4"],
+	]);
+});

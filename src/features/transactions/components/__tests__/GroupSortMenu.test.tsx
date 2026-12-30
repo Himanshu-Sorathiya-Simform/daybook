@@ -298,3 +298,8 @@ describe("opening (D-547)", () => {
 		expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
 	});
 });
+
+test("the popover is narrow", async () => {
+	const { user } = renderMenu();
+	expect((await open(user)).parentElement).toHaveClass("w-60");
+});

@@ -149,3 +149,8 @@ describe("ConflictDialog (BR-F03-24, BR-F03-78)", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });
+
+test("takes a className", () => {
+	renderConflict({ className: "probe" });
+	expect(document.querySelector(".probe")).toContainElement(dialog());
+});

@@ -2858,6 +2858,50 @@ describe("the panel and selection (BR-F03-70 to BR-F03-73, D-554)", () => {
 		calls.filter((call) => call.mode === "replace").map((call) => call.href);
 
 	describe("docked, from 1180 px", () => {
+		test("the panel holds the summary's place while it loads", async () => {
+			docked();
+			route(network, "get", "/api/transactions", () => ok(NEWEST));
+			renderPage("", { totals: () => new Promise(() => {}) });
+			await grid();
+			expect(
+				within(panel()).getByRole("status", { name: "Loading the summary" }),
+			).toHaveAttribute("aria-busy", "true");
+		});
+
+		test("offline with no summary yet, the panel does not look as if one is on its way", async () => {
+			docked();
+			vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+			onlineManager.setOnline(false);
+			renderPage("");
+			await screen.findByText("Transactions could not be loaded.");
+			expect(
+				within(panel()).queryByRole("status", {
+					name: "Loading the summary",
+				}),
+			).toBeNull();
+		});
+
+		test("a summary that fails when it is read again leaves the panel", async () => {
+			docked();
+			let fails = false;
+			const { queryClient } = renderPage(CHECK_B, {
+				totals: () =>
+					fails ? refuse(500, "internal") : ok(CHECK_B_SUMMARY),
+			});
+			await grid();
+			await waitFor(() => expect(panel()).toHaveTextContent("4 Transactions"));
+			fails = true;
+			await act(async () => {
+				await queryClient.refetchQueries({
+					predicate: ({ queryKey }) =>
+						JSON.stringify(queryKey).includes("summary"),
+				});
+			});
+			await waitFor(() =>
+				expect(panel()).not.toHaveTextContent("4 Transactions"),
+			);
+		});
+
 		// AC-F03-56
 		test("with nothing selected, the panel shows check A's summary with 4 top payees", async () => {
 			docked();
@@ -3692,6 +3736,9 @@ describe("the panel and selection (BR-F03-70 to BR-F03-73, D-554)", () => {
 
 					expect(await within(panel()).findByText(reason)).toBeVisible();
 					expect(reads).toHaveLength(1);
+					// Enter is the list's own key, so it is pressed on the row too.
+					rowNamed(/^To Vacation/).focus();
+					await user.keyboard("{Enter}");
 					await user.keyboard("ed{Enter}{Delete}{Backspace}");
 					expect(screen.queryByRole("dialog")).toBeNull();
 					expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -4346,5 +4393,62 @@ describe("the panel and selection (BR-F03-70 to BR-F03-73, D-554)", () => {
 				await screen.findByRole("dialog", { name: "Edit Transaction" }),
 			).toBeInTheDocument();
 		});
+	});
+});
+
+describe("what the page hands to its parts", () => {
+	const VIEW = {
+		id: idOf(501),
+		name: "Food in October",
+		filter: { from: "2026-10-01", to: "2026-10-31", cat: ["food"] },
+		sort: "date",
+		dir: "desc",
+		group: "day",
+		version: 1,
+		createdAt: "2026-11-01T06:30:00.000Z",
+		updatedAt: "2026-11-01T06:30:00.000Z",
+	};
+
+	test("a view saved from the page is the one the URL then names", async () => {
+		const { calls, user } = renderPage(CHECK_B);
+		await grid();
+		// The list holds the view from the moment it is saved.
+		const saved: object[] = [];
+		route(network, "get", "/api/transaction-views", () =>
+			ok({ items: saved, currency: "INR" }),
+		);
+		route(network, "post", "/api/transaction-views", ({ body }) => {
+			saved.push({ ...VIEW, ...(body as object) });
+			return ok({ ...saved[0], currency: "INR" }, 201);
+		});
+		await user.click(
+			await screen.findByRole("button", { name: "Save as view" }),
+		);
+		await waitFor(() => expect(saved).toHaveLength(1));
+		const { id } = saved[0] as { id: string };
+		await waitFor(() => expect(calls.at(-1)?.href).toContain(`view=${id}`));
+	});
+
+	test("offline, the saved views cannot be changed", async () => {
+		renderPage(CHECK_B);
+		await grid();
+		const save = await screen.findByRole("button", { name: "Save as view" });
+		expect(save).not.toHaveAttribute("aria-disabled", "true");
+		goOffline();
+		await waitFor(() => expect(save).toHaveAttribute("aria-disabled", "true"));
+	});
+
+	test("Custom range starts the week on the profile's day and says how many match", async () => {
+		const { user } = renderPage("?from=2026-10-05&to=2026-10-20&cat=food");
+		await grid();
+		await user.click(screen.getByRole("button", { name: /^Date/ }));
+		const dialog = await screen.findByRole("dialog", { name: "Date" });
+		// India's own week starts on Sunday, so Monday can only come from the profile.
+		expect(
+			within(dialog)
+				.getAllByRole("grid", { hidden: true })[0]!
+				.querySelector("th"),
+		).toHaveTextContent(/^M/);
+		expect(within(dialog).getByText("16 days · 4 Transactions")).toBeVisible();
 	});
 });

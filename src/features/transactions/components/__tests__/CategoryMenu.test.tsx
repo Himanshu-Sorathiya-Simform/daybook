@@ -202,3 +202,14 @@ describe("className", () => {
 		expect(trigger()).toHaveClass("inline-flex", "ms-auto");
 	});
 });
+
+test("the two headings are for the eye, and no place is held for counts not asked for", async () => {
+	const { user } = renderMenu();
+	const dialog = await open(user);
+	expect(
+		[...dialog.querySelectorAll("p[aria-hidden='true']")].map(
+			(each) => each.textContent,
+		),
+	).toEqual(["Expense", "Income"]);
+	expect(dialog.querySelector(".bg-track")).toBeNull();
+});

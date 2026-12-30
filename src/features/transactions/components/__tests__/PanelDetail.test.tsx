@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite
 import { renderInApp } from "@/components/app/__tests__/helpers";
 import { ok, refuse, route } from "../../hooks/__tests__/helpers";
 import type { LabelLocale } from "@/lib/transactions/labels";
+import { useTransactionShortcuts } from "../../hooks/useTransactionShortcuts";
 import { goalRow, row, VACATION } from "../../lib/__tests__/fixtures";
 import type { PayeeHistoryAnswer, TransactionAnswer } from "../../lib/types";
 import { PanelDetail } from "../PanelDetail";
@@ -420,5 +421,70 @@ describe("PanelDetail (BR-F03-72)", () => {
 		renderDetail(row({ type: "refund", category: "shopping" }));
 
 		expect(screen.getByText("+₹640.00")).toBeInTheDocument();
+	});
+});
+
+describe("its looks and keys", () => {
+	test("the row's own payee and category make a large avatar", () => {
+		const { container } = renderDetail(
+			row({ payee: "Acme Corp", category: "salary" }),
+		);
+		const avatar = container.querySelector(".size-11")!;
+		expect(avatar.querySelector("[data-initials='AC']")).not.toBeNull();
+		expect(avatar.getAttribute("style")).toContain("var(--cat-salary)");
+	});
+
+	test("a description is a small line, and without one no empty line is left", () => {
+		const { unmount } = renderDetail(row({ description: "Weekly shop" }));
+		expect(screen.getByText("Weekly shop")).toHaveClass("text-caption");
+		unmount();
+		renderDetail(row({ description: null }));
+		expect(
+			screen.getByText("Swiggy").parentElement!.querySelectorAll("p"),
+		).toHaveLength(1);
+	});
+
+	test("the amount is the readout, green for money in, in the user's grouping", () => {
+		const { container } = renderDetail(
+			row({ type: "income", category: "salary", amountMinor: 12345678 }),
+		);
+		const figure = container.querySelector(".text-readout")!;
+		expect(figure).toHaveTextContent("1,23,456");
+		expect(figure.closest(".text-pos")).toHaveTextContent("+₹1,23,456.78");
+	});
+
+	test("Close is small and plain; Duplicate is outlined and Delete is red", () => {
+		renderDetail();
+		expect(screen.getByRole("button", { name: "Close details" })).toHaveClass(
+			"size-8",
+			"bg-transparent",
+		);
+		expect(screen.getByRole("button", { name: "Duplicate" })).toHaveClass(
+			"border-line-strong",
+		);
+		expect(screen.getByRole("button", { name: "Delete" })).toHaveClass(
+			"text-neg",
+		);
+	});
+
+	test("each action says its key, while the page listens to it", () => {
+		function Keys() {
+			useTransactionShortcuts({
+				actionable: true,
+				canClear: true,
+				onEdit: vi.fn(),
+				onDuplicate: vi.fn(),
+				onRemove: vi.fn(),
+				onClear: vi.fn(),
+			});
+			return null;
+		}
+		renderDetail();
+		renderInApp(<Keys />);
+		const key = (name: string) =>
+			screen.getByRole("button", { name }).getAttribute("aria-keyshortcuts");
+		expect(key("Edit")).toBe("E");
+		expect(key("Duplicate")).toBe("D");
+		expect(key("Delete")).toMatch(/Delete|Backspace/);
 	});
 });

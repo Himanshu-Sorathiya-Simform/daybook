@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
 	deleteViewTitle,
 	editWindowMessage,
+	FILTER_TEXT,
 	TRANSACTIONS_TEXT,
 	VIEW_TEXT,
 } from "../messages";
@@ -50,5 +51,19 @@ describe("VIEW_TEXT (F03 section 8, BR-F03-66 to BR-F03-69)", () => {
 describe("deleteViewTitle (BR-F03-69)", () => {
 	test("names the view in curly quotes", () => {
 		expect(deleteViewTitle("Food last month")).toBe("Delete “Food last month”?");
+	});
+});
+
+describe("FILTER_TEXT (F03 section 8, BR-F03-37 to BR-F03-39)", () => {
+	test.each([
+		["searchTooShort", "Type at least 3 characters, or an amount."],
+		["searchCharacters", "Remove unsupported characters."],
+		["searchOffline", "Search needs a connection"],
+		["categoryNote", "Category filters hide Goal Transactions."],
+		["fromAfterTo", "Choose a From date on or before To."],
+		["minAboveMax", "Choose a Min at or below Max."],
+		["noMatches", "No matches"],
+	] as const)("%s reads as the spec says", (key, text) => {
+		expect(FILTER_TEXT[key]).toBe(text);
 	});
 });

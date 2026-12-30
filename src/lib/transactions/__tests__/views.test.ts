@@ -5,6 +5,7 @@ import type { ListParams, TransactionFilter } from "@/lib/transactions/url";
 import {
 	ALL_TRANSACTIONS,
 	VIEW_LIMIT,
+	VIEW_MESSAGES,
 	fromViewFilter,
 	isEdited,
 	toViewFilter,
@@ -705,4 +706,61 @@ describe("viewName (BR-F03-67)", () => {
 		expect(viewName(labels, [])).toBe("a".repeat(38));
 		expect(viewName(labels, ["a".repeat(38)])).toBe(`${"a".repeat(38)} 2`);
 	});
+});
+
+describe("a view's filter holds only what is set", () => {
+	const stored = (filter: object) =>
+		viewCreateSchema("INR").parse({ ...FOOD_LAST_MONTH, filter }).filter;
+
+	test("read from a body", () => {
+		expect(stored({})).toStrictEqual({});
+		expect(stored({ cat: ["food"] })).toStrictEqual({ cat: ["food"] });
+		expect(stored({ range: "last_month" })).toStrictEqual({
+			range: "last_month",
+		});
+		expect(stored({ from: "2026-10-05", to: "2026-10-20" })).toStrictEqual({
+			from: "2026-10-05",
+			to: "2026-10-20",
+		});
+	});
+
+	test("made from the URL, and turned back into it", () => {
+		expect(toViewFilter({}, GOLDEN_TODAY)).toStrictEqual({});
+		expect(toViewFilter({ cat: ["food"] }, GOLDEN_TODAY)).toStrictEqual({
+			cat: ["food"],
+		});
+		expect(fromViewFilter({}, GOLDEN_TODAY)).toStrictEqual({});
+		expect(fromViewFilter({ cat: ["food"] }, GOLDEN_TODAY)).toStrictEqual({
+			cat: ["food"],
+		});
+	});
+});
+
+test("a preset with only one date beside it is told to send one or the other", () => {
+	for (const dates of [{ from: "2026-10-01" }, { to: "2026-10-31" }]) {
+		expect(
+			errors(viewCreateSchema("INR"), {
+				...FOOD_LAST_MONTH,
+				filter: { range: "last_month", ...dates },
+			}),
+		).toEqual({ "filter.range": "Send a preset or dates, not both." });
+	}
+});
+
+test("the view limit names the limit itself", () => {
+	expect(VIEW_MESSAGES.limit).toBe(
+		`You have ${VIEW_LIMIT} views. Delete one to save another.`,
+	);
+});
+
+test("a chip of nothing but a comma leaves no name, so it is My view", () => {
+	expect(viewName([","], [])).toBe("My view");
+	expect(viewName([", ,"], [])).toBe("My view");
+});
+
+test("one date without the other is no range, stored or read back", () => {
+	for (const half of [{ from: "2026-10-05" }, { to: "2026-10-05" }]) {
+		expect(toViewFilter(half, GOLDEN_TODAY)).toStrictEqual({});
+		expect(fromViewFilter(half, GOLDEN_TODAY)).toStrictEqual({});
+	}
 });

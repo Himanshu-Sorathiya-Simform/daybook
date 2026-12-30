@@ -485,3 +485,28 @@ describe("className", () => {
 		expect(trigger()).toHaveClass("inline-flex", "ms-auto");
 	});
 });
+
+describe("what the menu hands to its parts", () => {
+	test("the choices are a group named Date, with no place held for counts not asked for", async () => {
+		const { user } = renderMenu();
+		const dialog = await open(user);
+		expect(
+			within(dialog).getByRole("radiogroup", { name: "Date" }),
+		).toBeVisible();
+		expect(dialog.querySelector(".bg-track")).toBeNull();
+	});
+
+	test("the calendar takes the week's start from the profile, not the language", async () => {
+		const { user } = renderMenu({
+			firstDayOfWeek: "saturday",
+			filter: { from: "2026-10-05", to: "2026-10-20" },
+		});
+		await open(user);
+		expect(
+			screen.getAllByRole("columnheader", { hidden: true })[0],
+		).toHaveTextContent(/^S/);
+		expect(
+			screen.getAllByRole("columnheader", { hidden: true })[2],
+		).toHaveTextContent(/^M/);
+	});
+});

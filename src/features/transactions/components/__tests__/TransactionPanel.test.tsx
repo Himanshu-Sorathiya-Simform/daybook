@@ -226,3 +226,49 @@ describe("TransactionPanel as a drawer (BR-F03-70)", () => {
 		).toBeInTheDocument();
 	});
 });
+
+describe("what the panel hands on", () => {
+	const CLOSE = ["size-8", "bg-transparent"];
+
+	test("the caller's classes go on the docked column", () => {
+		renderPanel({ className: "probe" });
+		expect(screen.getByRole("complementary")).toHaveClass("probe");
+	});
+
+	test("while a row loads or fails, Close is small and plain, and Retry small and outlined", () => {
+		const { unmount } = renderPanel({ selection: { state: "loading" } });
+		expect(screen.getByRole("button", { name: "Close details" })).toHaveClass(
+			...CLOSE,
+		);
+		unmount();
+		renderPanel({ selection: { state: "failed", onRetry: vi.fn() } });
+		expect(screen.getByRole("button", { name: "Close details" })).toHaveClass(
+			...CLOSE,
+		);
+		expect(screen.getByRole("button", { name: "Retry" })).toHaveClass(
+			"h-8",
+			"border-line-strong",
+		);
+	});
+
+	test("Delete hands over the row, and whether a key pressed it", async () => {
+		const { user, onDelete } = renderPanel({ selection: SHOWN });
+		await user.click(screen.getByRole("button", { name: "Delete" }));
+		expect(onDelete).toHaveBeenLastCalledWith(row(), false);
+		screen.getByRole("button", { name: "Delete" }).focus();
+		await user.keyboard("{Enter}");
+		expect(onDelete).toHaveBeenLastCalledWith(row(), true);
+	});
+
+	test("the payee's history waits for a connection the page has", async () => {
+		const { unmount } = renderPanel({ selection: SHOWN });
+		expect(
+			await screen.findByRole("region", {
+				name: "Swiggy in the last 3 months",
+			}),
+		).toBeVisible();
+		unmount();
+		renderPanel({ selection: SHOWN, isOnline: false });
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+});

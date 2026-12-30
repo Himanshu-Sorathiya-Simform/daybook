@@ -1,4 +1,5 @@
-import { act, render, screen } from "@testing-library/react";
+import { getHotkeyManager, HotkeysProvider } from "@tanstack/react-hotkeys";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -387,5 +388,84 @@ describe("offline (section 10)", () => {
 		await user.keyboard("/");
 
 		expect(box()).not.toHaveFocus();
+	});
+});
+
+describe("the box and the page's own search", () => {
+	test("typing waits 300 ms", () => {
+		expect(SEARCH_COMMIT_MS).toBe(300);
+	});
+
+	test("typing on after a commit keeps every letter", async () => {
+		const { user, onCommit } = renderBox();
+		await user.type(box(), "swig");
+		await wait(SEARCH_COMMIT_MS);
+		await user.type(box(), "gy");
+		expect(box()).toHaveValue("swiggy");
+		await wait(SEARCH_COMMIT_MS);
+		expect(onCommit).toHaveBeenLastCalledWith("swiggy");
+	});
+
+	test("typing on after a search set elsewhere keeps every letter", async () => {
+		const { user, setQ } = renderBox({ q: "uber" });
+		setQ("swig");
+		await user.type(box(), "gy");
+		expect(box()).toHaveValue("swiggy");
+	});
+
+	test("after Enter, a search removed elsewhere stays removed", async () => {
+		const { user, onCommit, setQ } = renderBox();
+		await user.type(box(), "swiggy{Enter}");
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith("swiggy");
+		setQ(undefined);
+		await wait(SEARCH_COMMIT_MS);
+		expect(onCommit).toHaveBeenCalledOnce();
+	});
+
+	test("a search replaced by spaces is dropped at once", async () => {
+		const { user, onCommit } = renderBox({ q: "uber" });
+		await user.tripleClick(box());
+		await user.keyboard(" ");
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(undefined);
+	});
+
+	test("a draft longer than the box takes says nothing", async () => {
+		const { onCommit } = renderBox();
+		fireEvent.change(box(), { target: { value: "a".repeat(101) } });
+		await wait(SEARCH_COMMIT_MS);
+		expect(onCommit).not.toHaveBeenCalled();
+		expect(message()).toHaveClass("sr-only");
+		expect(box()).not.toHaveAttribute("aria-describedby");
+	});
+
+	test("with single keys turned off, the box promises no key", () => {
+		render(
+			<HotkeysProvider suspendCharacterKeys>
+				<SearchBox
+					q={undefined}
+					onCommit={() => {}}
+					currency="INR"
+				/>
+			</HotkeysProvider>,
+		);
+		expect(box()).not.toHaveAttribute("aria-keyshortcuts");
+		expect(screen.queryByText("/")).toBeNull();
+	});
+
+	test("tells the page when a visit starts and ends", async () => {
+		const onFocusChange = vi.fn();
+		const { user } = renderBox({ onFocusChange });
+		await user.click(box());
+		await user.tab();
+		expect(onFocusChange.mock.calls).toEqual([[true], [false]]);
+	});
+
+	test("its key is listed as Search Transactions, under Transactions", () => {
+		renderBox();
+		expect(
+			[...getHotkeyManager().registrations.state.values()].map(
+				({ options }) => [options.meta?.name, options.meta?.group],
+			),
+		).toEqual([["Search Transactions", "Transactions"]]);
 	});
 });

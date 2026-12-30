@@ -1,4 +1,11 @@
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -26,6 +33,7 @@ import { isUuidV7 } from "@/lib/ids";
 import { ok, refuse, route } from "../../hooks/__tests__/helpers";
 import {
 	type RestoredAnswer,
+	useDeleteDialogOpen,
 	useDeletedRows,
 	useRestoredAnswer,
 	useTransactionDeletes,
@@ -724,5 +732,175 @@ describe("the page's answer", () => {
 		expect(() => renderInApp(<Lost />)).toThrow(
 			"useTransactionDeletes needs the TransactionDeletesHost above it.",
 		);
+	});
+});
+
+describe("a row that came back, and dialogs over the page", () => {
+	const failed = () => refuse(500, "internal_error");
+	const current = (each: TransactionAnswer) => ({ ...each, version: 9 });
+	const conflictOf = (each: TransactionAnswer) => () =>
+		refuse(409, "version_conflict", { details: { current: current(each) } });
+
+	test("a row brought back by Undo can be deleted again", async () => {
+		const { user } = renderHost();
+		await confirmDelete(user, "Swiggy");
+		await user.click(await screen.findByRole("button", { name: "Undo" }));
+		await waitFor(() => expect(deletedIds()).toBe(""));
+		await confirmDelete(user, "Swiggy");
+		expect(deletedIds()).toBe(SWIGGY.id);
+	});
+
+	test("a row brought back by a refusal can be deleted again, and the refusal shows as an error", async () => {
+		deletes(SWIGGY.id, failed);
+		const { user } = renderHost();
+		await confirmDelete(user, "Swiggy");
+		endWindow();
+		const line = await screen.findByText(/^Couldn't delete/);
+		expect(
+			line.closest("[data-sonner-toast]")!.querySelector(".text-neg-soft"),
+		).not.toBeNull();
+		await confirmDelete(user, "Swiggy");
+		expect(deletedIds()).toBe(SWIGGY.id);
+	});
+
+	test("Undo pressed twice in one frame brings the row back once", async () => {
+		const restored = vi.fn();
+		const { user } = renderHost([SWIGGY], restored);
+		await confirmDelete(user, "Swiggy");
+		const undo = await screen.findByRole("button", { name: "Undo" });
+		act(() => {
+			fireEvent.click(undo);
+			fireEvent.click(undo);
+		});
+		expect(restored).toHaveBeenCalledExactlyOnceWith(SWIGGY);
+	});
+
+	test("a signed-out answer shows no toast at all", async () => {
+		deletes(SWIGGY.id, () => refuse(401, "unauthenticated"));
+		const { user } = renderHost();
+		await confirmDelete(user, "Swiggy");
+		endWindow();
+		await waitFor(() => expect(deletedIds()).toBe(""));
+		await waitFor(() =>
+			expect(screen.queryByText("Transaction deleted.")).toBeNull(),
+		);
+		expect(document.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
+	});
+
+	test("closing the tab takes its toast away, since Undo could do nothing", async () => {
+		const { user } = renderHost();
+		await confirmDelete(user, "Swiggy");
+		expect(await screen.findByText("Transaction deleted.")).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Close tab" }));
+		await waitFor(() =>
+			expect(screen.queryByText("Transaction deleted.")).toBeNull(),
+		);
+	});
+
+	test("two rows that both changed elsewhere are asked about one after the other", async () => {
+		deletes(SWIGGY.id, conflictOf(SWIGGY));
+		deletes(ZOMATO.id, conflictOf(ZOMATO));
+		const { user } = renderHost([SWIGGY, ZOMATO]);
+		await confirmDelete(user, "Swiggy");
+		await confirmDelete(user, "Zomato");
+		endWindow();
+		for (let left = 2; left > 0; left--) {
+			const view = await conflict();
+			await waitFor(() =>
+				expect(deletedIds()?.split(",").filter(Boolean)).toHaveLength(left),
+			);
+			await user.click(within(view).getByRole("button", { name: "Keep it" }));
+			await waitFor(() =>
+				expect(deletedIds()?.split(",").filter(Boolean)).toHaveLength(
+					left - 1,
+				),
+			);
+		}
+	});
+
+	test("Keep it on a charge refreshes Subscriptions", async () => {
+		const charge = row({
+			id: idOf(16),
+			payee: "Netflix",
+			source: "subscription",
+			dueOn: "2026-10-05",
+		});
+		deletes(charge.id, conflictOf(charge));
+		const { user, queryClient } = renderHost([charge]);
+		const names = [QUERY_ROOTS.subscriptions, "list"];
+		queryClient.setQueryData(names, { seeded: true });
+		await confirmDelete(user, "Netflix");
+		endWindow();
+		const view = await conflict();
+		expect(queryClient.getQueryState(names)?.isInvalidated).toBe(false);
+		await user.click(within(view).getByRole("button", { name: "Keep it" }));
+		await waitFor(() =>
+			expect(queryClient.getQueryState(names)?.isInvalidated).toBe(true),
+		);
+	});
+
+	test("the page knows while the confirm or the conflict view is open", async () => {
+		function Open() {
+			return <p data-testid="open">{String(useDeleteDialogOpen())}</p>;
+		}
+		const open = () => screen.getByTestId("open").textContent;
+		deletes(SWIGGY.id, conflictOf(SWIGGY));
+		renderInApp(
+			<TransactionDeletesHost profile={GOLDEN_BLOCK}>
+				<Page rows={[SWIGGY]} />
+				<Open />
+			</TransactionDeletesHost>,
+		);
+		const user = userEvent.setup({
+			advanceTimers: vi.advanceTimersByTime.bind(vi),
+		});
+		expect(open()).toBe("false");
+		await user.click(screen.getByRole("button", { name: "Delete Swiggy" }));
+		const confirm = await confirmView();
+		expect(open()).toBe("true");
+		await user.click(within(confirm).getByRole("button", { name: "Delete" }));
+		await waitFor(() => expect(open()).toBe("false"));
+		endWindow();
+		const view = await conflict();
+		expect(open()).toBe("true");
+		await user.click(within(view).getByRole("button", { name: "Keep it" }));
+		await waitFor(() => expect(open()).toBe("false"));
+	});
+
+	test("a page that stops answering leaves a newer one in place", async () => {
+		const older = vi.fn();
+		const newer = vi.fn();
+		function Pages() {
+			const [on, setOn] = useState(true);
+			return (
+				<>
+					{on && <Answer answer={older} />}
+					<Answer answer={newer} />
+					<button
+						type="button"
+						onClick={() => setOn(false)}
+					>
+						Drop older
+					</button>
+				</>
+			);
+		}
+		renderInApp(
+			<>
+				<TransactionDeletesHost profile={GOLDEN_BLOCK}>
+					<Page rows={[SWIGGY]} />
+					<Pages />
+				</TransactionDeletesHost>
+				<Toaster />
+			</>,
+		);
+		const user = userEvent.setup({
+			advanceTimers: vi.advanceTimersByTime.bind(vi),
+		});
+		await user.click(screen.getByRole("button", { name: "Drop older" }));
+		await confirmDelete(user, "Swiggy");
+		await user.click(await screen.findByRole("button", { name: "Undo" }));
+		expect(newer).toHaveBeenCalledExactlyOnceWith(SWIGGY);
+		expect(older).not.toHaveBeenCalled();
 	});
 });

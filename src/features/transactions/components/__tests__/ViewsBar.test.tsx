@@ -1518,3 +1518,131 @@ describe("Delete (BR-F03-69)", () => {
 		expect(deletes).toHaveLength(1);
 	});
 });
+
+describe("its looks, and what waits while a view is written", () => {
+	/** An answer held until `release`. */
+	function hold() {
+		let release: () => void = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		return { held, release: () => release() };
+	}
+
+	test("Save as view is a small outlined button and Revert a small quiet one, with no note named", async () => {
+		renderBar("?cat=food");
+		await loaded();
+		expect(button("Save as view")).toHaveClass("h-8", "border-line-strong");
+		expect(button("Save as view")).not.toHaveAttribute("aria-describedby");
+		expect(button("Revert")).toHaveClass("h-8", "bg-transparent", "text-accent");
+	});
+
+	test("the menu is an icon alone, and its Delete is red", async () => {
+		const { user } = renderBar(`?${CHECK_B}&view=${FOOD.id}`);
+		await loaded();
+		expect(button("View options")).toHaveClass("size-8");
+		expect(within(button("View options")).getByText("View options")).toHaveClass(
+			"sr-only",
+		);
+		const menu = await openMenu(user);
+		expect(within(menu).getByRole("menuitem", { name: "Delete" })).toHaveClass(
+			"text-neg",
+		);
+		expect(within(menu).getByRole("menuitem", { name: "Rename" })).toHaveClass(
+			"text-ink",
+		);
+	});
+
+	test("while a view is saved, Save spins and Revert waits", async () => {
+		const { store, user } = renderBar("?cat=food");
+		await loaded();
+		const { held, release } = hold();
+		const save = accept(store);
+		route(network, "post", "/api/transaction-views", async (request) => {
+			await held;
+			return save(request);
+		});
+		await user.click(button("Save as view"));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("button", { name: /Save as view/ }),
+			).toHaveAttribute("data-pending", "true"),
+		);
+		expect(button("Revert")).toHaveAttribute("aria-disabled", "true");
+		release();
+		await screen.findByText("Saved as a new view.");
+	});
+
+	test("two presses of Update view say so once, and only once it is saved", async () => {
+		const { store } = renderBar(`?${CHECK_B}&type=expense&view=${FOOD.id}`);
+		await loaded();
+		const { held, release } = hold();
+		const patch = patched(store, FOOD.id);
+		const edits = route(
+			network,
+			"patch",
+			`/api/transaction-views/${FOOD.id}`,
+			async (request) => {
+				await held;
+				return patch(request);
+			},
+		);
+		const press = button("Update view");
+		act(() => {
+			fireEvent.click(press);
+			fireEvent.click(press);
+		});
+		await waitFor(() => expect(edits).toHaveLength(1));
+		await act(async () => {});
+		expect(screen.queryByText("View updated.")).toBeNull();
+		expect(button("Revert")).toHaveAttribute("aria-disabled", "true");
+		release();
+		expect(await screen.findAllByText("View updated.")).toHaveLength(1);
+	});
+
+	test("two presses of Delete keep the question open until the view is gone", async () => {
+		const { store, user } = renderBar(`?${CHECK_B}&view=${FOOD.id}`);
+		await loaded();
+		const { held, release } = hold();
+		const sent = route(
+			network,
+			"delete",
+			`/api/transaction-views/${FOOD.id}`,
+			async () => {
+				await held;
+				store.items.splice(0, 1);
+				return new HttpResponse(null, { status: 204 });
+			},
+		);
+		const menu = await openMenu(user);
+		await user.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+		const press = within(await screen.findByRole("alertdialog")).getByRole(
+			"button",
+			{ name: "Delete" },
+		);
+		act(() => {
+			fireEvent.click(press);
+			fireEvent.click(press);
+		});
+		await waitFor(() => expect(sent).toHaveLength(1));
+		await act(async () => {});
+		expect(screen.queryByText("View deleted.")).toBeNull();
+		expect(screen.getByTestId("dialog")).toHaveTextContent("delete");
+		release();
+		expect(await screen.findAllByText("View deleted.")).toHaveLength(1);
+		expect(screen.getByTestId("dialog")).toHaveTextContent("none");
+	});
+
+	test("a failed write shows as an error", async () => {
+		const { user } = renderBar("?cat=food");
+		await loaded();
+		route(network, "post", "/api/transaction-views", () =>
+			refuse(500, "internal_error"),
+		);
+		await user.click(button("Save as view"));
+		const line = await screen.findByText("Your change wasn't saved. Try again.");
+		expect(
+			line.closest("[data-sonner-toast]")!.querySelector(".text-neg-soft"),
+		).not.toBeNull();
+	});
+});

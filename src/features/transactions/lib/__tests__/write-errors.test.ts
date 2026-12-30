@@ -608,3 +608,62 @@ describe("readViewError (AC-F03-55)", () => {
 		expect(() => readViewError(new RangeError("bug"))).toThrow("bug");
 	});
 });
+
+describe("an error that is no answer, whatever it carries", () => {
+	test.each(["network", "timeout"] as const)(
+		"%s says the change was not saved, never its own words",
+		(kind) => {
+			for (const status of [null, 400]) {
+				const error = new ApiRequestError(kind, {
+					status,
+					code: "x",
+					message: "Failed to fetch",
+				});
+				expect(readWriteError(error, EDIT)).toEqual({
+					kind: "form",
+					message: SAVE_FAILED,
+				});
+				expect(readViewError(error)).toEqual({
+					kind: "form",
+					message: SAVE_FAILED,
+				});
+				expect(readDeleteError(error)).toEqual({
+					kind: "refused",
+					message: DELETE_FAILED,
+				});
+			}
+		},
+	);
+
+	test("an answer without a status is read the same way", () => {
+		const error = new ApiRequestError("http", {
+			status: null,
+			code: "x",
+			message: "Odd",
+		});
+		expect(readWriteError(error, EDIT)).toEqual({
+			kind: "form",
+			message: SAVE_FAILED,
+		});
+		expect(readViewError(error)).toEqual({ kind: "form", message: SAVE_FAILED });
+		expect(readDeleteError(error)).toEqual({
+			kind: "refused",
+			message: DELETE_FAILED,
+		});
+	});
+
+	test("only a version conflict is a conflict, though another refusal carries the row", () => {
+		const error = http(409, "goal_locked", {
+			message: "Vacation is locked.",
+			details: { current: row() },
+		});
+		expect(readWriteError(error, EDIT)).toEqual({
+			kind: "form",
+			message: "Vacation is locked.",
+		});
+		expect(readDeleteError(error)).toEqual({
+			kind: "refused",
+			message: "Vacation is locked.",
+		});
+	});
+});

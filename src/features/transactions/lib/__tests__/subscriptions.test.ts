@@ -6,6 +6,7 @@ import {
 	subscriptionChipLabel,
 	subscriptionHref,
 	subscriptionNamesOptions,
+	SUBSCRIPTIONS_PATH,
 } from "../subscriptions";
 
 describe("the shared Subscriptions key (STATE-5, D-541)", () => {
@@ -80,4 +81,8 @@ describe("subscriptionHref (BR-F03-16, BR-F05-21)", () => {
 	test("encodes the id", () => {
 		expect(subscriptionHref("a b&c")).toBe("/subscriptions?open=a%20b%26c");
 	});
+});
+
+test("the names are read from the Subscriptions list", () => {
+	expect(SUBSCRIPTIONS_PATH).toBe("/api/subscriptions");
 });
