@@ -6,6 +6,7 @@ import { Button } from "@/components/actions/Button";
 import { IconButton } from "@/components/actions/IconButton";
 import { Segmented } from "@/components/forms/Segmented";
 import { MonthPicker } from "@/components/navigation/MonthPicker";
+import { PAGE_ADD } from "@/hooks/useLostFocus";
 import { type Month, monthRange, shiftMonth } from "@/lib/budgets/months";
 import { formatMonth, monthLabel } from "@/lib/date-format";
 import type { BudgetsView } from "../lib/view";
@@ -86,6 +87,7 @@ export function BudgetsHeader({
 				className="max-md:hidden"
 			/>
 			<Button
+				{...PAGE_ADD}
 				icon={Plus}
 				variant="secondary"
 				onPress={onAdd}
@@ -94,6 +96,7 @@ export function BudgetsHeader({
 				{PAGE_TEXT.add}
 			</Button>
 			<IconButton
+				{...PAGE_ADD}
 				icon={Plus}
 				label={PAGE_TEXT.add}
 				size="lg"

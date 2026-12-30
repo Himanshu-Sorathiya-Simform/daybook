@@ -11,6 +11,7 @@ import { AppProviders } from "@/components/app/AppProviders";
 import {
 	media,
 	ok,
+	focusSettled,
 	refuse,
 	resetPageTest,
 	route,
@@ -121,13 +122,6 @@ function goOffline() {
 	});
 }
 
-/** Lets the page finish looking for lost focus after a dialog closed (`useLostFocus`), so that
- * look cannot place the focus for the step a test is about. */
-const focusSettled = () =>
-	act(async () => {
-		for (let frame = 0; frame < 10; frame++)
-			await new Promise((resolve) => requestAnimationFrame(resolve));
-	});
 const loading = () => screen.queryByRole("status", { name: "Loading Goals" });
 const rowOf = (name: string) =>
 	screen

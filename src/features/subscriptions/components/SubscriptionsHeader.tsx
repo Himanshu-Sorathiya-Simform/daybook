@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 
 import { Button } from "@/components/actions/Button";
 import { Segmented } from "@/components/forms/Segmented";
+import { PAGE_ADD } from "@/hooks/useLostFocus";
 import { choiceOf } from "@/lib/device-cookies";
 import { SUBSCRIPTION_VIEWS, type SubscriptionsView } from "../lib/view";
 import { PAGE_TEXT } from "../lib/messages";
@@ -55,6 +56,7 @@ export function SubscriptionsHeader({
 				/>
 			)}
 			<Button
+				{...PAGE_ADD}
 				icon={Plus}
 				onPress={onAdd}
 				className="max-md:w-11 max-md:justify-center max-md:px-0"

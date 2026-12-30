@@ -6,6 +6,14 @@ import { Banner } from "@/components/feedback/Banner";
 export const INVALID_LINK_TEXT =
 	"Some filters in this link weren't valid and were removed.";
 
+/** The page's title takes the focus, since Dismiss goes with the notice (NFR-13, D-716). */
+function focusTitle() {
+	const title = document.querySelector("h1");
+	if (title === null) return;
+	title.tabIndex = -1;
+	title.focus();
+}
+
 export type InvalidLinkNoticeProps = { onDismiss: () => void };
 
 /** The notice under a page's header after it dropped the invalid parts of a link (FIL-5):
@@ -17,7 +25,10 @@ export function InvalidLinkNotice({ onDismiss }: Readonly<InvalidLinkNoticeProps
 			kind="info"
 			action="Dismiss"
 			className="rounded-section border"
-			onAction={onDismiss}
+			onAction={() => {
+				focusTitle();
+				onDismiss();
+			}}
 		>
 			{INVALID_LINK_TEXT}
 		</Banner>

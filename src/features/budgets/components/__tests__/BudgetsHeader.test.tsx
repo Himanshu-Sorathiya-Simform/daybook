@@ -27,6 +27,13 @@ function renderHeader(props: Partial<BudgetsHeaderProps> = {}) {
 }
 
 describe("BudgetsHeader (BR-F04-14)", () => {
+	// AC-F04-35: only one shows at a width, and that one takes the focus the page lost.
+	test("both Add a Budget buttons can take a lost focus", () => {
+		renderHeader();
+		for (const add of screen.getAllByRole("button", { name: "Add a Budget" }))
+			expect(add).toHaveAttribute("data-page-add");
+	});
+
 	test("in order: the title, the month control, List or Table, then Add a Budget", () => {
 		renderHeader();
 		const order = [

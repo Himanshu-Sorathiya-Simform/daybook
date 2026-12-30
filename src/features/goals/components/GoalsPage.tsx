@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/feedback/EmptyState";
 import { UndoNotice } from "@/components/feedback/UndoNotice";
 import { Section } from "@/components/surfaces/Section";
 import { useDocked } from "@/hooks/useDocked";
+import { pageAddButtons, rowSelector, useLostFocus } from "@/hooks/useLostFocus";
 import { useGoals } from "@/hooks/useGoals";
 import { useLinkParam } from "@/hooks/useLinkParam";
 import { useOnline } from "@/hooks/useOnline";
@@ -24,7 +25,6 @@ import { pageShape } from "@/lib/page-shape";
 import { useGoalNotice } from "../hooks/useGoalNotice";
 import { useGoalSelection } from "../hooks/useGoalSelection";
 import { useGoalShortcuts } from "../hooks/useGoalShortcuts";
-import { useLostFocus } from "../hooks/useLostFocus";
 import { useReopenGoal } from "../hooks/useReopenGoal";
 import type { GoalPreset } from "../lib/ideas";
 import { isAtLimit } from "../lib/limit";
@@ -145,9 +145,7 @@ export function GoalsPage({
 			setOpen((was) => ({ ...was, [goal.state]: true }));
 	});
 	const focusRow = (id: string) =>
-		column.current
-			?.querySelector<HTMLElement>(`[data-key="${CSS.escape(id)}"]`)
-			?.focus();
+		column.current?.querySelector<HTMLElement>(rowSelector(id))?.focus();
 	/** Selects a row that was pressed or reached. It takes the focus first: a mouse press
 	 * selects before it focuses, and the drawer gives focus back to what had it on opening. */
 	const select = (id: string | null) => {
@@ -173,7 +171,7 @@ export function GoalsPage({
 		anchor.current =
 			pressed instanceof HTMLElement && pressed !== document.body ?
 				pressed
-			:	(column.current?.querySelector<HTMLElement>("[data-add-goal]") ?? null);
+			:	(pageAddButtons(column.current)[0] ?? null);
 		setLimit({ reopen });
 	};
 	const chooseGoals = (goal: GoalItem | null) =>
@@ -250,13 +248,16 @@ export function GoalsPage({
 		/>
 	);
 	const noticeAbove = isInPanel ? null : noticeNode;
-	useLostFocus(
-		column,
-		`${dialog !== null} ${over !== null} ${limit !== null} ${notice?.id ?? 0} ${notice?.failure ?? ""}`,
-		// With no Goal of its own, Share out and Delete leave the focus to New Goal.
+	// With no Goal of its own, Share out and Delete leave the focus to New Goal.
+	const about =
 		notice && notice.goalId === null ?
 			""
-		:	(notice?.goalId ?? dialog?.goal?.id ?? null),
+		:	(notice?.goalId ?? dialog?.goal?.id ?? null);
+	const lostRow = about === null ? null : rowSelector(about);
+	useLostFocus(
+		column,
+		`${dialog !== null} ${over !== null} ${limit !== null} ${notice?.id} ${notice?.failure}`,
+		lostRow,
 		dialog?.kind === "form" ? anchor : null,
 	);
 

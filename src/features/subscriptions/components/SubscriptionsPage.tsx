@@ -2,13 +2,14 @@
 
 import type { SortingState } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { UndoNotice } from "@/components/feedback/UndoNotice";
 import { showToast } from "@/components/feedback/showToast";
 import { Section } from "@/components/surfaces/Section";
 import { useDocked } from "@/hooks/useDocked";
+import { rowSelector, useLostFocus } from "@/hooks/useLostFocus";
 import { useWideWindow } from "@/hooks/useWideWindow";
 import { useOnline } from "@/hooks/useOnline";
 import { arrowsFor } from "@/hooks/useRowArrows";
@@ -235,6 +236,12 @@ export function SubscriptionsPage({
 
 	// A dialog, or the conflict view of a refused write, takes the keys: the page behind rests.
 	const covered = dialog !== null || notices.conflict !== null;
+	const column = useRef<HTMLDivElement>(null);
+	useLostFocus(
+		column,
+		`${covered} ${notice?.id} ${notice?.failure}`,
+		notice && rowSelector(notice.subscriptionId),
+	);
 	useSubscriptionShortcuts({
 		item: list?.items.find((each) => each.id === selected) ?? null,
 		covered,
@@ -316,7 +323,10 @@ export function SubscriptionsPage({
 				className,
 			)}
 		>
-			<div className="flex min-w-0 flex-col gap-4">
+			<div
+				ref={column}
+				className="flex min-w-0 flex-col gap-4"
+			>
 				<SubscriptionsHeader
 					asOf={asOfText(online, query.dataUpdatedAt, locale)}
 					view={view}

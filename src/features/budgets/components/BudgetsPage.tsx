@@ -1,12 +1,13 @@
 "use client";
 
 import type { SortingState } from "@tanstack/react-table";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { InvalidLinkNotice } from "@/components/feedback/InvalidLinkNotice";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Section } from "@/components/surfaces/Section";
 import { useDocked } from "@/hooks/useDocked";
+import { useLostFocus } from "@/hooks/useLostFocus";
 import { useWideWindow } from "@/hooks/useWideWindow";
 import { useOnline } from "@/hooks/useOnline";
 import type { ExpenseCategory } from "@/lib/budgets/model";
@@ -181,6 +182,13 @@ export function BudgetsPage({
 				onDismiss={notices.dismiss}
 			/>
 		);
+	// A category has one row in the month, whatever its group: its id ends in the category.
+	const column = useRef<HTMLDivElement>(null);
+	useLostFocus(
+		column,
+		`${isViewOpen} ${notice?.id} ${notice?.failure}`,
+		notice && `[role="row"][data-key$=":${notice.category}"]`,
+	);
 	// Remove is offered only on a Budget record in the month shown, so a press that finds none
 	// does nothing.
 	const removeMonthLimit = (category: ExpenseCategory, limitMonth: Month) => {
@@ -276,7 +284,10 @@ export function BudgetsPage({
 				className,
 			)}
 		>
-			<div className="flex min-w-0 flex-col gap-4">
+			<div
+				ref={column}
+				className="flex min-w-0 flex-col gap-4"
+			>
 				<BudgetsHeader
 					month={url.month}
 					current={current}

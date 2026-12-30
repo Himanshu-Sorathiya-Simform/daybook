@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 
 import { Button } from "@/components/actions/Button";
 import { Segmented } from "@/components/forms/Segmented";
+import { PAGE_ADD } from "@/hooks/useLostFocus";
 import { choiceOf } from "@/lib/device-cookies";
 import { PAGE_TEXT } from "../lib/messages";
 import { GOAL_VIEWS, type GoalsView } from "../lib/view";
@@ -58,7 +59,7 @@ export function GoalsHeader({
 				<Button
 					icon={Plus}
 					onPress={onAdd}
-					data-add-goal=""
+					{...PAGE_ADD}
 					className="max-md:w-11 max-md:justify-center max-md:px-0"
 				>
 					{/* An icon alone below 768 px; the name stays for screen readers. */}
