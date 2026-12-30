@@ -1,4 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
@@ -248,4 +255,101 @@ describe("RenameDialog (BR-F03-69, BR-F08-28)", () => {
 		);
 		expect(screen.getByRole("dialog").closest(".probe")).not.toBeNull();
 	});
+});
+
+describe("the frame and the save", () => {
+	test("is a small dialog with a quiet Cancel", () => {
+		const { dialog } = show();
+		expect(dialog.parentElement).toHaveClass("max-w-120");
+		expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveClass(
+			"bg-page",
+			"border-line-strong",
+		);
+	});
+
+	test("the browser neither checks the form nor sends it", () => {
+		const { dialog } = show();
+		const form = within(dialog).getByRole("form", { name: "Rename view" });
+		expect(form).toHaveAttribute("novalidate");
+		expect(field(dialog)).toHaveAttribute("name", "name");
+		// `fireEvent` answers false when the default was prevented.
+		expect(fireEvent.submit(form)).toBe(false);
+	});
+
+	test("two presses in the same frame save once, and the second closes nothing", async () => {
+		let finish: () => void = () => {};
+		const onSave = vi.fn(
+			() =>
+				new Promise<void>((resolve) => {
+					finish = resolve;
+				}),
+		);
+		const { dialog, onClose, user } = show({ onSave });
+		await user.clear(field(dialog));
+		await user.type(field(dialog), "New");
+		const form = within(dialog).getByRole("form", { name: "Rename view" });
+		await act(async () => {
+			form.dispatchEvent(
+				new Event("submit", { bubbles: true, cancelable: true }),
+			);
+			form.dispatchEvent(
+				new Event("submit", { bubbles: true, cancelable: true }),
+			);
+		});
+		await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		expect(onClose).not.toHaveBeenCalled();
+		finish();
+		await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+	});
+
+	test("Save shows it is saving", async () => {
+		let finish: () => void = () => {};
+		const { dialog, user } = show({
+			onSave: () =>
+				new Promise<void>((resolve) => {
+					finish = resolve;
+				}),
+		});
+		await user.type(field(dialog), "er");
+		await user.click(save(dialog));
+		await waitFor(() =>
+			expect(
+				within(dialog)
+					.getByRole("button", { name: /Save/ })
+					.querySelector(".animate-spin"),
+			).not.toBeNull(),
+		);
+		finish();
+	});
+
+	test.each([
+		[{ field: "That name is taken." }, "That name is taken."],
+		[{ alert: "Could not save." }, "Could not save."],
+	])(
+		"saving again takes the last refusal away at once (%o)",
+		async (refusal, message) => {
+			let finish: () => void = () => {};
+			const onSave = vi
+				.fn<RenameDialogProps["onSave"]>()
+				.mockResolvedValueOnce(refusal)
+				.mockImplementationOnce(
+					() =>
+						new Promise<void>((resolve) => {
+							finish = resolve;
+						}),
+				);
+			const { dialog, onClose, user } = show({ onSave });
+			await user.type(field(dialog), "er");
+			await user.click(save(dialog));
+			expect(await within(dialog).findByText(message)).toBeInTheDocument();
+			await user.click(save(dialog));
+			await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+			await waitFor(() =>
+				expect(within(dialog).queryByText(message)).toBeNull(),
+			);
+			finish();
+			await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+		},
+	);
 });

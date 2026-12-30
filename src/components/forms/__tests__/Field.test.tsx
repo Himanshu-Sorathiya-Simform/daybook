@@ -121,6 +121,12 @@ describe("hint and error", () => {
 		expect(screen.getByRole("textbox")).not.toHaveAccessibleDescription();
 	});
 
+	test("without a hint the control points at no description", () => {
+		const { container } = renderField();
+		expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-describedby");
+		expect(container.querySelector('[slot="description"]')).toBeNull();
+	});
+
 	test("shows the error instead of the hint when the field is invalid", () => {
 		renderField({ hint: "A hint.", error: "Too long." }, true);
 

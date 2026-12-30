@@ -158,4 +158,44 @@ describe("PillGroup", () => {
 		for (const radio of screen.getAllByRole("radio"))
 			expect(radio).not.toBeDisabled();
 	});
+
+	test("a pill is round and on one line, and tall enough to touch on phones", () => {
+		render(
+			<PillGroup
+				label="Saved views"
+				items={ITEMS}
+				selectedKey="a"
+				onSelect={() => {}}
+			/>,
+		);
+		for (const pill of screen.getAllByRole("radio")) {
+			expect(pill).toHaveClass(
+				"rounded-full",
+				"border",
+				"whitespace-nowrap",
+				"h-8",
+				"max-md:min-h-11",
+			);
+			expect(pill).toHaveClass("transition-colors", "duration-(--dur-fast)");
+		}
+	});
+
+	test("the selected pill is filled, the others are plain and disabled ones are dimmed", () => {
+		render(
+			<PillGroup
+				label="Saved views"
+				items={ITEMS}
+				selectedKey="a"
+				onSelect={() => {}}
+			/>,
+		);
+		for (const pill of screen.getAllByRole("radio")) {
+			expect(pill).toHaveClass("border-line-strong", "bg-page", "text-ink");
+			expect(pill).toHaveClass("selected:bg-ink", "selected:text-page");
+			expect(pill).toHaveClass(
+				"disabled:opacity-55",
+				"disabled:cursor-not-allowed",
+			);
+		}
+	});
 });

@@ -551,3 +551,9 @@ describe("popover", () => {
 		},
 	);
 });
+
+test("Done is a small button, so it stays quieter than the choices", async () => {
+	const { user } = renderPopover({ showDone: true });
+	const dialog = await open(user);
+	expect(within(dialog).getByRole("button", { name: "Done" })).toHaveClass("h-8");
+});

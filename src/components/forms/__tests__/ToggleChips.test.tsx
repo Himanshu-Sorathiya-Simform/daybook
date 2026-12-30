@@ -332,3 +332,16 @@ describe("a chip that cannot be chosen", () => {
 		expect(screen.getByRole("radio", { name: "Income" })).toBeEnabled();
 	});
 });
+
+test("a choice still counts when a value given is no longer among the options", async () => {
+	const { user, onChange } = renderChips({ value: ["gone", "expense"] });
+	await user.click(screen.getByRole("button", { name: "Income" }));
+	expect(onChange).toHaveBeenCalledExactlyOnceWith(["expense", "income"]);
+});
+
+test("a chosen chip's tick is a little heavier than its label", () => {
+	renderChips({ value: ["expense"] });
+	expect(
+		screen.getByRole("button", { name: "Expense" }).querySelector("svg"),
+	).toHaveAttribute("stroke-width", "2.5");
+});

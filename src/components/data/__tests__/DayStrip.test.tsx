@@ -81,7 +81,10 @@ describe("the group and its days (BR-F08-30)", () => {
 	});
 
 	test("an empty month draws a group and no buttons, without failing", () => {
-		renderStrip({ days: [], cap: null });
+		const { container } = renderStrip({ days: [], cap: null });
+		expect(container.querySelector<HTMLElement>(".bg-ink")?.style.width).toBe(
+			"100%",
+		);
 		expect(screen.getByRole("group")).toBeVisible();
 		expect(screen.queryAllByRole("button")).toHaveLength(0);
 	});
@@ -116,6 +119,41 @@ describe("the bars", () => {
 		expect(part(1, "bar")?.style.height).toBe("100%");
 		expect(part(7, "bar")?.style.height).toBe(`${(450000 / 1800000) * 100}%`);
 		expect(container.querySelectorAll('[data-part="cut"]')).toHaveLength(0);
+	});
+
+	test("the smallest amounts there are still fill the space", () => {
+		renderStrip({ days: [1, -1], cap: null });
+		expect(part(1, "bar")?.style.height).toBe("100%");
+		expect(part(2, "refund")?.style.height).toBe("100%");
+	});
+
+	test("everything drawn is hidden from screen readers, since each day's name says it", () => {
+		const { container } = renderStrip({ today: 20 });
+		const lines = container.querySelectorAll(".bg-ink, .bg-line");
+		expect(lines).toHaveLength(2);
+		for (const line of lines)
+			expect(line).toHaveAttribute("aria-hidden", "true");
+		for (const drawn of bar(1).children)
+			expect(drawn).toHaveAttribute("aria-hidden", "true");
+	});
+
+	test("a day never submits a form it is in", async () => {
+		const onSubmit = vi.fn((event: React.SubmitEvent) => event.preventDefault());
+		const onSelect = vi.fn();
+		render(
+			<form onSubmit={onSubmit}>
+				<DayStrip
+					days={[100]}
+					label="Daily spending"
+					dayName={(day) => `Day ${day}`}
+					cutLabel={() => ""}
+					onSelect={onSelect}
+				/>
+			</form>,
+		);
+		await userEvent.setup().click(screen.getByRole("button", { name: "Day 1" }));
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith(1);
+		expect(onSubmit).not.toHaveBeenCalled();
 	});
 
 	test("a lone day scales to itself", () => {

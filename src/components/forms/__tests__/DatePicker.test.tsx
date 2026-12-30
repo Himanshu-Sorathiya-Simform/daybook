@@ -5,6 +5,7 @@ import { I18nProvider } from "react-aria-components";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { DatePicker, type DatePickerProps } from "@/components/forms/DatePicker";
+import { giveBox } from "../../__tests__/box";
 
 // The golden clock (TST-3). React Aria reads the device clock for its own "Today" label, so
 // only `Date` is frozen; timers stay real for user-event.
@@ -678,4 +679,13 @@ test("autoFocus gives the button the focus when it first shows, closed", () => {
 test("without it the focus stays where it was", () => {
 	renderPicker();
 	expect(document.body).toHaveFocus();
+});
+
+test("the calendar sits 6px under the button and lines up with its left edge", async () => {
+	const { user } = renderPicker();
+	const button = screen.getByRole("button", { name: /^Date/ });
+	giveBox(button);
+	await user.click(button);
+	const dialog = await screen.findByRole("dialog", { name: "Choose a date" });
+	expect(dialog.parentElement).toHaveStyle({ left: "500px", top: "138px" });
 });

@@ -123,3 +123,20 @@ describe("PasswordInput", () => {
 		expect(onChange).toHaveBeenLastCalledWith("ab");
 	});
 });
+
+describe("the Show password button", () => {
+	test("is a small quiet button with an open eye, crossed out while the password shows", async () => {
+		const user = userEvent.setup();
+		render(<Controlled />);
+		const button = screen.getByRole("button", { name: "Show password" });
+		expect(button).toHaveClass("size-8", "border-transparent", "bg-transparent");
+		expect(button.querySelector("svg")).toHaveClass("lucide-eye");
+		expect(button.querySelector("svg")).not.toHaveClass("lucide-eye-off");
+		await user.click(button);
+		expect(
+			screen
+				.getByRole("button", { name: "Hide password" })
+				.querySelector("svg"),
+		).toHaveClass("lucide-eye-off");
+	});
+});

@@ -213,3 +213,55 @@ describe("closing", () => {
 		await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 	});
 });
+
+describe("look", () => {
+	test("Confirm leads, the dismiss button is quiet, and both wrap a long name", () => {
+		show();
+		expect(confirm()).toHaveClass("bg-accent", "text-on-accent");
+		expect(dismiss()).toHaveClass("bg-page", "border-line-strong");
+		for (const button of [confirm(), dismiss()])
+			expect(button).toHaveClass(
+				"whitespace-normal",
+				"wrap-anywhere",
+				"max-w-full",
+			);
+	});
+
+	test("Confirm takes the caller's variant, as for a delete", () => {
+		show({ confirmVariant: "danger" });
+		expect(confirm()).toHaveClass("text-neg", "border-neg");
+	});
+
+	test("is the usual width unless a size is given", () => {
+		const { update } = show();
+		expect(dialog().parentElement).toHaveClass("max-w-140");
+		update({ size: "lg" });
+		expect(dialog().parentElement).toHaveClass("max-w-160");
+	});
+});
+
+test("a submit does not reach a form the dialog was opened from", async () => {
+	const outer = vi.fn((event: React.SubmitEvent) => event.preventDefault());
+	const onConfirm = vi.fn();
+	render(
+		<form onSubmit={outer}>
+			<WriteDialog
+				title="Add money"
+				isOpen
+				onClose={() => {}}
+				isPending={false}
+				failure={null}
+				dismissLabel="Cancel"
+				confirmLabel="Add"
+				isReady
+				onConfirm={onConfirm}
+				offlineNote={NOTE}
+			>
+				<p>Fields</p>
+			</WriteDialog>
+		</form>,
+	);
+	await userEvent.setup().click(confirm());
+	expect(onConfirm).toHaveBeenCalledOnce();
+	expect(outer).not.toHaveBeenCalled();
+});

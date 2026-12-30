@@ -476,3 +476,24 @@ describe("moving between years", () => {
 		expect(month("November 2027")).toHaveClass("font-medium");
 	});
 });
+
+test("typing a month's first letters moves to it", async () => {
+	const user = userEvent.setup();
+	renderGrid();
+	await user.tab();
+	await user.tab();
+	await user.tab();
+	expect(month(/^October 2026/)).toHaveFocus();
+	await user.keyboard("mar");
+	expect(month(/^March 2026/)).toHaveFocus();
+});
+
+test("the year's arrows are small and quiet", () => {
+	renderGrid();
+	for (const name of ["Previous year", "Next year"])
+		expect(screen.getByRole("button", { name })).toHaveClass(
+			"size-8",
+			"border-transparent",
+			"bg-transparent",
+		);
+});

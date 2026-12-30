@@ -125,4 +125,16 @@ describe("FigureTable (D-117)", () => {
 		await userEvent.tab();
 		expect(region).toHaveFocus();
 	});
+
+	test("each heading says it heads its column", () => {
+		render(
+			<FigureTable
+				caption="x"
+				columns={["Month", "Income"]}
+				rows={[]}
+			/>,
+		);
+		for (const heading of screen.getAllByRole("columnheader"))
+			expect(heading).toHaveAttribute("scope", "col");
+	});
 });

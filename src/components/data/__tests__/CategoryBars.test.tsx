@@ -51,7 +51,8 @@ describe("CategoryBars (BR-F08-11, AC-F08-33)", () => {
 			/>,
 		);
 		const total = screen.getByText("Total").parentElement!;
-		expect(total).toHaveTextContent("₹31,168.00");
+		// The whole text, so a minus before it would not pass.
+		expect(within(total).getByText("₹31,168.00")).toBeInTheDocument();
 		expect(total).toHaveTextContent("100%");
 	});
 
@@ -228,5 +229,56 @@ describe("CategoryBars (BR-F08-11, AC-F08-33)", () => {
 			/>,
 		);
 		expect(container.firstElementChild).toHaveClass("mt-2");
+	});
+
+	test("the smallest amount alone fills the track, and is all of the total", () => {
+		render(
+			<CategoryBars
+				{...BASE}
+				items={[{ category: "food", minor: 1 }]}
+			/>,
+		);
+		expect(barOf("Food").style.width).toBe("100%");
+		expect(screen.getByRole("listitem")).toHaveTextContent("100.0%");
+		expect(screen.getByText("Total").parentElement).toHaveTextContent("100%");
+	});
+
+	test("a category of exactly zero draws no bar and has no share", () => {
+		render(
+			<CategoryBars
+				{...BASE}
+				items={[
+					{ category: "food", minor: 100 },
+					{ category: "shopping", minor: 0 },
+				]}
+			/>,
+		);
+		expect(barOf("Shopping").style.width).toBe("0%");
+		const row = screen.getByText("Shopping").closest("li")!;
+		expect(within(row).getByText("0.0%")).toBeInTheDocument();
+	});
+
+	test("the total follows the profile's number format too", () => {
+		render(
+			<CategoryBars
+				{...BASE}
+				currency="EUR"
+				numberLocale="de-DE-u-nu-latn"
+				items={[{ category: "food", minor: 124050 }]}
+			/>,
+		);
+		expect(screen.getByText("Total").parentElement).toHaveTextContent(
+			"1.240,50 €",
+		);
+	});
+
+	test("the bars are hidden from screen readers, since the figures say the same", () => {
+		render(
+			<CategoryBars
+				{...BASE}
+				items={OCTOBER}
+			/>,
+		);
+		expect(barOf("Food")).toHaveAttribute("aria-hidden", "true");
 	});
 });

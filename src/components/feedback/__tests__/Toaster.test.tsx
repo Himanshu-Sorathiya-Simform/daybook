@@ -60,6 +60,43 @@ describe("Toaster", () => {
 		);
 	});
 
+	test("on phones sits 12px above the bottom bar", async () => {
+		render(<Toaster />);
+
+		act(() => {
+			showToast("Saved.");
+		});
+		await screen.findByText("Saved.");
+
+		const list = document.querySelector<HTMLElement>("[data-sonner-toaster]")!;
+		expect(list.style.getPropertyValue("--mobile-offset-bottom")).toBe(
+			"calc(var(--bottom-bar-height) + 12px)",
+		);
+	});
+
+	test("keeps a toast for five seconds, then closes it", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		try {
+			render(<Toaster />);
+			act(() => {
+				showToast("Saved.");
+			});
+			await screen.findByText("Saved.");
+			await act(() => vi.advanceTimersByTimeAsync(4600));
+			expect(
+				document.querySelector("[data-sonner-toast]"),
+			).not.toHaveAttribute("data-removed", "true");
+			await act(() => vi.advanceTimersByTimeAsync(500));
+			expect(
+				document.querySelector(
+					"[data-sonner-toast]:not([data-removed=true])",
+				),
+			).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	test("shows several toasts at once", async () => {
 		render(<Toaster />);
 

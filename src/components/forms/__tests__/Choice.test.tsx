@@ -572,3 +572,27 @@ describe("a switch", () => {
 		);
 	});
 });
+
+describe("a count that is not there", () => {
+	test("holds no place unless it is on its way", () => {
+		const { container, rerender } = render(<Choice label="Food" />);
+		expect(container.querySelector(".bg-track")).toBeNull();
+		rerender(
+			<Choice
+				label="Food"
+				countPending
+			/>,
+		);
+		expect(container.querySelector(".bg-track")).not.toBeNull();
+	});
+});
+
+test("a ticked box has a heavy tick, which reads at its small size", () => {
+	const { container } = render(
+		<Choice
+			label="Food"
+			defaultSelected
+		/>,
+	);
+	expect(container.querySelector("svg")).toHaveAttribute("stroke-width", "3");
+});

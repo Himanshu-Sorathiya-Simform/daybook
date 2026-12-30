@@ -93,4 +93,32 @@ describe("UndoNotice (BR-F04-29)", () => {
 		renderNotice({ className: "extra" });
 		expect(screen.getByRole("status")).toHaveClass("extra");
 	});
+
+	test("a tick says it was done, and a red alert icon says it was not", () => {
+		const { container, unmount } = renderNotice();
+		expect(container.querySelector("svg")).toHaveClass(
+			"lucide-check",
+			"text-ink-2",
+		);
+		unmount();
+		const failed = renderNotice({ isFailure: true });
+		expect(failed.container.querySelector("svg")).toHaveClass(
+			"lucide-circle-alert",
+			"text-neg",
+		);
+	});
+
+	test("its buttons are small and quiet, so the text leads", () => {
+		renderNotice();
+		expect(screen.getByRole("button", { name: "Undo" })).toHaveClass(
+			"h-8",
+			"bg-transparent",
+			"text-accent",
+		);
+		expect(screen.getByRole("button", { name: "Dismiss" })).toHaveClass(
+			"size-8",
+			"border-transparent",
+			"bg-transparent",
+		);
+	});
 });

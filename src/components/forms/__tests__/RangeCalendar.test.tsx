@@ -431,3 +431,25 @@ describe("following its props", () => {
 		expect(captions()).toEqual(["August 2026", "September 2026"]);
 	});
 });
+
+test("both months mark today and have the smaller days of a popover", () => {
+	// With no range chosen the later month holds today, 2 November 2026.
+	renderRange();
+	const today = day("2 November 2026");
+	expect(today).toHaveClass("ring-[1.5px]", "h-7.5");
+	const [first, second] = grids();
+	for (const grid of [first!, second!])
+		for (const cell of within(grid).getAllByRole("button"))
+			expect(cell).toHaveClass("h-7.5");
+});
+
+test("the first month marks today too, when today is in it", () => {
+	renderRange({
+		maxValue: "2026-12-31",
+		value: { start: "2026-12-01", end: "2026-12-04" },
+	});
+	const [november] = grids();
+	expect(november).toContainElement(day("2 November 2026"));
+	expect(day("2 November 2026")).toHaveClass("ring-[1.5px]");
+	expect(day("3 November 2026")).not.toHaveClass("ring-[1.5px]");
+});

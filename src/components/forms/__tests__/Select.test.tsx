@@ -4,6 +4,7 @@ import { useState } from "react";
 import { describe, expect, test, vi } from "vitest";
 
 import { Select, type SelectProps } from "@/components/forms/Select";
+import { giveBox } from "../../__tests__/box";
 
 const units = [
 	{ value: "week", label: "weeks" },
@@ -748,5 +749,15 @@ describe("no value", () => {
 		await user.click(screen.getByRole("button", { name: /Unit/ }));
 		await user.click(screen.getByRole("option", { name: "months" }));
 		expect(onChange).toHaveBeenCalledExactlyOnceWith("month");
+	});
+});
+
+test("the list sits 4px under the trigger", async () => {
+	const user = userEvent.setup();
+	render(<Controlled />);
+	giveBox(trigger());
+	await user.click(trigger());
+	expect((await screen.findByRole("listbox")).parentElement).toHaveStyle({
+		top: "136px",
 	});
 });

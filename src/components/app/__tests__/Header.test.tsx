@@ -52,6 +52,7 @@ describe("Header (root section 4, D-504)", () => {
 
 		const add = screen.getByRole("button", { name: "Add Transaction" });
 		expect(add.querySelector("kbd")).toHaveTextContent("N");
+		expect(add.querySelector("svg")).toHaveClass("lucide-plus");
 		await userEvent.setup().click(add);
 
 		expect(onAdd).toHaveBeenCalledOnce();

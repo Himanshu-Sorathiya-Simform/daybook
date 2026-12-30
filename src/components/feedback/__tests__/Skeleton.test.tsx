@@ -40,7 +40,8 @@ describe("Skeleton", () => {
 		const { container } = render(<Skeleton className="h-15 w-45" />);
 
 		expect(container.firstElementChild).toHaveClass("h-15", "w-45", "bg-track");
-		expect(container.firstElementChild).not.toHaveClass("h-3.5", "w-full");
+		expect(container.firstElementChild).not.toHaveClass("h-3.5");
+		expect(container.firstElementChild).not.toHaveClass("w-full");
 	});
 
 	test("takes a different radius from the caller, such as a round avatar or a bar", () => {

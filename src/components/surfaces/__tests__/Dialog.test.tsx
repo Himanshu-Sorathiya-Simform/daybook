@@ -585,3 +585,60 @@ describe("Dialog and page shortcuts (D-671)", () => {
 		expect(onPage).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe("one dialog over another (D-671)", () => {
+	function Key({ onKey }: { onKey: () => void }) {
+		useHotkey("K", onKey);
+		return null;
+	}
+
+	test("takes the keys from the one under it, and gives them back", async () => {
+		const onUnder = vi.fn();
+		const onOver = vi.fn();
+		function Two() {
+			const [isOver, setOver] = useState(false);
+			return (
+				<>
+					<Dialog
+						title="Under"
+						isOpen
+						onOpenChange={() => {}}
+					>
+						<Key onKey={onUnder} />
+						<Button onPress={() => setOver(true)}>Open another</Button>
+					</Dialog>
+					<Dialog
+						title="Over"
+						isOpen={isOver}
+						onOpenChange={setOver}
+					>
+						<Key onKey={onOver} />
+					</Dialog>
+				</>
+			);
+		}
+		const user = userEvent.setup();
+		render(<Two />);
+		await user.click(screen.getByRole("button", { name: "Open another" }));
+		await screen.findByRole("dialog", { name: "Over" });
+		await user.keyboard("k");
+		expect(onOver).toHaveBeenCalledOnce();
+		expect(onUnder).not.toHaveBeenCalled();
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog", { name: "Over" })).toBeNull(),
+		);
+		await user.keyboard("k");
+		expect(onUnder).toHaveBeenCalledOnce();
+		expect(onOver).toHaveBeenCalledOnce();
+	});
+});
+
+test("the Close button is small and quiet beside the title", async () => {
+	render(<Host startOpen />);
+	expect(await screen.findByRole("button", { name: "Close" })).toHaveClass(
+		"size-8",
+		"border-transparent",
+		"bg-transparent",
+	);
+});

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { describe, expect, test, vi } from "vitest";
 
 import { ComboBox, type ComboBoxProps } from "@/components/forms/ComboBox";
+import { giveBox } from "../../__tests__/box";
 
 const OPTIONS = [
 	{ value: "CI", label: "Côte d’Ivoire" },
@@ -201,5 +202,29 @@ describe("ComboBox", () => {
 	test("the button has an accessible name from React Aria", () => {
 		render(<Controlled />);
 		expect(screen.getByRole("button")).toHaveAccessibleName();
+	});
+});
+
+describe("the list", () => {
+	test("sits 4px under the box", async () => {
+		const user = userEvent.setup();
+		render(<Controlled />);
+		giveBox(input().parentElement!);
+		await user.click(screen.getByRole("button"));
+		expect(screen.getByRole("listbox").parentElement).toHaveStyle({
+			top: "136px",
+		});
+	});
+
+	test("ticks the chosen option and no other", async () => {
+		const user = userEvent.setup();
+		render(<Controlled value="IN" />);
+		await user.click(screen.getByRole("button"));
+		for (const option of screen.getAllByRole("option")) {
+			const isChosen = option.textContent === "India";
+			expect(option.querySelectorAll("svg")).toHaveLength(isChosen ? 1 : 0);
+			// The option's words and nothing else, whichever it is.
+			expect(option.textContent).toMatch(/^[\p{L} ’]+$/u);
+		}
 	});
 });

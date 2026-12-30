@@ -13,6 +13,7 @@ import { type ReactNode, useState } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { TimeField } from "@/components/forms/TimeField";
+import { SHORTCUTS_COOKIE } from "@/lib/device-cookies";
 
 import { SESSION_EXPIRED_MESSAGE } from "../SessionExpiredBanner";
 import { meFor, url } from "./helpers";
@@ -75,6 +76,7 @@ async function renderShell({
 	body = <h1>Page body</h1>,
 	onAdd,
 	bodyWithFiller,
+	shortcutsOn,
 }: {
 	pathname?: string;
 	rail?: boolean;
@@ -84,6 +86,8 @@ async function renderShell({
 	onAdd?: () => void;
 	/** A page built with the slot filler, for pages that fill it more than once. */
 	bodyWithFiller?: (Filler: (props: { open: () => void }) => null) => ReactNode;
+	/** What the server read from the shortcuts cookie; left out, as with no cookie. */
+	shortcutsOn?: boolean;
 } = {}) {
 	vi.resetModules();
 	const [{ AppProviders }, { AppShell }, { emitApiEvent }, { useAddSlot }] =
@@ -110,6 +114,7 @@ async function renderShell({
 					dateLocale={dateLocale}
 					rail={rail}
 					loggedOut={<p>Offline login screen</p>}
+					{...(shortcutsOn === undefined ? {} : { shortcutsOn })}
 				>
 					{bodyWithFiller ? bodyWithFiller(Filler) : body}
 					{onAdd && <Filler open={onAdd} />}
@@ -258,6 +263,37 @@ describe("AppShell Add (D-548)", () => {
 		expect(older).not.toHaveBeenCalled();
 	});
 
+	test("once the page that filled the slot has left, Add does nothing", async () => {
+		const open = vi.fn();
+		function Page({
+			Filler,
+		}: {
+			Filler: (props: { open: () => void }) => null;
+		}) {
+			const [shown, setShown] = useState(true);
+			return (
+				<>
+					{shown && <Filler open={open} />}
+					<button
+						type="button"
+						onClick={() => setShown(false)}
+					>
+						Leave
+					</button>
+				</>
+			);
+		}
+		const { user } = await renderShell({
+			bodyWithFiller: (Filler) => <Page Filler={Filler} />,
+		});
+
+		await user.click(screen.getByRole("button", { name: "Leave" }));
+		await user.click(headerAdd());
+		await user.click(barAdd());
+
+		expect(open).not.toHaveBeenCalled();
+	});
+
 	test("with nothing in the slot, Add does nothing and nothing breaks", async () => {
 		const { user } = await renderShell();
 
@@ -383,6 +419,74 @@ describe("AppShell user menu (D-504)", () => {
 		expect(
 			screen.getByRole("button", { name: "Account menu" }),
 		).toHaveTextContent("AR");
+	});
+});
+
+describe("AppShell keyboard shortcuts (D-672, D-676)", () => {
+	const list = () => screen.queryByRole("dialog", { name: "Keyboard shortcuts" });
+	const singleKeys = () =>
+		screen.getByRole("switch", { name: "Single-key shortcuts" });
+
+	afterEach(() => {
+		document.cookie = `${SHORTCUTS_COOKIE}=; Max-Age=0; Path=/`;
+	});
+
+	test("? opens the list, which names ? itself, and Escape closes it", async () => {
+		const { user } = await renderShell();
+		expect(list()).toBeNull();
+		await user.keyboard("?");
+		const anywhere = within(list()!).getByRole("region", { name: "Anywhere" });
+		expect(
+			within(anywhere).getByText("Show this list").nextElementSibling,
+		).toHaveTextContent("?");
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(list()).toBeNull());
+	});
+
+	test("the account menu opens it too", async () => {
+		const { user } = await renderShell();
+		const menu = await openMenu(user);
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Keyboard shortcuts" }),
+		);
+		expect(list()).toBeInTheDocument();
+	});
+
+	test("turning single keys off rests them and keeps the choice in the cookie; on brings them back", async () => {
+		const { user, router } = await renderShell();
+		await user.keyboard("?");
+		expect(singleKeys()).toBeChecked();
+		await user.click(singleKeys());
+		expect(singleKeys()).not.toBeChecked();
+		expect(document.cookie).toContain(`${SHORTCUTS_COOKIE}=off`);
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(list()).toBeNull());
+		await user.keyboard("gb?");
+		expect(router.push).not.toHaveBeenCalled();
+		expect(list()).toBeNull();
+
+		const menu = await openMenu(user);
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Keyboard shortcuts" }),
+		);
+		await user.click(singleKeys());
+		expect(singleKeys()).toBeChecked();
+		expect(document.cookie).toContain(`${SHORTCUTS_COOKIE}=on`);
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(list()).toBeNull());
+		await user.keyboard("gb");
+		expect(router.push).toHaveBeenCalledExactlyOnceWith("/budgets");
+	});
+
+	test("starts with single keys off when the server read that from the cookie", async () => {
+		const { user } = await renderShell({ shortcutsOn: false });
+		await user.keyboard("?");
+		expect(list()).toBeNull();
+		expect(
+			within(screen.getByRole("banner")).getByRole("button", {
+				name: "Add Transaction",
+			}),
+		).not.toHaveAttribute("aria-keyshortcuts");
 	});
 });
 

@@ -128,7 +128,8 @@ describe("current page", () => {
 
 		const link = screen.getByRole("link", { name: "Dashboard" });
 		expect(link).toHaveClass("font-medium", "text-ink-2");
-		expect(link).not.toHaveClass("bg-soft", "font-semibold");
+		expect(link).not.toHaveClass("bg-soft");
+		expect(link).not.toHaveClass("font-semibold");
 		expect(link.querySelector("svg")).not.toHaveClass("text-accent");
 	});
 

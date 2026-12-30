@@ -168,6 +168,36 @@ describe("Sidebar width (D-513)", () => {
 		expect(onRailChange).toHaveBeenCalledExactlyOnceWith(false);
 	});
 
+	test("the toggle's icon says which way it goes", () => {
+		const { nav, unmount } = renderSidebar();
+		expect(within(nav).getByRole("button").querySelector("svg")).toHaveClass(
+			"lucide-panel-left-close",
+		);
+		unmount();
+		const inRail = renderSidebar({ rail: true });
+		expect(
+			within(inRail.nav).getByRole("button").querySelector("svg"),
+		).toHaveClass("lucide-panel-left-open");
+	});
+
+	test("the toggle is named by its text at full width and by a label in the rail", () => {
+		const { nav, unmount } = renderSidebar();
+		expect(within(nav).getByRole("button")).not.toHaveAttribute("aria-label");
+		unmount();
+		const inRail = renderSidebar({ rail: true });
+		expect(within(inRail.nav).getByRole("button")).toHaveAttribute(
+			"aria-label",
+			"Expand sidebar",
+		);
+	});
+
+	test("in the rail, Settings has no visible text either", () => {
+		const { nav } = renderSidebar({ rail: true });
+		const settings = within(nav).getByRole("link", { name: "Settings" });
+		expect(settings).toHaveAttribute("aria-label", "Settings");
+		expect(settings).toHaveTextContent("");
+	});
+
 	test.each(["{Enter}", " "])(
 		"the toggle works from the keyboard with %s",
 		async (key) => {
@@ -206,9 +236,10 @@ describe("Sidebar width (D-513)", () => {
 		expect(
 			within(nav).getByRole("button", { name: "Expand sidebar" }),
 		).toHaveFocus();
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"Expand sidebar",
-		);
+		const tooltip = await screen.findByRole("tooltip");
+		expect(tooltip).toHaveTextContent("Expand sidebar");
+		// Beside the rail, not under the screen's last control.
+		expect(tooltip).toHaveAttribute("data-placement", "right");
 	});
 
 	test("full width shows no tooltips", async () => {

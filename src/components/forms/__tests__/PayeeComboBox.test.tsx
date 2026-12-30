@@ -1,10 +1,11 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import type { PayeeItem } from "@/lib/transactions/answers";
 import { named } from "@/lib/transactions/__tests__/payee-fixtures";
+import { giveBox } from "../../__tests__/box";
 import { PayeeComboBox, type PayeeComboBoxProps } from "../PayeeComboBox";
 
 const LIST = [named("Swiggy"), named("Zomato")];
@@ -142,5 +143,180 @@ describe("PayeeComboBox", () => {
 	test("takes a class name on its root", () => {
 		const { container } = show({ className: "col-span-2" });
 		expect(container.querySelector(".col-span-2")).toContainElement(box());
+	});
+});
+
+const closed = () => waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+
+describe("the text that is kept", () => {
+	test("any text stays when the box is left, though it is no payee", async () => {
+		const { user, onChoose } = show();
+		await user.type(box(), "Kirana");
+		expect(box()).toHaveValue("Kirana");
+		await user.tab();
+		expect(box()).toHaveValue("Kirana");
+		expect(onChoose).not.toHaveBeenCalled();
+	});
+
+	test("the box shows the caller's text, and follows it when it changes", () => {
+		const props = {
+			label: "Shop",
+			placeholder: "Any shop",
+			heading: "Shops",
+			choices: LIST,
+			onChange: () => {},
+			onChoose: () => {},
+		};
+		const { rerender } = render(
+			<PayeeComboBox
+				{...props}
+				value="Chai"
+			/>,
+		);
+		expect(box()).toHaveValue("Chai");
+		rerender(
+			<PayeeComboBox
+				{...props}
+				value="Tea"
+			/>,
+		);
+		expect(box()).toHaveValue("Tea");
+	});
+
+	test("choosing the new payee keeps the text as typed, chooses none and closes the list", async () => {
+		const { user, onChoose } = show({ newPayee: "Kirana" }, "Kirana");
+		await user.click(box());
+		await user.click(options().at(-1)!);
+		await closed();
+		expect(box()).toHaveValue("Kirana");
+		expect(onChoose).not.toHaveBeenCalled();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(screen.queryByRole("listbox")).toBeNull();
+	});
+
+	test("typing on after a choice is plain typing: it opens the list and chooses none", async () => {
+		const { user, onChoose } = show();
+		await user.click(box());
+		await user.click(options()[1]!);
+		await closed();
+		expect(onChoose).toHaveBeenCalledOnce();
+		await user.type(box(), " Gold");
+		expect(box()).toHaveValue("Zomato Gold");
+		expect(screen.getByRole("listbox")).toBeInTheDocument();
+		await user.tab();
+		expect(box()).toHaveValue("Zomato Gold");
+		expect(onChoose).toHaveBeenCalledOnce();
+	});
+
+	test("the payee just chosen is the selected one when the list opens again", async () => {
+		const { user } = show();
+		await user.click(box());
+		for (const option of options())
+			expect(option).toHaveAttribute("aria-selected", "false");
+		await user.click(options()[1]!);
+		await closed();
+		await user.keyboard("{ArrowDown}");
+		expect(options()[1]).toHaveAttribute("aria-selected", "true");
+		expect(options()[0]).toHaveAttribute("aria-selected", "false");
+	});
+
+	test("the arrows and Enter choose a payee, whatever case it is written in", async () => {
+		const { user, onChoose } = show({
+			choices: [named("SWIGGY"), named("zomato")],
+		});
+		await user.click(box());
+		await user.keyboard("{ArrowDown}{Enter}");
+		expect(onChoose).toHaveBeenCalledExactlyOnceWith(named("SWIGGY"));
+		expect(box()).toHaveValue("SWIGGY");
+	});
+});
+
+describe("how a payee is shown", () => {
+	test.each([
+		[1, "Food · 1 time"],
+		[2, "Food · 2 times"],
+		[0, "Food · 0 times"],
+	])("used %i times it says %j", async (count, text) => {
+		const { user } = show({ choices: [{ ...named("Swiggy"), count }] });
+		await user.click(box());
+		expect(within(options()[0]!).getByText(text)).toBeVisible();
+	});
+
+	test("with its own small avatar: the payee's initials in the category's colour", async () => {
+		const { user } = show({ categoryOf: () => "travel" });
+		await user.click(box());
+		const avatar = options()[0]!.querySelector<HTMLElement>("[aria-hidden]")!;
+		expect(avatar.querySelector("[data-initials]")).toHaveAttribute(
+			"data-initials",
+			"SW",
+		);
+		expect(avatar).toHaveClass("size-7");
+		expect(avatar.style.background).toContain("var(--cat-travel)");
+	});
+
+	test("the list sits 4px under the box, with its hint as a quiet line", async () => {
+		const { user } = show({ listHint: "Press Enter" });
+		giveBox(box().parentElement!);
+		await user.click(box());
+		expect(screen.getByRole("listbox").parentElement).toHaveStyle({
+			top: "136px",
+		});
+		expect(screen.getByText("Press Enter").tagName).toBe("P");
+		expect(screen.getByText("Press Enter")).toHaveClass("text-small");
+	});
+
+	test("without a hint there is no line under the list", async () => {
+		const { user } = show();
+		await user.click(box());
+		expect(screen.getByRole("listbox").nextElementSibling?.tagName).not.toBe(
+			"P",
+		);
+	});
+});
+
+test("the chosen payee leaving the list keeps the text, and leaving the box chooses nothing more", async () => {
+	const onChoose = vi.fn();
+	const box = (choices: PayeeItem[], value: string) => (
+		<PayeeComboBox
+			label="Shop"
+			placeholder="Any shop"
+			heading="Shops"
+			choices={choices}
+			value={value}
+			onChange={() => {}}
+			onChoose={onChoose}
+		/>
+	);
+	const user = userEvent.setup();
+	const { rerender } = render(box(LIST, ""));
+	const input = screen.getByRole("combobox", { name: "Shop" });
+	await user.click(input);
+	await user.click(options()[1]!);
+	rerender(box(LIST, "Zomato"));
+	await closed();
+	// The list is asked for again and no longer has it.
+	rerender(box([named("Swiggy")], "Zomato"));
+	await user.tab();
+	expect(input).not.toHaveFocus();
+	expect(input).toHaveValue("Zomato");
+	expect(onChoose).toHaveBeenCalledExactlyOnceWith(named("Zomato"));
+});
+
+describe("with VoiceOver, which React Aria tells of a choice itself", () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	test.each([
+		["a payee", 1, "Zomato, selected"],
+		["the new payee", 2, "Kirana, selected"],
+	])("choosing %s says its name", async (_, at, said) => {
+		vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+		const { user } = show({ newPayee: "Kirana" }, "Kirana");
+		await user.click(box());
+		await user.click(options()[at]!);
+		await waitFor(() =>
+			expect(
+				document.querySelector("[data-live-announcer]"),
+			).toHaveTextContent(said),
+		);
 	});
 });

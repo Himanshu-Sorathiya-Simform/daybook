@@ -382,3 +382,34 @@ describe("className", () => {
 		expect(container.firstElementChild).toHaveClass("flex", "mt-2");
 	});
 });
+
+describe("how many more", () => {
+	const show = (rest: number) =>
+		render(
+			<CategoryTiles
+				tiles={TOP}
+				rest={rest}
+				value={null}
+				onChange={() => {}}
+			/>,
+		);
+
+	test("starts collapsed, and says so", () => {
+		show(4);
+		expect(
+			screen.getByRole("button", { name: "+ 4 more categories" }),
+		).toHaveAttribute("aria-expanded", "false");
+	});
+
+	test("one left out is still offered", () => {
+		show(1);
+		expect(
+			screen.getByRole("button", { name: "+ 1 more categories" }),
+		).toBeVisible();
+	});
+
+	test("with none left out there is no such button", () => {
+		show(0);
+		expect(screen.queryByRole("button")).toBeNull();
+	});
+});

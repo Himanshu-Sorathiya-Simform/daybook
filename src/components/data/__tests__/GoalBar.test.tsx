@@ -106,4 +106,17 @@ describe("GoalBar, what an amount would add (BR-F06-26)", () => {
 	])("%s adds no part", (_name, now, added) => {
 		expect(parts(now, added)).toHaveLength(1);
 	});
+
+	test("the added part is hatched in the Goal's color", () => {
+		const { container } = render(
+			<GoalBar
+				percentTenths={167}
+				addedTenths={166}
+				color="teal"
+			/>,
+		);
+		const added = container.querySelector<HTMLElement>("[data-part=added]")!;
+		expect(added.style.background).toContain("repeating-linear-gradient");
+		expect(added.style.background).toContain("var(--goal-teal)");
+	});
 });

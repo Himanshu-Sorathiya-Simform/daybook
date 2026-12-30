@@ -71,3 +71,9 @@ describe("DockedPanel (D-621)", () => {
 		expect(frame).not.toHaveClass("px-6");
 	});
 });
+
+test("the frame inside is no landmark or section of its own", () => {
+	render(<DockedPanel label="Panel">x</DockedPanel>);
+	const frame = screen.getByRole("complementary").firstElementChild!;
+	expect(frame.tagName).toBe("DIV");
+});
