@@ -9,9 +9,10 @@ const PAGES = [
 	{ key: "T", href: "/transactions", name: "Go to Transactions" },
 	{ key: "B", href: "/budgets", name: "Go to Budgets" },
 	{ key: "S", href: "/subscriptions", name: "Go to Subscriptions" },
+	{ key: "G", href: "/goals", name: "Go to Goals" },
 ] as const;
 
-/** `G` then `D`, `T`, `B` or `S` opens a page. These are character keys, so the single-key
+/** `G` then `D`, `T`, `B`, `S` or `G` opens a page. These are character keys, so the single-key
  * setting turns them off too. */
 export function NavShortcuts() {
 	const router = useRouter();

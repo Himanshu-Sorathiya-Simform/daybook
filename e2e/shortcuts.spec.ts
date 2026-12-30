@@ -13,6 +13,7 @@ test("G then a letter moves between pages", async ({ page }) => {
 	for (const [key, path] of [
 		["b", "/budgets"],
 		["s", "/subscriptions"],
+		["g", "/goals"],
 		["t", "/transactions"],
 	] as const) {
 		await page.keyboard.press("g");

@@ -89,6 +89,7 @@ describe("G then a letter (D-675)", () => {
 		["t", "/transactions"],
 		["b", "/budgets"],
 		["s", "/subscriptions"],
+		["g", "/goals"],
 	])("G then %s opens %s", async (key, href) => {
 		const user = setup();
 		await user.keyboard(`g${key}`);
@@ -101,9 +102,21 @@ describe("G then a letter (D-675)", () => {
 		expect(handlers.onSkip).not.toHaveBeenCalled();
 	});
 
+	test("one G, or G held down, opens nothing", async () => {
+		const user = setup();
+		await user.keyboard("{g>5/}");
+		expect(push).not.toHaveBeenCalled();
+	});
+
+	test("G, G, then D opens Goals only: the second G starts nothing new", async () => {
+		const user = setup();
+		await user.keyboard("ggd");
+		expect(push).toHaveBeenCalledExactlyOnceWith("/goals");
+	});
+
 	test("rests with single keys off", async () => {
 		const user = setup(true);
-		await user.keyboard("gd");
+		await user.keyboard("gdgg");
 		expect(push).not.toHaveBeenCalled();
 	});
 });
@@ -161,6 +174,7 @@ describe("the shortcut list (D-676)", () => {
 					["Go to Transactions", "G then T"],
 					["Go to Budgets", "G then B"],
 					["Go to Subscriptions", "G then S"],
+					["Go to Goals", "G then G"],
 				],
 			},
 			{
