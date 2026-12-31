@@ -11,6 +11,7 @@ import {
 
 import { Field, type FieldProps } from "@/components/forms/Field";
 import { Skeleton } from "@/components/feedback/Skeleton";
+import { useFieldHint } from "@/hooks/useFieldHint";
 import { cn } from "@/lib/cn";
 
 export type ChoiceGroupOption = {
@@ -63,17 +64,23 @@ export function ChoiceGroup({
 	className,
 	...rest
 }: Readonly<ChoiceGroupProps>) {
+	const { hintId, hintProps } = useFieldHint({
+		hint,
+		error,
+		describedBy: rest["aria-describedby"],
+	});
 	const hasDetail = detail !== undefined;
 	const chosen = options.findIndex((option) => option.value === rest.value);
 	const group = (
 		<AriaRadioGroup
 			{...rest}
+			{...hintProps}
 			isInvalid={Boolean(error)}
 			// Without boxes of their own, the group's parts are laid out with the detail.
 			className={hasDetail ? "contents" : cn("flex flex-col", className)}
 		>
 			<Field
-				{...{ label, hint, error, optional, counter }}
+				{...{ label, hint, hintId, error, optional, counter }}
 				{...(hasDetail ? { className: "contents" } : {})}
 			>
 				<div

@@ -9,6 +9,7 @@ import {
 
 import { DateInputBox } from "@/components/forms/DateInputBox";
 import { Field, type FieldProps } from "@/components/forms/Field";
+import { useFieldHint } from "@/hooks/useFieldHint";
 import { cn } from "@/lib/cn";
 
 export type TimeFieldProps = Omit<
@@ -53,9 +54,15 @@ export function TimeField({
 	className,
 	...rest
 }: Readonly<TimeFieldProps>) {
+	const { hintId, hintProps } = useFieldHint({
+		hint,
+		error,
+		describedBy: rest["aria-describedby"],
+	});
 	return (
 		<AriaTimeField
 			{...rest}
+			{...hintProps}
 			value={value === null ? null : parseTime(value)}
 			onChange={(time) =>
 				onChange(time === null ? null : time.toString().slice(0, 5))
@@ -63,7 +70,7 @@ export function TimeField({
 			isInvalid={Boolean(error)}
 			className={cn("flex flex-col", className)}
 		>
-			<Field {...{ label, hint, error, optional }}>
+			<Field {...{ label, hint, hintId, error, optional }}>
 				<DateInputBox />
 			</Field>
 		</AriaTimeField>

@@ -29,19 +29,26 @@ export type FieldProps = {
 
 /**
  * The label above a control, with the hint or error below. It goes inside a React Aria field
- * (TextField, Select, RadioGroup), and that field connects the label, the hint and the error to
- * the control, so nothing here sets an id or an `aria-` attribute.
+ * (TextField, Select, RadioGroup), and that field connects the label and the error to the
+ * control. It connects a hint only when the hint is there from the start, so the form components
+ * link theirs with `useFieldHint` and give its id here.
  */
 export function Field({
 	label,
 	isLabelHidden = false,
 	hint,
+	hintId,
 	error,
 	optional,
 	counter,
 	children,
 	className,
-}: Readonly<FieldProps>) {
+}: Readonly<
+	FieldProps & {
+		/** The hint's id, from `useFieldHint`, for a field that links its hint itself. */
+		hintId?: string;
+	}
+>) {
 	return (
 		<div className={cn("flex flex-col gap-1.25", className)}>
 			<div
@@ -65,6 +72,13 @@ export function Field({
 				<AriaFieldError className="text-caption text-neg font-medium">
 					{error}
 				</AriaFieldError>
+			: hint && hintId ?
+				<p
+					id={hintId}
+					className="text-caption text-ink-3"
+				>
+					{hint}
+				</p>
 			: hint ?
 				<AriaText
 					slot="description"

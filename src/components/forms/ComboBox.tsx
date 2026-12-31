@@ -14,6 +14,7 @@ import {
 } from "react-aria-components";
 
 import { Field, type FieldProps } from "@/components/forms/Field";
+import { useFieldHint } from "@/hooks/useFieldHint";
 import { cn } from "@/lib/cn";
 
 export type ComboBoxOption = { value: string; label: string };
@@ -70,6 +71,11 @@ export function ComboBox({
 	className,
 	...rest
 }: Readonly<ComboBoxProps>) {
+	const { hintId, hintProps } = useFieldHint({
+		hint,
+		error,
+		describedBy: rest["aria-describedby"],
+	});
 	const { contains } = useAriaFilter({ sensitivity: "base" });
 	const items = options.map((option): Item => ({
 		id: option.value,
@@ -78,6 +84,7 @@ export function ComboBox({
 	return (
 		<AriaComboBox
 			{...rest}
+			{...hintProps}
 			defaultItems={items}
 			defaultFilter={contains}
 			value={value}
@@ -86,7 +93,7 @@ export function ComboBox({
 			isInvalid={Boolean(error)}
 			className={cn("flex flex-col", className)}
 		>
-			<Field {...{ label, hint, error, optional, counter }}>
+			<Field {...{ label, hint, hintId, error, optional, counter }}>
 				<AriaGroup
 					className={cn(
 						"rounded-control border-edge bg-page focus-within:focus-ring flex min-h-10.5 items-center gap-1 border pl-3 max-md:min-h-11",

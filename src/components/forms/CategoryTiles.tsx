@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useId } from "react";
+import type { CSSProperties } from "react";
 import {
 	Button as AriaButton,
 	RadioButton as AriaRadioButton,
@@ -10,6 +10,7 @@ import {
 
 import { CATEGORY_ICONS } from "@/components/data/categoryIcons";
 import { Field } from "@/components/forms/Field";
+import { useFieldHint } from "@/hooks/useFieldHint";
 import { type CategoryKey, categoryColor, categoryLabel } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 
@@ -41,8 +42,7 @@ export type CategoryTilesProps = {
  * colour, with a heavier edge and bolder label, so colour is never the only sign. "+ 8 more"
  * adds the rest after the tiles shown, and "Show fewer" takes them away again (D-550).
  *
- * The hint comes and goes after the group first renders, and React Aria looks for a field's
- * description only when its error changes, so the group links its hint itself.
+ * The hint sits under the tiles with its own gap, so the group shows it, not `Field`.
  */
 export function CategoryTiles({
 	tiles,
@@ -58,11 +58,10 @@ export function CategoryTiles({
 	autoFocus = false,
 	className,
 }: Readonly<CategoryTilesProps>) {
-	const hintId = useId();
-	const showHint = hint !== undefined && !error;
+	const { hintId, hintProps } = useFieldHint({ hint, error });
 	return (
 		<AriaRadioGroup
-			{...(showHint ? { "aria-describedby": hintId } : {})}
+			{...hintProps}
 			value={value}
 			onChange={(key) => onChange(key as CategoryKey)}
 			isInvalid={Boolean(error)}
@@ -128,7 +127,7 @@ export function CategoryTiles({
 					)}
 				</div>
 			</Field>
-			{showHint && (
+			{hint && !error && (
 				<p
 					id={hintId}
 					className="text-caption text-ink-3 mt-1.25"

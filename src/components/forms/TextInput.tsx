@@ -11,6 +11,7 @@ import {
 } from "react-aria-components";
 
 import { Field, type FieldProps } from "@/components/forms/Field";
+import { useFieldHint } from "@/hooks/useFieldHint";
 import { cn } from "@/lib/cn";
 
 export type TextInputProps = Omit<
@@ -49,6 +50,11 @@ export function TextInput({
 	className,
 	...rest
 }: Readonly<TextInputProps>) {
+	const { hintId, hintProps } = useFieldHint({
+		hint,
+		error,
+		describedBy: rest["aria-describedby"],
+	});
 	const placeholderProps = placeholder ? { placeholder } : {};
 	const box = (
 		<AriaGroup
@@ -79,10 +85,11 @@ export function TextInput({
 	return (
 		<AriaTextField
 			{...rest}
+			{...hintProps}
 			isInvalid={Boolean(error)}
 			className={cn("flex flex-col", className)}
 		>
-			<Field {...{ label, hint, error, optional, counter }}>
+			<Field {...{ label, hint, hintId, error, optional, counter }}>
 				{leading ?
 					<div className="flex items-center gap-2.5">
 						{leading}

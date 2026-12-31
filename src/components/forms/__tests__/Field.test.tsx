@@ -188,3 +188,30 @@ describe("className", () => {
 		).toBeInTheDocument();
 	});
 });
+
+describe("a hint the field links itself (hintId)", () => {
+	const withId = (error?: string) =>
+		render(
+			<AriaTextField isInvalid={error !== undefined}>
+				<Field
+					label="Description"
+					hint="Was Netflix"
+					hintId="the-hint"
+					{...(error === undefined ? {} : { error })}
+				>
+					<AriaInput />
+				</Field>
+			</AriaTextField>,
+		);
+
+	test("carries the id it was given", () => {
+		withId();
+		expect(screen.getByText("Was Netflix")).toHaveAttribute("id", "the-hint");
+	});
+
+	test("gives way to the error", () => {
+		withId("Too long.");
+		expect(screen.getByText("Too long.")).toBeVisible();
+		expect(screen.queryByText("Was Netflix")).toBeNull();
+	});
+});
