@@ -419,3 +419,40 @@ describe("the strip: where the charges still to come begin and end (BR-F05-41)",
 		});
 	});
 });
+
+describe("the edges of what Cancel shows", () => {
+	test("the question and the date's label", () => {
+		expect(CANCEL_TEXT.question).toBe("When does it end?");
+		expect(CANCEL_TEXT.dateLabel).toBe("End date");
+	});
+
+	test("each choice has its own value, in order", () => {
+		expect(cancelOptions(NETFLIX, IN).map((option) => option.value)).toEqual([
+			"now",
+			"next",
+			"later",
+			"earlier",
+		]);
+	});
+
+	test("a charge due tomorrow is one still to come", () => {
+		const tomorrow = subscriptionItem("netflix", {
+			startDate: "2026-09-03",
+			chargesFrom: "2026-09-03",
+			nextDueOn: "2026-11-03",
+		});
+		const found = view({ choice: "later", later: "2026-11-20" }, tomorrow, []);
+		expect(found.strip.filter((cell) => cell.kind === "new")).toEqual([
+			{ kind: "new", label: "3 Nov", amount: "₹649.00", note: "last" },
+		]);
+	});
+
+	test("the first date with no charge may be the day after the end", () => {
+		const found = view({ choice: "later", later: "2026-11-04" });
+		expect(found.strip.at(-1)).toEqual({
+			kind: "kept",
+			label: "5 Nov on",
+			note: "no charges",
+		});
+	});
+});

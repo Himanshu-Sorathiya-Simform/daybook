@@ -188,3 +188,24 @@ describe("its states", () => {
 		expect(screen.queryByRole("listbox")).toBeNull();
 	});
 });
+
+test("a payee shows its last expense's category, or its last one without an expense", async () => {
+	const user = setup({
+		choices: [
+			{ ...payee("Acme", 2), lastType: "income", lastCategory: "salary" },
+			{
+				...payee("Refunds", 1),
+				lastType: "income",
+				lastCategory: "salary",
+				lastExpense: null,
+			},
+		],
+	});
+	await user.click(box());
+	expect(screen.getByRole("option", { name: /Acme/ })).toHaveTextContent(
+		"Entertainment",
+	);
+	expect(screen.getByRole("option", { name: /Refunds/ })).toHaveTextContent(
+		"Salary",
+	);
+});

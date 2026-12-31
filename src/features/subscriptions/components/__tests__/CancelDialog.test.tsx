@@ -6,7 +6,13 @@ import { describe, expect, test, vi } from "vitest";
 import { AppProviders } from "@/components/app/AppProviders";
 import { renderInApp } from "@/components/app/__tests__/helpers";
 import { isUuidV7 } from "@/lib/ids";
-import { ok, refuse, route, testNetwork } from "../../hooks/__tests__/helpers";
+import {
+	offline,
+	ok,
+	refuse,
+	route,
+	testNetwork,
+} from "../../hooks/__tests__/helpers";
 import {
 	charge,
 	listPage,
@@ -18,7 +24,10 @@ import {
 import type { SubscriptionItem } from "../../lib/types";
 import { CancelDialog, type CancelDialogProps } from "../CancelDialog";
 import {
+	calendarDay,
 	conflictTests,
+	firstWeekday,
+	heldSave,
 	offlineAndClosingTests,
 	type WriteDialogHarness,
 } from "./writeDialogSuites";
@@ -361,6 +370,10 @@ describe("a refused Cancel keeps the dialog open (section 8)", () => {
 		expect(
 			await screen.findByText("The end date can't be before the start date."),
 		).toBeVisible();
+		expect(button(/^End date/)).toHaveAccessibleDescription(
+			"The end date can't be before the start date.",
+		);
+		expect(screen.queryByRole("alert")).toBeNull();
 		expect(onClose).not.toHaveBeenCalled();
 	});
 
@@ -401,5 +414,161 @@ describe("closed", () => {
 	test("a closed dialog shows nothing", () => {
 		setup(NETFLIX, CHARGES, { isOpen: false });
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("the end date's calendar (BR-F05-41)", () => {
+	const off = (date: string) =>
+		expect(calendarDay(date)).toHaveAttribute("aria-disabled", "true");
+	const on = (date: string) =>
+		expect(calendarDay(date)).not.toHaveAttribute("aria-disabled", "true");
+
+	test("a later end is from tomorrow", async () => {
+		const { user } = setup();
+		await user.click(choice(/^On a later date/));
+		await user.click(button(/^End date/));
+		await user.click(button(/previous/i));
+		off("2 November 2026");
+		on("3 November 2026");
+	});
+
+	test("a later end is at most 10 years ahead", async () => {
+		const { user } = setup(
+			subscriptionItem("netflix", { status: "ending", endDate: "2036-11-02" }),
+		);
+		await user.click(button(/^End date/));
+		on("2 November 2036");
+		off("3 November 2036");
+	});
+
+	test("an earlier end is from the start date to yesterday", async () => {
+		const { user } = setup(
+			subscriptionItem("netflix", { startDate: "2026-10-28" }),
+		);
+		await user.click(choice(/^I cancelled it earlier/));
+		await user.click(button(/^End date/));
+		on("1 November 2026");
+		off("2 November 2026");
+		await user.click(button(/previous/i));
+		off("27 October 2026");
+		on("28 October 2026");
+	});
+
+	test.each([
+		["monday", "Mon"],
+		["sunday", "Sun"],
+	] as const)(
+		"its weeks start on %s, as the profile's do",
+		async (start, name) => {
+			const { user } = setup(NETFLIX, CHARGES, {
+				locale: { ...IN, weekStart: start },
+			});
+			await user.click(choice(/^On a later date/));
+			await user.click(button(/^End date/));
+			expect(firstWeekday()).toBe(name);
+		},
+	);
+
+	test("today has the ring", async () => {
+		const { user } = setup();
+		await user.click(choice(/^I cancelled it earlier/));
+		await user.click(button(/^End date/));
+		expect(calendarDay("2 November 2026")).toHaveClass("ring-accent");
+		expect(calendarDay("1 November 2026")).not.toHaveClass("ring-accent");
+	});
+
+	test.each([
+		[/^On a later date/, "10 December 2026", "Thu, 10 Dec", "2026-12-10"],
+		[/^I cancelled it earlier/, "1 November 2026", "Sun, 1 Nov", "2026-11-01"],
+	])(
+		"the day chosen under %s is shown and sent",
+		async (which, date, shown, sent) => {
+			const patches = route(network, "patch", PATCH, () => ok(SAVED()));
+			const { user, onClose } = setup();
+			await ready("Cancel Netflix");
+			await user.click(choice(which));
+			await user.click(button(/^End date/));
+			await user.click(calendarDay(date));
+			expect(button(/^End date/)).toHaveTextContent(shown);
+			await user.click(button("Cancel Netflix"));
+			await waitFor(() => expect(onClose).toHaveBeenCalled());
+			expect(patches[0]?.body).toMatchObject({ endDate: sent });
+		},
+	);
+
+	test("each date choice keeps the day chosen for it", async () => {
+		const { user } = setup();
+		await user.click(choice(/^On a later date/));
+		await user.click(button(/^End date/));
+		await user.click(calendarDay("10 December 2026"));
+		await user.click(choice(/^I cancelled it earlier/));
+		expect(button(/^End date/)).toHaveTextContent("Sun, 1 Nov");
+		await user.click(choice(/^On a later date/));
+		expect(button(/^End date/)).toHaveTextContent("Thu, 10 Dec");
+	});
+
+	test("choosing a day clears the message", async () => {
+		route(network, "patch", PATCH, () => refuse(500, "internal_error"));
+		const { user } = setup();
+		await ready("Cancel Netflix");
+		await user.click(choice(/^On a later date/));
+		await user.click(button("Cancel Netflix"));
+		await screen.findByText(/could not be saved/);
+		await user.click(button(/^End date/));
+		await user.click(calendarDay("10 December 2026"));
+		expect(screen.queryByText(/could not be saved/)).toBeNull();
+	});
+});
+
+describe("its look and its waits", () => {
+	test("the button is the danger one only when charges go", async () => {
+		const { user } = setup(NETFLIX, [...CHARGES, paid("2026-11-02")]);
+		await ready("Cancel Netflix");
+		expect(button("Cancel Netflix")).toHaveClass("bg-accent");
+		await user.click(choice(/^I cancelled it earlier/));
+		expect(button("Cancel and delete 1 charge")).toHaveClass("border-neg");
+	});
+
+	test("the line about deleted charges is announced", async () => {
+		const { user } = setup(NETFLIX, [...CHARGES, paid("2026-11-02")]);
+		await ready("Cancel Netflix");
+		await user.click(choice(/^I cancelled it earlier/));
+		expect(screen.getByText(/^This also deletes/)).toHaveAttribute(
+			"role",
+			"status",
+		);
+	});
+
+	test("the choices and the date rest while it saves", async () => {
+		const { held, release } = heldSave();
+		route(network, "patch", PATCH, async () => {
+			await held;
+			return ok(SAVED());
+		});
+		const { user, onClose } = setup();
+		await ready("Cancel Netflix");
+		await user.click(choice(/^On a later date/));
+		await user.click(button("Cancel Netflix"));
+		await waitFor(() => expect(choice(/^Now/)).toBeDisabled());
+		expect(button(/^End date/)).toBeDisabled();
+		expect(button("Keep Netflix")).toHaveAttribute("aria-disabled", "true");
+		release();
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+	});
+
+	test("charges that wait for a connection say they could not be loaded", async () => {
+		const online = offline();
+		setup();
+		expect(
+			await screen.findByText("Charges could not be loaded."),
+		).toBeVisible();
+		online();
+	});
+
+	test("neither the strip nor the failure shows while the charges load", async () => {
+		setup();
+		expect(screen.queryByRole("list")).toBeNull();
+		expect(screen.queryByText("Charges could not be loaded.")).toBeNull();
+		expect(await screen.findByRole("list")).toBeVisible();
 	});
 });

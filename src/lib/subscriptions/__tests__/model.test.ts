@@ -1054,3 +1054,29 @@ describe("monthItems and monthTotals (BR-F05-38, AC-F05-24)", () => {
 		expect(monthTotals([])).toEqual({ chargedMinor: 0, toComeMinor: 0 });
 	});
 });
+
+describe("the largest total (BR-F05-17)", () => {
+	const yearly = (amountMinor: number) => ({
+		amountMinor,
+		cadence: { unit: "month", every: 12 } satisfies Cadence,
+	});
+
+	test("a total of exactly the largest safe whole number is kept", () => {
+		expect(costTotals([yearly(Number.MAX_SAFE_INTEGER)]).yearlyMinor).toBe(
+			Number.MAX_SAFE_INTEGER,
+		);
+	});
+
+	test("one more is refused, saying why", () => {
+		expect(() =>
+			costTotals([yearly(Number.MAX_SAFE_INTEGER), yearly(1)]),
+		).toThrow("The total is too large to hold as a whole number.");
+	});
+});
+
+test("the window is 30 days when none is given: the 30th is in, the 31st is not", () => {
+	const due = (startDate: string) =>
+		dated({ startDate, chargesFrom: startDate, charged: [] });
+	expect(upcomingCharges([due("2026-12-02")], TODAY)).toHaveLength(1);
+	expect(upcomingCharges([due("2026-12-03")], TODAY)).toHaveLength(0);
+});

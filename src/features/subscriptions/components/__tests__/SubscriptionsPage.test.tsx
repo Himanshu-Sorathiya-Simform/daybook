@@ -3442,3 +3442,179 @@ describe("the keys that act as the menu's items do (BR-F05-45, D-630)", () => {
 		).toBeVisible();
 	});
 });
+
+describe("small things that must hold in the page", () => {
+	const golden = subscriptionList();
+	const [netflix] = golden.items;
+	const netflixPath = `/api/subscriptions/${netflix!.id}`;
+	const rowNamed = (name: string) =>
+		screen.getByRole("row", { name: new RegExp(`^${name}`) });
+	const pick = async (
+		user: ReturnType<typeof userEvent.setup>,
+		of: string,
+		item: string,
+	) => {
+		await user.click(screen.getByRole("button", { name: `Actions for ${of}` }));
+		await user.click(screen.getByRole("menuitem", { name: item }));
+	};
+	const paused: SubscriptionList = {
+		...golden,
+		items: golden.items.map((item) =>
+			item.id === netflix!.id ?
+				{
+					...item,
+					status: "paused",
+					pause: { from: "2026-10-05", until: "2027-01-05" },
+					nextDueOn: "2027-01-05",
+				}
+			:	item,
+		),
+	};
+	const wide = () => media({ wide: true, docked: true });
+	const resumes = () =>
+		route(network, "patch", netflixPath, () =>
+			ok(changedAnswer({ ...netflix!, currency: "INR" })),
+		);
+	const deleted = () =>
+		route(network, "delete", netflixPath, () =>
+			ok({
+				changeDate: "2026-11-02",
+				chargesCreated: 0,
+				chargesKept: 2,
+				chargesDeleted: 0,
+				months: [],
+			}),
+		);
+
+	test("the server draws a remembered Table as the list when it does not know the window", () => {
+		const html = renderToString(seededPage({ initialView: "table" }));
+		expect(html).toContain("Within 7 days");
+		expect(html).not.toContain("Select a column heading to sort");
+	});
+
+	test("the Ended group opens at five rows, and Show all and Show fewer switch the rest", async () => {
+		wide();
+		const ended = Array.from({ length: 8 }, (_, i) =>
+			subscriptionItem("cultGym", {
+				id: `0192f0c4-7a1e-7c3b-9d2a-00000000ed${String(10 + i)}`,
+				name: `Old plan ${i + 1}`,
+				status: "ended",
+				endDate: `2026-0${i + 1}-15`,
+				nextDueOn: null,
+			}),
+		);
+		const { user } = renderPage({
+			seed: { ...golden, items: [...golden.items, ...ended] },
+		});
+		const shown = () => screen.queryAllByRole("row", { name: /^Old plan/ });
+		await user.click(screen.getByRole("button", { name: "Ended · 8" }));
+		expect(shown()).toHaveLength(5);
+		await user.click(screen.getByRole("button", { name: "Show all 8" }));
+		expect(shown()).toHaveLength(8);
+		await user.click(screen.getByRole("button", { name: "Show fewer" }));
+		expect(shown()).toHaveLength(5);
+	});
+
+	test("a deep link to a Subscription that is not there leaves the category filter", async () => {
+		wide();
+		const { user, calls } = renderPage({ seed: golden });
+		await user.click(screen.getByRole("button", { name: "Health" }));
+		act(() => {
+			window.history.pushState(
+				null,
+				"",
+				"/subscriptions?open=0192f0c4-0000-7000-8000-000000000000",
+			);
+		});
+		await waitFor(() => expect(calls.at(-1)?.mode).toBe("replace"));
+		expect(screen.getByRole("grid", { name: "Showing" })).toBeVisible();
+		expect(screen.queryByRole("row", { name: /^Netflix/ })).toBeNull();
+	});
+
+	test("View charges and Resume now open no dialog", async () => {
+		wide();
+		const patches = resumes();
+		const { user } = renderPage({ seed: paused });
+		await pick(user, "Netflix", "View charges");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await pick(user, "Netflix", "Resume now");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await waitFor(() => expect(patches).toHaveLength(1));
+	});
+
+	test("Resume now in the panel's status box ends the pause today", async () => {
+		wide();
+		const patches = resumes();
+		const { user } = renderPage({ seed: paused });
+		await user.click(rowNamed("Netflix"));
+		await user.click(
+			within(
+				await screen.findByRole("complementary", { name: "Subscription" }),
+			).getByRole("button", { name: "Resume now" }),
+		);
+		await waitFor(() => expect(patches).toHaveLength(1));
+		expect(patches[0]?.body).toEqual({
+			changedAt: expect.any(String),
+			pause: { from: "2026-10-05", until: "2026-11-02" },
+		});
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	test("deleting a Subscription of the filtered category keeps the filter", async () => {
+		wide();
+		deleted();
+		const { user } = renderPage({
+			seed: golden,
+			answer: () =>
+				ok({
+					...golden,
+					items: golden.items.filter((item) => item.id !== netflix!.id),
+				}),
+		});
+		await user.click(screen.getByRole("button", { name: "Entertainment" }));
+		await pick(user, "Netflix", "Delete");
+		await user.click(
+			await screen.findByRole("button", { name: "Delete Netflix" }),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("row", { name: /^Netflix/ })).toBeNull(),
+		);
+		await screen.findByText(/^Netflix deleted\./);
+		expect(screen.getByRole("grid", { name: "Showing" })).toBeVisible();
+		expect(rowNamed("Amazon Prime")).toBeVisible();
+		expect(screen.queryByRole("row", { name: /^Cult Gym/ })).toBeNull();
+	});
+
+	test("a delete clears the selection even when the list cannot be read again", async () => {
+		wide();
+		deleted();
+		const { user } = renderPage({
+			seed: golden,
+			answer: () => refuse(500, "internal_error"),
+		});
+		await user.click(rowNamed("Netflix"));
+		await pick(user, "Netflix", "Delete");
+		await user.click(
+			await screen.findByRole("button", { name: "Delete Netflix" }),
+		);
+		expect(
+			await screen.findByRole("heading", { name: "Your Subscriptions" }),
+		).toBeVisible();
+		expect(rowNamed("Netflix")).toHaveAttribute("aria-selected", "false");
+	});
+
+	test("Edit's cost line counts every Subscription of the list", async () => {
+		wide();
+		route(network, "get", "/api/payees", () =>
+			ok({ items: [], currency: "INR" }),
+		);
+		const { user } = renderPage({ seed: golden });
+		await pick(user, "Netflix", "Edit");
+		const amount = await screen.findByRole("textbox", { name: "Amount" });
+		await user.clear(amount);
+		await user.type(amount, "799");
+		expect(
+			await screen.findByText(/^Monthly cost ₹20,273\.92 → ₹20,423\.92/),
+		).toBeVisible();
+	});
+});

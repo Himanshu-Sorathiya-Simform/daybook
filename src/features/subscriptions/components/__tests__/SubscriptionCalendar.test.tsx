@@ -554,3 +554,71 @@ describe("SubscriptionCalendar loading and failing (BR-F05-38, BR-F05-48)", () =
 		expect(nov.querySelector(".bg-track")).toBeNull();
 	});
 });
+
+describe("small parts of the calendar", () => {
+	const never = async () => (await delay("infinite"), ok({}));
+
+	test("below 768 px the days hold bars and are a status while the charges load", async () => {
+		setup({ isWide: false, charges: never });
+		expect(
+			await screen.findByRole("status", { name: "Loading the month" }),
+		).toBeVisible();
+		expect(
+			screen.getByRole("region", { name: "1 Nov" }).parentElement,
+		).toHaveAttribute("aria-busy", "true");
+	});
+
+	test("below 768 px pressing an item reports it", async () => {
+		const { onSelectItem, user } = setup({ isWide: false });
+		await figures();
+		await user.click(screen.getByRole("button", { name: /Netflix/ }));
+		expect(onSelectItem).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ subscriptionId: ITEMS[0]!.id }),
+		);
+	});
+
+	test("only while the months load does the month row hold bars in place of figures", async () => {
+		setup({ months: never });
+		await figures();
+		const bars = () =>
+			screen.getByRole("listbox").querySelectorAll(".h-\\[0\\.7em\\]").length;
+		expect(bars()).toBe(8);
+	});
+
+	test("with the months read there are figures and no bars", async () => {
+		setup();
+		await screen.findByRole("option", { name: /^November 2026, charged/ });
+		expect(
+			screen.getByRole("listbox").querySelector(".h-\\[0\\.7em\\]"),
+		).toBeNull();
+	});
+
+	test("without a connection the months show dashes, not bars", async () => {
+		onlineManager.setOnline(false);
+		setup();
+		await screen.findByText("Charges could not be loaded.");
+		const nov = screen.getByRole("option", { name: "November 2026" });
+		expect(nov).toHaveTextContent("—");
+	});
+
+	test("once loaded nothing is labelled as loading", async () => {
+		setup();
+		await figures();
+		expect(screen.queryByLabelText("Loading the month")).toBeNull();
+	});
+
+	test.each([
+		["Later months", -1, /^September 2036/],
+		["Earlier months", 0, /^November 2016/],
+	] as const)(
+		"%s goes on until the next step would pass 120 months",
+		async (name, at, month) => {
+			const { user } = setup();
+			await figures();
+			const arrow = screen.getByRole("button", { name });
+			for (let step = 0; step < 41; step += 1) await user.click(arrow);
+			expect(screen.getAllByRole("option").at(at)).toHaveAccessibleName(month);
+		},
+		30000,
+	);
+});

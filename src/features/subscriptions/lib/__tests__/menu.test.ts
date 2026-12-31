@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
 
+import { DELETE_KEYS } from "@/lib/shortcut-keys";
 import type { Formats } from "../labels";
-import { rowMenu, shortcutAction, shortcutHints, type ShortcutKey } from "../menu";
+import {
+	keysFor,
+	type MenuAction,
+	rowMenu,
+	shortcutAction,
+	shortcutHints,
+	type ShortcutKey,
+} from "../menu";
 import { subscriptionItem } from "./fixtures";
 
 const F: Formats = {
@@ -350,5 +358,26 @@ describe("the keys that act as the menu's items do (BR-F05-45, D-630)", () => {
 		expect(
 			shortcutHints(subscriptionItem("netflix", { status: "upcoming" }), F),
 		).toEqual(["Delete to delete"]);
+	});
+});
+
+describe("the key shown beside each menu item", () => {
+	test.each<[MenuAction, string | undefined]>([
+		["edit", "E"],
+		["skip", "S"],
+		["pause", "P"],
+		["changePause", "P"],
+		["resume", "R"],
+		["resumeNow", "R"],
+		["keepGoing", "R"],
+		["cancel", "C"],
+		["changeEnd", "C"],
+		["viewCharges", undefined],
+	])("%s shows %s", (action, key) => {
+		expect(keysFor(action)).toBe(key);
+	});
+
+	test("Delete shows both of the keys that delete", () => {
+		expect(keysFor("delete")).toBe(DELETE_KEYS);
 	});
 });

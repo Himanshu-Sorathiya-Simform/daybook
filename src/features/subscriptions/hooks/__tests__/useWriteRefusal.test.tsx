@@ -3,6 +3,7 @@ import { HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api/client";
+import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import type { ChangeRequest } from "../../lib/conflict";
 import { subscriptionAnswer } from "../../lib/__tests__/fixtures";
 import { readSubscriptionDeleteRefusal } from "../../lib/write-errors";
@@ -115,6 +116,7 @@ describe("a 422 (section 8)", () => {
 			),
 		);
 		expect(result.current.fields).toEqual({ amountMinor: "Enter an amount." });
+		expect(result.current.failure).toBe("Choose a date.");
 	});
 });
 
@@ -309,5 +311,57 @@ describe("the conflict", () => {
 			),
 		);
 		expect(view.result.current.conflict?.current.version).toBe(3);
+	});
+});
+
+describe("the dialog's own line", () => {
+	const lined = async () => {
+		const view = setup();
+		await view.refused(await failure(() => refuse(500, "internal_error")));
+		expect(view.result.current.failure).not.toBeNull();
+		return view;
+	};
+
+	test("goes when a field changes", async () => {
+		const { result } = await lined();
+		act(() => result.current.clearField("name"));
+		expect(result.current.failure).toBeNull();
+	});
+
+	test("goes on a new press", async () => {
+		const { result } = await lined();
+		act(() => result.current.reset());
+		expect(result.current.failure).toBeNull();
+	});
+});
+
+describe("what is read again", () => {
+	const roots = ({ invalidate }: ReturnType<typeof setup>) =>
+		invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
+
+	test("after a 404, the profile and the Transactions too, since a Subscription is gone", async () => {
+		const view = setup();
+		await view.refused(await failure(() => refuse(404, "not_found")));
+		expect(roots(view)).toEqual(
+			expect.arrayContaining([
+				QUERY_ROOTS.subscriptions,
+				QUERY_ROOTS.profile,
+				QUERY_ROOTS.transactions,
+			]),
+		);
+	});
+
+	test("after a failed request, nothing", async () => {
+		const view = setup();
+		await view.refused(await failure(() => refuse(500, "internal_error")));
+		expect(roots(view)).toEqual([]);
+	});
+
+	test("after Keep theirs, only the Subscriptions and the Dashboard", async () => {
+		const view = setup();
+		await act(async () => view.result.current.dropConflict());
+		expect(roots(view).toSorted()).toEqual(
+			[QUERY_ROOTS.subscriptions, QUERY_ROOTS.dashboard].toSorted(),
+		);
 	});
 });

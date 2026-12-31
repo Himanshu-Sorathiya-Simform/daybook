@@ -118,3 +118,118 @@ describe("the view of the Subscriptions page (BR-F05-21)", () => {
 		expect(calendar()).toBeNull();
 	});
 });
+
+describe("what each view is given", () => {
+	const [NETFLIX] = GOLDEN.items;
+	const ended = Array.from({ length: 6 }, (_, i) => ({
+		...NETFLIX!,
+		id: `0192f0c4-0000-7000-8000-00000000000${i}`,
+		name: `Old plan ${i}`,
+		status: "ended" as const,
+		endDate: `2026-0${i + 1}-15`,
+		nextDueOn: null,
+	}));
+	const row = (name: RegExp) => screen.getByRole("row", { name });
+
+	test.each(["list", "table"] as const)(
+		"the %s marks the selection and reports a press on another row",
+		async (view) => {
+			const onSelect = vi.fn();
+			setup({ view, shown: GOLDEN, selected: NETFLIX!.id, onSelect });
+			expect(row(/Netflix/)).toHaveAttribute("aria-selected", "true");
+			await userEvent.click(row(/Cult Gym/));
+			expect(onSelect).toHaveBeenCalledExactlyOnceWith(GOLDEN.items[1]!.id);
+		},
+	);
+
+	test.each(["list", "table"] as const)(
+		"in the %s the arrow keys do what the page says",
+		async (view) => {
+			const onSelect = vi.fn();
+			setup({ view, shown: GOLDEN, arrows: "focus", onSelect });
+			await userEvent.keyboard("{ArrowDown}");
+			expect(onSelect).not.toHaveBeenCalled();
+			expect(document.activeElement).toHaveAttribute("data-key");
+		},
+	);
+
+	test("the list opens and widens its Ended group as told", async () => {
+		const onEndedOpenChange = vi.fn();
+		const onEndedAllChange = vi.fn();
+		const { unmount } = setup({
+			shown: { ...GOLDEN, items: ended },
+			onEndedOpenChange,
+		});
+		expect(screen.queryByRole("grid", { name: /^Ended/ })).toBeNull();
+		await userEvent.click(screen.getByRole("button", { name: /^Ended/ }));
+		expect(onEndedOpenChange).toHaveBeenCalledExactlyOnceWith(true);
+		unmount();
+
+		const five = setup({
+			shown: { ...GOLDEN, items: ended },
+			endedOpen: true,
+			onEndedAllChange,
+		});
+		expect(screen.queryByText("Old plan 0")).toBeNull();
+		await userEvent.click(screen.getByRole("button", { name: "Show all 6" }));
+		expect(onEndedAllChange).toHaveBeenCalledExactlyOnceWith(true);
+		five.unmount();
+
+		setup({
+			shown: { ...GOLDEN, items: ended },
+			endedOpen: true,
+			endedAll: true,
+		});
+		expect(screen.getByText("Old plan 0")).toBeVisible();
+	});
+
+	test("the list's row menu reports its action", async () => {
+		const onAction = vi.fn();
+		setup({ onAction });
+		// Only the calendar needs the measured width; the menu uses the real observer.
+		vi.unstubAllGlobals();
+		await userEvent.click(
+			screen.getByRole("button", { name: "Actions for Netflix" }),
+		);
+		await userEvent.click(screen.getByRole("menuitem", { name: /^Edit/ }));
+		expect(onAction).toHaveBeenCalledExactlyOnceWith("edit", NETFLIX!.id);
+	});
+
+	test("the table takes the page's sort and hands back a new one", async () => {
+		const onSortingChange = vi.fn();
+		setup({
+			view: "table",
+			sorting: [{ id: "name", desc: false }],
+			onSortingChange,
+		});
+		const heading = screen.getByRole("columnheader", { name: /^Name/ });
+		expect(heading).toHaveAttribute("aria-sort", "ascending");
+		await userEvent.click(heading);
+		expect(onSortingChange).toHaveBeenCalledOnce();
+	});
+
+	test("the table shows the category the filter is on, with a way to clear it", async () => {
+		const onClearCategory = vi.fn();
+		setup({ view: "table", category: "entertainment", onClearCategory });
+		await userEvent.click(screen.getByRole("button", { name: "Show all" }));
+		expect(onClearCategory).toHaveBeenCalledOnce();
+	});
+
+	test("the calendar marks the picked charge and reports another", async () => {
+		const onSelectItem = vi.fn();
+		setup({
+			view: "calendar",
+			selected: NETFLIX!.id,
+			markedDue: "2026-11-05",
+			onSelectItem,
+		});
+		const chip = await screen.findByRole("button", { name: /^Netflix, .*due$/ });
+		expect(chip).toHaveClass("bg-accent-soft");
+		const other = screen.getByRole("button", { name: /^Cult Gym, .*due$/ });
+		expect(other).not.toHaveClass("bg-accent-soft");
+		await userEvent.click(other);
+		expect(onSelectItem).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ subscriptionId: GOLDEN.items[1]!.id }),
+		);
+	});
+});

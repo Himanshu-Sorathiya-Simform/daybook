@@ -42,3 +42,9 @@ describe("when it offers to cancel instead (BR-F05-44)", () => {
 		expect(offersCancel({ status })).toBe(offered);
 	});
 });
+
+test("the way out: keep it under Ended by cancelling instead", () => {
+	expect(`${DELETE_TEXT.keepEnded}${DELETE_TEXT.cancelInstead}`).toBe(
+		"To keep it under Ended, cancel it instead",
+	);
+});

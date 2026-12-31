@@ -194,3 +194,22 @@ test("reports a choice to its caller", async () => {
 	await userEvent.setup().click(choice("Yearly"));
 	expect(onPresetChange).toHaveBeenCalledWith("yearly");
 });
+
+describe("small parts of the field", () => {
+	test("the number opens a phone's number keys", () => {
+		setup({ start: "custom" });
+		expect(screen.getByRole("textbox", { name: "Every" })).toHaveAttribute(
+			"inputmode",
+			"numeric",
+		);
+	});
+
+	test("disabled, the choices, the number and the unit all rest", async () => {
+		const user = setup({ start: "custom", isDisabled: true });
+		await user.click(choice("Weekly"));
+		expect(choice("Custom")).toBeChecked();
+		expect(screen.getByRole("textbox", { name: "Every" })).toBeDisabled();
+		await user.click(screen.getByRole("button", { name: /Unit/ }));
+		expect(screen.queryByRole("option")).not.toBeInTheDocument();
+	});
+});

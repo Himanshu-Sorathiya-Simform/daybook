@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { LIST_TEXT, PAGE_TEXT } from "../messages";
+import { LIST_TEXT, PAGE_TEXT, SUBSCRIPTIONS_TEXT } from "../messages";
 
 describe("the page's words (section 6)", () => {
 	test("hold the states' texts", () => {
@@ -30,4 +30,26 @@ describe("LIST_TEXT (BR-F05-22, BR-F05-37)", () => {
 		expect(LIST_TEXT.actionsFor("Netflix")).toBe("Actions for Netflix");
 		expect(LIST_TEXT.actionsFor("Cult Gym")).toBe("Actions for Cult Gym");
 	});
+});
+
+describe("the words for a write that failed (section 8)", () => {
+	test("a dialog says the changes are still there, a delete and a notice do not", () => {
+		expect(SUBSCRIPTIONS_TEXT).toMatchObject({
+			saveFailed:
+				"The Subscription could not be saved. Check your connection and try again. Your changes are still here.",
+			deleteFailed:
+				"The Subscription could not be deleted. Check your connection and try again.",
+			noticeFailed:
+				"The Subscription could not be saved. Check your connection and try again.",
+		});
+	});
+});
+
+test("the three views and the loading words", () => {
+	expect(PAGE_TEXT.viewNames).toEqual({
+		list: "List",
+		calendar: "Calendar",
+		table: "Table",
+	});
+	expect(PAGE_TEXT.loading).toBe("Loading Subscriptions");
 });

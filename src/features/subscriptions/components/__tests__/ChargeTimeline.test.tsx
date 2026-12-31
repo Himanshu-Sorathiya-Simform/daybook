@@ -158,3 +158,32 @@ describe("ChargeTimeline (BR-F05-40, AC-F05-37)", () => {
 		});
 	});
 });
+
+describe("its buttons", () => {
+	test("Undo skip follows the caption after a space, small and quiet", () => {
+		setup(
+			chargeTimeline(
+				subscriptionItem("netflix", { skips: ["2026-11-05"] }),
+				[],
+				FORMATS,
+			),
+		);
+		const button = screen.getByRole("button", { name: "Undo skip" });
+		expect(button.parentElement?.textContent).toMatch(/\S Undo skip$/);
+		expect(button).toHaveClass("h-8");
+		expect(button).toHaveClass("not-aria-disabled:hover:border-line-strong");
+	});
+
+	test("Show all is small and quiet too", () => {
+		setup(
+			chargeTimeline(
+				subscriptionItem("netflix", { nextDueOn: "2026-11-05" }),
+				Array.from({ length: 9 }, (_, i) => paid(`2026-0${i + 1}-01`)),
+				FORMATS,
+			),
+		);
+		const button = screen.getByRole("button", { name: /^Show all/ });
+		expect(button).toHaveClass("h-8");
+		expect(button).toHaveClass("not-aria-disabled:hover:border-line-strong");
+	});
+});

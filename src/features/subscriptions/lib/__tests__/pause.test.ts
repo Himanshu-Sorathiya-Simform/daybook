@@ -374,3 +374,48 @@ describe("pause edge cases the golden data hides (BR-F05-43)", () => {
 		});
 	});
 });
+
+test("the rest of the dialog's words", () => {
+	expect(PAUSE_TEXT).toMatchObject({
+		skip: "Skip",
+		until: "Until a date",
+		dateLabel: "Until",
+		stripLabel: "Charges around today",
+		counts: {
+			n1: "The next charge",
+			n2: "2 charges",
+			n3: "3 charges",
+			date: "Until a date",
+		},
+	});
+});
+
+test("Until a date makes no pause when no charge is left to pause", () => {
+	const over = subscriptionItem("netflix", {
+		status: "ending",
+		endDate: "2026-11-03",
+		nextDueOn: null,
+	});
+	const found = pauseView({
+		item: over,
+		values: { choice: "date", until: "2027-01-05" },
+		locale: IN,
+		changedAt: NOW,
+	});
+	expect(found.pause).toBeNull();
+	expect(found.body).toBeNull();
+});
+
+test.each([
+	["n1", "2026-12-05"],
+	["n2", "2027-01-05"],
+	["n3", "2027-02-05"],
+] as const)("%s pauses that many charges and ends on the next", (choice, until) => {
+	const found = pauseView({
+		item: NETFLIX,
+		values: { choice, until: "2027-01-05" },
+		locale: IN,
+		changedAt: NOW,
+	});
+	expect(found.pause).toEqual({ from: "2026-11-05", until });
+});

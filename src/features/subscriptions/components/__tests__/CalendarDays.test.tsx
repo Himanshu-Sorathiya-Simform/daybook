@@ -281,3 +281,35 @@ describe("CalendarDays while loading (BR-F05-38)", () => {
 		expect(week("1 Nov").parentElement).toHaveAttribute("aria-busy", "true");
 	});
 });
+
+describe("small parts of the days", () => {
+	test("today with nothing due is the line that is scrolled to", () => {
+		setup();
+		const target = scrolled.mock.contexts[0] as HTMLElement;
+		expect(target).toHaveClass("min-h-9");
+		expect(target).toHaveClass("scroll-mt-40");
+	});
+
+	test("today with an item is scrolled to as well", () => {
+		setup({ today: "2026-11-05" });
+		expect(scrolled).toHaveBeenCalledOnce();
+		expect(scrolled.mock.contexts[0] as HTMLElement).toHaveTextContent(
+			"Netflix",
+		);
+	});
+
+	test("an empty day and a run of them are ruled, quiet lines", () => {
+		setup();
+		for (const text of ["Fri 6 to Sun 8", "Tue 3"]) {
+			const line = screen.getByText(text).closest(".border-t");
+			expect(line).toHaveClass("text-ink-3", "text-small", "border-line");
+		}
+	});
+
+	test("Show days is a small quiet button", () => {
+		setup();
+		const button = within(week("30 Nov")).getByRole("button");
+		expect(button).toHaveClass("h-8");
+		expect(button).toHaveClass("border-transparent", "bg-transparent");
+	});
+});

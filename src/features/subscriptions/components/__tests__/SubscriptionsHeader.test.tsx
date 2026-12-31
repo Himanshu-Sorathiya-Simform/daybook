@@ -135,3 +135,22 @@ describe("SubscriptionsHeader (BR-F05-21)", () => {
 		).toBeVisible();
 	});
 });
+
+test("the switch is the small one, and Add has a plus", () => {
+	renderHeader();
+	expect(screen.getByRole("radio", { name: "List" }).closest("label")).toHaveClass(
+		"h-6.5",
+	);
+	expect(
+		screen
+			.getByRole("button", { name: "Add a Subscription" })
+			.querySelector("svg"),
+	).toHaveClass("lucide-plus");
+});
+
+test("Add is marked as the page's add button, where lost focus goes", () => {
+	renderHeader();
+	expect(
+		screen.getByRole("button", { name: "Add a Subscription" }),
+	).toHaveAttribute("data-page-add");
+});

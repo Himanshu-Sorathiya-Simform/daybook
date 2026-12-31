@@ -1,8 +1,10 @@
+import { SUBSCRIPTION_MESSAGES } from "@/lib/subscriptions/messages";
 import { describe, expect, test } from "vitest";
 
 import {
 	addNextDates,
 	addView,
+	CADENCE_CHOICES,
 	cadenceOf,
 	createBody,
 	DIALOG_TEXT,
@@ -13,13 +15,16 @@ import {
 	fieldMessages,
 	filledHint,
 	nextChargesLine,
+	NOTE_MAX,
 	pastChoices,
 	scheduleSummary,
 	spanBefore,
 	startDateOk,
 	startValues,
+	UNIT_CHOICES,
 	wasHints,
 	yesterday,
+	SERVER_FIELD,
 } from "../dialog";
 import { subscriptionItem, IN_LOCALE as IN } from "./fixtures";
 
@@ -682,5 +687,140 @@ describe("the dialog's words and dates", () => {
 	test("yesterday is the day before today", () => {
 		expect(yesterday("2026-11-02")).toBe("2026-11-01");
 		expect(yesterday("2026-01-01")).toBe("2025-12-31");
+	});
+});
+
+describe("every word of the dialog (section 8)", () => {
+	test("its labels, hints and lines", () => {
+		expect(DIALOG_TEXT).toMatchObject({
+			cancel: "Cancel",
+			offline: "You are offline. Connect to save.",
+			name: "Name",
+			namePlaceholder: "Netflix, rent, insurance…",
+			payeesHeading: "Payees you've paid",
+			amount: "Amount",
+			howOften: "How often",
+			every: "Every",
+			unit: "Unit",
+			customHint: "Every 2 months, every 6 months, every 2 weeks…",
+			startedOn: "Started on",
+			startedHint:
+				"The date of the first charge. Daybook repeats from this date.",
+			addNote: "Add a note",
+			note: "Note",
+			whatChanges: "What changes",
+			stripLabel: "Charges around today",
+			today: "Today",
+			schedule:
+				"Past charges stay as they are. The new schedule applies from tomorrow.",
+			noteOnly: "Only the note changes. Charges stay as they are.",
+			chargesFailed: "Charges could not be loaded.",
+			loadingCharges: "Loading charges",
+			retry: "Retry",
+			alsoPastDetail: "Name and category only. Past amounts never change.",
+		});
+	});
+
+	test("How often offers four presets and Custom, in order", () => {
+		expect(CADENCE_CHOICES).toEqual([
+			{ value: "weekly", label: "Weekly" },
+			{ value: "monthly", label: "Monthly" },
+			{ value: "quarterly", label: "Every 3 months" },
+			{ value: "yearly", label: "Yearly" },
+			{ value: "custom", label: "Custom" },
+		]);
+	});
+
+	test("Unit offers weeks and months", () => {
+		expect(UNIT_CHOICES).toEqual([
+			{ value: "week", label: "weeks" },
+			{ value: "month", label: "months" },
+		]);
+	});
+
+	test("a note holds 500 characters", () => {
+		expect(NOTE_MAX).toBe(500);
+	});
+});
+
+describe("the fields at their edges", () => {
+	test("Edit opens with the three choices at their defaults, as Add does", () => {
+		expect(startValues(NETFLIX, IN)).toMatchObject({
+			past: "no",
+			skipDouble: true,
+			alsoPast: false,
+		});
+	});
+
+	test("Edit of a weekly Subscription keeps the custom fields at 2 months", () => {
+		const weekly = subscriptionItem("netflix", {
+			cadence: { unit: "week", every: 1 },
+		});
+		expect(startValues(weekly, IN)).toMatchObject({
+			preset: "weekly",
+			every: "2",
+			unit: "month",
+		});
+	});
+
+	test.each(["2.5", "1e1", " 3", "-2", ""])(
+		"a custom number of %j is no cadence",
+		(every) => {
+			expect(cadenceOf({ preset: "custom", every, unit: "month" })).toBeNull();
+		},
+	);
+
+	test("fields with nothing wrong have no message at all, not even an empty one", () => {
+		expect(fieldMessages(filled(), IN, null)).toStrictEqual({});
+		expect(fieldMessages(startValues(NETFLIX, IN), IN, NETFLIX)).toStrictEqual(
+			{},
+		);
+	});
+
+	test("a start date left empty says it is not a date, not that it is out of range", () => {
+		const { startDate, ...others } = fieldMessages(
+			filled({ startDate: "" }),
+			IN,
+			null,
+		);
+		expect(startDate).toBe(SUBSCRIPTION_MESSAGES.date);
+		expect(others).toStrictEqual({});
+	});
+});
+
+describe("what an Add shows, at its edges", () => {
+	test("a start today does not read Starts", () => {
+		const { schedule } = addView(filled({ startDate: "2026-11-02" }), IN);
+		expect(JSON.stringify(schedule)).not.toContain("Starts");
+		expect(
+			JSON.stringify(
+				addView(filled({ startDate: "2026-11-03" }), IN).schedule,
+			),
+		).toContain("Starts");
+	});
+
+	test("the past choice names the Subscription and its first charge to come", () => {
+		const { past } = addView(filled({ startDate: "2026-09-05" }), IN);
+		expect(past?.heading).toMatch(/^Netflix started /);
+		expect(past?.no.description).toMatch(/^First charge: Thu, 5 Nov\. /);
+	});
+});
+
+test("an Edit's schedule line has no cost while its amount is not a number", () => {
+	const values = { ...startValues(NETFLIX, IN), amount: "abc" };
+	const line = JSON.stringify(editSchedule(values, ["2026-11-05"], IN));
+	expect(line).not.toContain("a year");
+	expect(line).not.toContain("NaN");
+	expect(line).toContain("5 Nov");
+});
+
+test("each field answers to the server's field of the same meaning", () => {
+	expect(SERVER_FIELD).toEqual({
+		name: "name",
+		amount: "amountMinor",
+		cadence: "cadence",
+		category: "category",
+		startDate: "startDate",
+		note: "note",
 	});
 });

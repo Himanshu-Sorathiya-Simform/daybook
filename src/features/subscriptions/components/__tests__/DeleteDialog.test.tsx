@@ -12,6 +12,7 @@ import {
 	IN_LOCALE as IN,
 } from "../../lib/__tests__/fixtures";
 import type { SubscriptionItem } from "../../lib/types";
+import { heldSave } from "./writeDialogSuites";
 import { DeleteDialog, type DeleteDialogProps } from "../DeleteDialog";
 
 const network = testNetwork({ restoreMocks: true });
@@ -388,5 +389,59 @@ describe("offline, before M5", () => {
 		});
 		await user.click(button("Keep Netflix"));
 		expect(onClose).toHaveBeenCalledOnce();
+	});
+});
+
+describe("its look", () => {
+	test("Delete is the danger button", () => {
+		setup();
+		expect(button("Delete Netflix")).toHaveClass("border-neg");
+	});
+
+	test("cancel it instead reads as part of its sentence", () => {
+		setup();
+		const link = button("cancel it instead");
+		expect(link.parentElement?.textContent).toMatch(
+			/skipped dates\. To keep it under Ended.* cancel it instead\.$/,
+		);
+		expect(link).toHaveClass("text-caption", "h-auto");
+		expect(link).toHaveClass("not-aria-disabled:hover:border-line-strong");
+	});
+
+	test("Delete can be pressed when online", () => {
+		setup();
+		expect(button("Delete Netflix")).not.toHaveAttribute(
+			"aria-disabled",
+			"true",
+		);
+		expect(screen.queryByText("You are offline. Connect to save.")).toBeNull();
+	});
+
+	test("a closed dialog shows nothing", () => {
+		setup(NETFLIX, { isOpen: false });
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	});
+});
+
+describe("its look and its waits", () => {
+	test("the button is the danger one, and no failure shows at first", () => {
+		setup();
+		expect(button("Delete Netflix")).toHaveClass("border-neg");
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	test("Keep rests while the delete is out", async () => {
+		const { held, release } = heldSave();
+		route(network, "delete", PATH, async () => {
+			await held;
+			return ok(DELETED);
+		});
+		const { user, onClose } = setup();
+		await user.click(button("Delete Netflix"));
+		await waitFor(() =>
+			expect(button("Keep Netflix")).toHaveAttribute("aria-disabled", "true"),
+		);
+		release();
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
 	});
 });

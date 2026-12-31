@@ -624,3 +624,67 @@ describe("what Undo sends after a change (BR-F05-34)", () => {
 		expect(body(sent, over)).toEqual(expected);
 	});
 });
+
+describe("a delete's notice counts the charges the server kept", () => {
+	const deleted = (had: number, kept: number) =>
+		text({
+			kind: "delete",
+			before: subscriptionItem("netflix", { chargeCount: had }),
+			saved: {
+				changeDate: F.today,
+				chargesCreated: 0,
+				chargesKept: kept,
+				chargesDeleted: 0,
+				months: [],
+			},
+		});
+
+	test("not the ones the page last read", () => {
+		expect(deleted(0, 2)).toBe(
+			"Netflix deleted. Its charges stay in Transactions.",
+		);
+		expect(deleted(2, 0)).toBe("Netflix deleted.");
+	});
+
+	test("one kept charge is enough to say so", () => {
+		expect(deleted(0, 1)).toBe(
+			"Netflix deleted. Its charges stay in Transactions.",
+		);
+	});
+});
+
+test("a pause the answer does not hold names no date", () => {
+	expect(
+		text({
+			kind: "pause",
+			before: NETFLIX,
+			saved: changed({ pause: null }),
+			sent: { changedAt: AT, pause: null },
+		}),
+	).toBe("Netflix paused.");
+});
+
+test("the notices of an Add and of an Edit may show in the panel", () => {
+	const add = confirmedNotice(
+		{
+			kind: "add",
+			saved: {
+				...subscriptionAnswer("netflix", { version: 1 }),
+				chargesCreated: 0,
+			},
+			sent: {} as never,
+		},
+		F,
+	);
+	const edit = confirmedNotice(
+		{
+			kind: "edit",
+			before: NETFLIX,
+			saved: changed({ name: "Netflix HD" }),
+			sent: { changedAt: AT, name: "Netflix HD" },
+		},
+		F,
+	);
+	expect(add.inPanel).toBe(true);
+	expect(edit.inPanel).toBe(true);
+});

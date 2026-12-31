@@ -327,3 +327,23 @@ describe("the strip: what is left out and how far it looks (BR-F05-42)", () => {
 		);
 	});
 });
+
+test("the rest of the dialog's words", () => {
+	expect(RESUME_TEXT.how).toBe("How to resume");
+	expect(RESUME_TEXT.never).toBe("It never actually stopped");
+	expect(RESUME_TEXT.stripLabel).toBe("Charges around today");
+	expect(RESUME_TEXT.restartLine).toBe("Charges restart from today.");
+});
+
+test("four missed dates name the first three, then an ellipsis", () => {
+	const long = subscriptionItem("netflix", {
+		status: "ended",
+		startDate: "2026-05-05",
+		chargesFrom: "2026-05-05",
+		endDate: "2026-06-30",
+		nextDueOn: null,
+	});
+	expect(view({ charges: [] }, long).choices?.never.description).toBe(
+		"Also adds the 4 missed charges: 5 Jul, 5 Aug, 5 Sept…, ₹2,596.00.",
+	);
+});

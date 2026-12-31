@@ -263,3 +263,14 @@ describe("the category buttons (BR-F05-40, BR-F05-50, D-622)", () => {
 		expect(screen.getByText("Housing")).toBeVisible();
 	});
 });
+
+test("one category alone still has its list", () => {
+	const list = golden();
+	render(
+		<PanelSummary
+			list={{ ...list, items: [list.items[0]!] }}
+			formats={FORMATS}
+		/>,
+	);
+	expect(screen.getAllByRole("listitem")).toHaveLength(1);
+});

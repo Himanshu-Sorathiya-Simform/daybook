@@ -260,3 +260,39 @@ describe("the words", () => {
 		expect(CONFLICT_TEXT.keepTheirs).toBe("Keep theirs");
 	});
 });
+
+describe("the words under and around the table", () => {
+	test("read as the spec words them", () => {
+		expect(CONFLICT_TEXT).toMatchObject({
+			intro: "Your version and the saved one are side by side, with the differences marked.",
+			deleteIntro:
+				"It changed after you chose to delete it. Delete it anyway, or keep it as it is saved now.",
+			field: "Field",
+			mine: "Yours",
+			theirs: "Saved now",
+			differs: "Differs",
+			writeLine:
+				"Keep mine saves your change to the Subscription as it is saved now.",
+			undoLine:
+				"Keep mine puts the Subscription back as it was before your change.",
+			deleteLine: "Its charges stay in Transactions as ordinary expenses.",
+		});
+	});
+});
+
+test("a change that sends only the time leaves every value as saved", () => {
+	const saved = {
+		...BASE,
+		endDate: "2026-12-31",
+		pause: { from: "2026-11-05", until: "2027-01-05" },
+		note: "Family",
+		skips: ["2026-10-05"],
+	};
+	expect(
+		applyRequest(saved, {
+			kind: "change",
+			id: NETFLIX.id,
+			body: { changedAt: AT },
+		}),
+	).toStrictEqual(saved);
+});

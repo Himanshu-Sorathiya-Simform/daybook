@@ -192,3 +192,17 @@ describe("also changing the past charges (BR-F05-30)", () => {
 		expect(screen.getByRole("checkbox", { name: /Also change/ })).toBeDisabled();
 	});
 });
+
+test("the skip rests in a disabled section", () => {
+	setup(
+		{
+			doubleCharge: {
+				skipOn: "2026-11-04",
+				title: "Skip 4 Nov, so it isn't charged twice",
+				description: "x",
+			},
+		},
+		{ isDisabled: true },
+	);
+	expect(screen.getByRole("checkbox", { name: /^Skip 4 Nov/ })).toBeDisabled();
+});

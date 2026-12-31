@@ -1948,3 +1948,47 @@ describe("pause (BR-F05-28, BR-F05-29, BR-F05-43)", () => {
 		});
 	});
 });
+
+describe("the day on either side", () => {
+	test("next charges stop at 120 months, a day later is not looked at", () => {
+		const far = (startDate: string) =>
+			nextChargeDates(sub({ startDate, chargesFrom: startDate }), {
+				from: GOLDEN_TODAY,
+				count: 1,
+			});
+		expect(far("2036-11-02")).toEqual(["2036-11-02"]);
+		expect(far("2036-11-03")).toEqual([]);
+	});
+
+	test("a date missed the day after the last charge is named as passed", () => {
+		expect(
+			scheduleChangeNote({
+				next: sub({ startDate: "2026-09-06", chargesFrom: "2026-11-03" }),
+				lastChargeOn: "2026-10-05",
+				changeDate: GOLDEN_TODAY,
+			}),
+		).toEqual({
+			kind: "passed",
+			passedOn: "2026-10-06",
+			nextOn: "2026-11-06",
+		});
+	});
+
+	test("a charge due the day after the end date was missed", () => {
+		expect(
+			resumeGapDates(
+				{ ...sub({ endDate: "2026-10-04" }), charged: [], skipped: [] },
+				GOLDEN_TODAY,
+			),
+		).toEqual(["2026-10-05"]);
+	});
+
+	test("a pause can start on a charge due tomorrow", () => {
+		expect(
+			pausableDates(
+				sub({ startDate: "2026-09-03", chargesFrom: "2026-09-03" }),
+				{ changeDate: GOLDEN_TODAY, to: "2026-12-31" },
+			),
+		).toEqual(["2026-11-03", "2026-12-03"]);
+	});
+});

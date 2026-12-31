@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { goldenSubscription, GOLDEN_TODAY } from "./golden";
 import {
+	CADENCE_UNITS,
 	addPeriod,
 	type Cadence,
 	type Chargeable,
@@ -933,4 +934,8 @@ describe("nextDueOn (BR-F05-19)", () => {
 			),
 		).toBe("2026-02-28");
 	});
+});
+
+test("a cadence counts in weeks or months", () => {
+	expect(CADENCE_UNITS).toEqual(["week", "month"]);
 });

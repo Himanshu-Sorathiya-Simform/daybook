@@ -13,7 +13,7 @@ import {
 } from "@/components/app/__tests__/helpers";
 import { isUuidV7 } from "@/lib/ids";
 import type { PayeeItem, PayeesAnswer } from "@/lib/transactions/answers";
-import { ok, refuse, route } from "../../hooks/__tests__/helpers";
+import { offline, ok, refuse, route } from "../../hooks/__tests__/helpers";
 import {
 	charge,
 	listPage,
@@ -24,6 +24,7 @@ import {
 	changedAnswer,
 } from "../../lib/__tests__/fixtures";
 import type { SubscriptionItem } from "../../lib/types";
+import { calendarDay, firstWeekday, heldSave } from "./writeDialogSuites";
 import {
 	SubscriptionDialog,
 	type SubscriptionDialogProps,
@@ -1103,6 +1104,7 @@ describe("saving an Edit (BR-F05-46, section 11)", () => {
 		});
 		expect(also).not.toBeChecked();
 		await user.click(also);
+		expect(also).toBeChecked();
 		await user.click(saveButton());
 		await waitFor(() => expect(onClose).toHaveBeenCalled());
 		expect(patches[0]?.body).toEqual({
@@ -1407,4 +1409,428 @@ describe("a refused Edit keeps the dialog open (section 8)", () => {
 		).toBeVisible();
 		expect(onClose).not.toHaveBeenCalled();
 	});
+});
+
+describe("each field's message, look and waits", () => {
+	const PATCH = `/api/subscriptions/${NETFLIX.id}`;
+	const NOTED = subscriptionItem("netflix", { note: "Family plan" });
+	const ready = () =>
+		waitFor(() =>
+			expect(saveButton()).not.toHaveAttribute("aria-disabled", "true"),
+		);
+	const noteBox = () => screen.getByRole("textbox", { name: /Note/ });
+
+	test.each<[string, string, (user: User) => Promise<void>]>([
+		["name", "name", (user) => user.type(textName(), "x")],
+		["amount", "amountMinor", (user) => user.type(amountBox(), "1")],
+		["category", "category", (user) => user.click(tile("Housing"))],
+		["start", "startDate", (user) => pickStart(user, "2026-09-10")],
+		["note", "note", (user) => user.type(noteBox(), "x")],
+	])(
+		"a refused %s has its message, which goes when it changes",
+		async (_name, key, change) => {
+			route(network, "patch", PATCH, () =>
+				refuse(422, "validation_failed", {
+					message: "m",
+					fields: { [key]: "Not this one." },
+				}),
+			);
+			const { user } = renderDialog(NOTED);
+			await ready();
+			// A change to send, in a field the case is not about.
+			if (key === "name") {
+				await user.clear(amountBox());
+				await user.type(amountBox(), "799");
+			} else await user.type(textName(), " Two");
+			await user.click(saveButton());
+			expect(await screen.findByText("Not this one.")).toBeVisible();
+			await change(user);
+			await waitFor(() =>
+				expect(screen.queryByText("Not this one.")).toBeNull(),
+			);
+		},
+	);
+
+	test("a refused custom cadence's message goes when its number or its unit changes", async () => {
+		route(network, "patch", PATCH, () =>
+			refuse(422, "validation_failed", {
+				message: "m",
+				fields: { cadence: "Not this one." },
+			}),
+		);
+		const { user } = renderDialog(NETFLIX);
+		await ready();
+		await user.click(tile("Custom"));
+		const every = () => screen.getByRole("textbox", { name: "Every" });
+		await user.clear(every());
+		await user.type(every(), "5");
+		await user.click(saveButton());
+		await screen.findByText("Not this one.");
+		await user.type(every(), "{Backspace}4");
+		expect(screen.queryByText("Not this one.")).toBeNull();
+		await ready();
+		await user.click(saveButton());
+		await screen.findByText("Not this one.");
+		await user.click(button(/Unit/));
+		await user.click(screen.getByRole("option", { name: "weeks" }));
+		expect(screen.queryByText("Not this one.")).toBeNull();
+	});
+
+	test("every field rests while an Edit saves", async () => {
+		const { held, release } = heldSave();
+		route(network, "patch", PATCH, async () => {
+			await held;
+			return ok(
+				changedAnswer(
+					subscriptionAnswer("netflix", { version: NETFLIX.version + 1 }),
+				),
+			);
+		});
+		const { user, onClose } = renderDialog(NOTED);
+		await ready();
+		await user.clear(amountBox());
+		await user.type(amountBox(), "799");
+		await user.click(saveButton());
+		await waitFor(() => expect(textName()).toBeDisabled());
+		expect(amountBox()).toBeDisabled();
+		expect(noteBox()).toBeDisabled();
+		expect(button(/^Started on/)).toBeDisabled();
+		for (const radio of within(
+			screen.getByRole("radiogroup", { name: "Category" }),
+		).getAllByRole("radio"))
+			expect(radio).toBeDisabled();
+		await user.click(tile("Weekly"));
+		expect(tile("Monthly")).toBeChecked();
+		release();
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+	});
+
+	test("the name and the past charges rest while an Add saves", async () => {
+		const { held, release } = heldSave();
+		route(network, "post", "/api/subscriptions", async () => {
+			await held;
+			return ok(CREATED());
+		});
+		const { user, onClose } = await openAdd(null);
+		await fillAdd(user);
+		await user.click(button(/^Started on/));
+		await user.click(calendarDay("1 November 2026"));
+		await user.click(addButton());
+		await waitFor(() => expect(nameBox()).toBeDisabled());
+		for (const radio of within(
+			screen.getByRole("radiogroup", { name: /charges? from before/ }),
+		).getAllByRole("radio"))
+			expect(radio).toBeDisabled();
+		release();
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+	});
+
+	test("Edit's name has its placeholder and says what it was", async () => {
+		const { user } = renderDialog(NETFLIX);
+		await ready();
+		expect(textName()).toHaveAttribute(
+			"placeholder",
+			"Netflix, rent, insurance…",
+		);
+		expect(screen.queryByText(/^Was /)).toBeNull();
+		await user.type(textName(), " Two");
+		expect(screen.getByText("Was Netflix")).toBeVisible();
+	});
+
+	test("the category and the start say what they were", async () => {
+		const { user } = renderDialog(NETFLIX);
+		await ready();
+		await user.click(tile("Housing"));
+		expect(screen.getByText("Was Entertainment")).toBeVisible();
+		await pickStart(user, "2026-09-10");
+		expect(screen.getByText("Was 5 Sept 2026")).toBeVisible();
+		expect(screen.queryByText(/^The date of the first charge/)).toBeNull();
+	});
+
+	test("leaving the amount tidies it, and leaves one that cannot be read", async () => {
+		const { user } = renderDialog(NETFLIX);
+		await ready();
+		await user.clear(amountBox());
+		await user.type(amountBox(), "1234.5");
+		await user.tab();
+		expect(amountBox()).toHaveValue("1,234.50");
+		await user.clear(amountBox());
+		await user.type(amountBox(), "abc");
+		await user.tab();
+		expect(amountBox()).toHaveValue("abc");
+	});
+
+	test("the note counts from 401 characters and stops at 500", async () => {
+		const { user } = renderDialog(
+			subscriptionItem("netflix", { note: "a".repeat(400) }),
+		);
+		expect(screen.queryByText("400 / 500")).toBeNull();
+		await user.type(noteBox(), "b");
+		expect(screen.getByText("401 / 500")).toBeVisible();
+		fireEvent.change(noteBox(), { target: { value: "c".repeat(501) } });
+		expect(noteBox()).toHaveValue("c".repeat(500));
+	});
+
+	test("the note is an optional box of two lines, not focused when it was there", () => {
+		renderDialog(NOTED);
+		expect(noteBox().tagName).toBe("TEXTAREA");
+		expect(noteBox()).toHaveAttribute("rows", "2");
+		expect(screen.getByText("(optional)")).toBeVisible();
+		expect(noteBox()).not.toHaveFocus();
+	});
+
+	test("Add a note is a small quiet button", () => {
+		renderDialog(NETFLIX);
+		expect(button("Add a note")).toHaveClass("h-8");
+		expect(button("Add a note")).toHaveClass(
+			"not-aria-disabled:hover:border-line-strong",
+		);
+	});
+
+	test("the dialog is the wide one", () => {
+		renderDialog(NETFLIX);
+		expect(document.querySelector(".max-w-160")).not.toBeNull();
+	});
+
+	test("charges that wait for a connection say they could not be loaded, and an Add's do not", async () => {
+		const online = offline();
+		const { unmount } = renderDialog(NETFLIX);
+		expect(
+			await screen.findByText("Charges could not be loaded."),
+		).toBeVisible();
+		unmount();
+		renderDialog(null);
+		expect(screen.queryByText("Charges could not be loaded.")).toBeNull();
+		online();
+	});
+
+	test("an Edit still reading its charges does not say they failed", async () => {
+		renderDialog(NETFLIX);
+		expect(screen.queryByText("Charges could not be loaded.")).toBeNull();
+		await ready();
+	});
+});
+
+describe("Started on's calendar (D-257)", () => {
+	const off = (date: string) =>
+		expect(calendarDay(date)).toHaveAttribute("aria-disabled", "true");
+	const on = (date: string) =>
+		expect(calendarDay(date)).not.toHaveAttribute("aria-disabled", "true");
+
+	test.each([
+		["2016-11-05", "1 November 2016", "2 November 2016"],
+		["2027-11-01", "3 November 2027", "2 November 2027"],
+	])(
+		"from %s, %s is out of reach and %s is not",
+		async (startDate, out, inside) => {
+			const { user } = renderDialog(
+				subscriptionItem("netflix", { startDate }),
+			);
+			await user.click(button(/^Started on/));
+			off(out);
+			on(inside);
+		},
+	);
+
+	test.each([
+		["monday", "Mon"],
+		["sunday", "Sun"],
+	] as const)(
+		"its weeks start on %s, as the profile's do",
+		async (start, name) => {
+			const { user } = renderDialog(NETFLIX, {
+				locale: { ...IN, weekStart: start },
+			});
+			await user.click(button(/^Started on/));
+			expect(firstWeekday()).toBe(name);
+		},
+	);
+
+	test("today has the ring", async () => {
+		const { user } = renderDialog(
+			subscriptionItem("netflix", { startDate: "2026-11-05" }),
+		);
+		await user.click(button(/^Started on/));
+		expect(calendarDay("2 November 2026")).toHaveClass("ring-accent");
+		expect(calendarDay("3 November 2026")).not.toHaveClass("ring-accent");
+	});
+});
+
+test("the past charges of an Edit rest while it saves", async () => {
+	const { held, release } = heldSave();
+	route(network, "patch", `/api/subscriptions/${NETFLIX.id}`, async () => {
+		await held;
+		return ok(
+			changedAnswer(
+				subscriptionAnswer("netflix", { version: NETFLIX.version + 1 }),
+			),
+		);
+	});
+	const { user, onClose } = renderDialog(
+		NETFLIX,
+		{},
+		{ charges: [paid(NETFLIX, "2026-09-05"), paid(NETFLIX, "2026-10-05")] },
+	);
+	await waitFor(() =>
+		expect(saveButton()).not.toHaveAttribute("aria-disabled", "true"),
+	);
+	await user.type(textName(), " Premium");
+	await user.click(saveButton());
+	await waitFor(() =>
+		expect(
+			screen.getByRole("checkbox", { name: /^Also change/ }),
+		).toBeDisabled(),
+	);
+	release();
+	await waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+describe("what an Edit and an Add read and keep", () => {
+	const PATCH = `/api/subscriptions/${NETFLIX.id}`;
+	const ready = () =>
+		waitFor(() =>
+			expect(saveButton()).not.toHaveAttribute("aria-disabled", "true"),
+		);
+	const every = () => screen.getByRole("textbox", { name: "Every" });
+	const searches = (calls: { path: string }[]) =>
+		calls.map((call) => call.path).filter((path) => path.includes("q="));
+
+	test("Save with a custom number out of range sends nothing and moves to it", async () => {
+		const patches = route(network, "patch", PATCH, () => ok({}));
+		const { user, onClose } = renderDialog(NETFLIX);
+		await ready();
+		await user.click(tile("Custom"));
+		await user.clear(every());
+		await user.type(every(), "0");
+		await user.click(saveButton());
+		await waitFor(() => expect(every()).toHaveFocus());
+		expect(patches).toHaveLength(0);
+		expect(onClose).not.toHaveBeenCalled();
+	});
+
+	test("an Edit's next charges leave out a skipped one", async () => {
+		renderDialog(subscriptionItem("netflix", { skips: ["2026-11-05"] }));
+		expect(await screen.findByText(/^Next charges: Sat, 5 Dec/)).toBeVisible();
+	});
+
+	test("an Edit looks for no duplicates, though it started in the past", async () => {
+		const { calls } = renderDialog(NETFLIX);
+		await ready();
+		expect(searches(calls)).toEqual([]);
+	});
+
+	test("an Add looks for duplicates only once its start is in the past, by the name without its spaces", async () => {
+		const { user, calls } = await openAdd(null);
+		await user.type(nameBox(), "Hulu Plus ");
+		await user.type(amountBox(), "399");
+		expect(searches(calls)).toEqual([]);
+		await pickStart(user, "2026-11-01");
+		await waitFor(() => expect(searches(calls)).not.toEqual([]));
+		for (const path of searches(calls))
+			expect(new URL(path, "http://x").searchParams.get("q")).toBe(
+				"Hulu Plus",
+			);
+	});
+
+	test("a custom cadence opens with its number and its unit", async () => {
+		renderDialog(
+			subscriptionItem("netflix", { cadence: { unit: "week", every: 5 } }),
+		);
+		expect(every()).toHaveValue("5");
+		expect(button(/Unit/)).toHaveTextContent("weeks");
+		await ready();
+	});
+
+	test("a refused cadence's message goes when another cadence is chosen", async () => {
+		route(network, "patch", PATCH, () =>
+			refuse(422, "validation_failed", {
+				message: "m",
+				fields: { cadence: "Not this one." },
+			}),
+		);
+		const { user } = renderDialog(NETFLIX);
+		await ready();
+		await user.click(tile("Custom"));
+		await user.clear(every());
+		await user.type(every(), "5");
+		await user.click(saveButton());
+		await screen.findByText("Not this one.");
+		await user.click(tile("Weekly"));
+		await user.click(tile("Custom"));
+		expect(every()).toBeVisible();
+		expect(screen.queryByText("Not this one.")).toBeNull();
+	});
+
+	test("the amount is the field amount, with the sign of the user's format", async () => {
+		renderDialog(NETFLIX, {
+			locale: { ...IN, currency: "USD", numberLocale: "en-CA" },
+		});
+		expect(amountBox()).toHaveAttribute("name", "amount");
+		expect(screen.getByText("US$")).toBeVisible();
+		await ready();
+	});
+
+	test("choosing a payee clears what was refused of its name, category and amount", async () => {
+		route(network, "post", "/api/subscriptions", () =>
+			refuse(422, "validation_failed", {
+				message: "m",
+				fields: {
+					name: "Not this name.",
+					category: "Not this category.",
+					amountMinor: "Not this amount.",
+				},
+			}),
+		);
+		const { user } = await openAdd(null);
+		await fillAdd(user, "Ren");
+		await user.click(addButton());
+		await screen.findByText("Not this amount.");
+		await user.click(
+			await screen.findByRole("option", { name: /Rent/, hidden: true }),
+		);
+		await waitFor(() => expect(nameBox()).toHaveValue("Rent"));
+		expect(screen.queryByText("Not this name.")).toBeNull();
+		expect(screen.queryByText("Not this category.")).toBeNull();
+		expect(screen.queryByText("Not this amount.")).toBeNull();
+	});
+});
+
+test("past charges ticked stay ticked when the name goes back and changes again", async () => {
+	const { user } = renderDialog(
+		NETFLIX,
+		{},
+		{ charges: [paid(NETFLIX, "2026-09-05"), paid(NETFLIX, "2026-10-05")] },
+	);
+	await waitFor(() =>
+		expect(saveButton()).not.toHaveAttribute("aria-disabled", "true"),
+	);
+	const also = () => screen.queryByRole("checkbox", { name: /^Also change/ });
+	await user.type(textName(), "x");
+	await user.click(also()!);
+	await user.type(textName(), "{Backspace}");
+	expect(also()).toBeNull();
+	await user.type(textName(), "y");
+	expect(also()).toBeChecked();
+});
+
+test("the duplicate note names the Subscription without the spaces typed after it", async () => {
+	const { user } = await openAdd(
+		null,
+		{},
+		{
+			duplicates: [
+				charge({
+					payee: "Hulu Plus",
+					occurredOn: "2026-11-01",
+					dueOn: null,
+					source: "manual",
+				}),
+			],
+		},
+	);
+	await user.type(nameBox(), "Hulu Plus ");
+	await user.type(amountBox(), "399");
+	await pickStart(user, "2026-11-01");
+	const note = await screen.findByText(/^You already have 1 Hulu Plus expense/);
+	expect(note.textContent).toContain("1 Hulu Plus expense");
 });

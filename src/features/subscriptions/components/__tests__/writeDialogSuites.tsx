@@ -1,7 +1,8 @@
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import type { SetupServer } from "msw/node";
-import { describe, expect, type Mock, test, vi } from "vitest";
+import { afterEach, describe, expect, type Mock, test, vi } from "vitest";
 
 import type { EditKind } from "../../hooks/useEditWrite";
 import { ok, refuse, route } from "../../hooks/__tests__/helpers";
@@ -121,6 +122,9 @@ export function conflictTests(h: WriteDialogHarness) {
  * it without a write. */
 export function offlineAndClosingTests(h: WriteDialogHarness) {
 	describe("offline, before M5", () => {
+		// The event below also takes TanStack Query offline, for the tests after it too.
+		afterEach(() => onlineManager.setOnline(true));
+
 		test("says so, disables the button and sends nothing", async () => {
 			vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 			const patches = route(h.network, "patch", h.patch, () => ok({}));
@@ -153,4 +157,25 @@ export function offlineAndClosingTests(h: WriteDialogHarness) {
 			expect(onClose).toHaveBeenCalledOnce();
 		});
 	});
+}
+
+/** A day of the open calendar by its date, "3 November 2026". */
+export function calendarDay(date: string) {
+	const [day, month, year] = date.split(" ");
+	return screen.getByRole("button", {
+		name: new RegExp(`${month} ${day}, ${year}`),
+	});
+}
+
+/** The weekday the open calendar's rows start on. */
+export const firstWeekday = () =>
+	screen.getAllByRole("columnheader", { hidden: true })[0]?.textContent;
+
+/** A save that stays out until the test lets it go, so what waits for it can be read at leisure. */
+export function heldSave() {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	return { held, release };
 }

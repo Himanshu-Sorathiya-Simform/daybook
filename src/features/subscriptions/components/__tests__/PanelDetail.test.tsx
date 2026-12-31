@@ -1,10 +1,13 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { useHotkey, HotkeysProvider } from "@tanstack/react-hotkeys";
 import userEvent from "@testing-library/user-event";
 import { delay } from "msw";
+import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
 import { AppProviders } from "@/components/app/AppProviders";
 import {
+	offline,
 	ok,
 	refuse,
 	route,
@@ -12,6 +15,7 @@ import {
 	testClient,
 	testNetwork,
 } from "../../hooks/__tests__/helpers";
+import { DELETE_KEYS } from "@/lib/shortcut-keys";
 import type { SubscriptionItem } from "../../lib/types";
 import { charge, listPage, subscriptionItem } from "../../lib/__tests__/fixtures";
 import { PanelDetail } from "../PanelDetail";
@@ -44,6 +48,7 @@ function setup(
 		paid(NETFLIX, "2026-10-05"),
 	],
 	selectedDue: string | null = null,
+	around: (panel: ReactNode) => ReactNode = (panel) => panel,
 ) {
 	const reads = route(
 		network,
@@ -62,16 +67,18 @@ function setup(
 			navigate={vi.fn()}
 			queryClient={client}
 		>
-			<PanelDetail
-				item={item}
-				formats={IN}
-				onClose={onClose}
-				onViewCharges={onViewCharges}
-				onAction={onAction}
-				onStatusAction={onStatusAction}
-				onUndoSkip={onUndoSkip}
-				selectedDue={due}
-			/>
+			{around(
+				<PanelDetail
+					item={item}
+					formats={IN}
+					onClose={onClose}
+					onViewCharges={onViewCharges}
+					onAction={onAction}
+					onStatusAction={onStatusAction}
+					onUndoSkip={onUndoSkip}
+					selectedDue={due}
+				/>,
+			)}
 		</AppProviders>
 	);
 	const view = render(element(selectedDue));
@@ -618,4 +625,140 @@ describe("the note (BR-F05-40)", () => {
 		expect(screen.getByRole("region", { name: "Note" })).toBeVisible();
 		expect(screen.queryByRole("button", { name: "Add a note" })).toBeNull();
 	});
+});
+
+/** The page's keys, which the panel's buttons name while they work. */
+function Keys() {
+	useHotkey("E", vi.fn());
+	useHotkey("P", vi.fn());
+	useHotkey("R", vi.fn());
+	useHotkey("C", vi.fn());
+	useHotkey(DELETE_KEYS, vi.fn());
+	return null;
+}
+
+describe("its small parts", () => {
+	test("each button names its key while the page's keys work", async () => {
+		setup(NETFLIX, [], null, (panel) => (
+			<>
+				<Keys />
+				{panel}
+			</>
+		));
+		for (const [name, keys] of [
+			["Add a note", "E"],
+			["Edit", "E"],
+			["Pause", "P"],
+			["Cancel Subscription", "C"],
+			["Delete", "Delete Backspace"],
+		] as const) {
+			await waitFor(() =>
+				expect(screen.getByRole("button", { name })).toHaveAttribute(
+					"aria-keyshortcuts",
+					keys,
+				),
+			);
+		}
+		await screen.findByRole("list");
+	});
+
+	test("with single keys off the hint names only the keys that still work", async () => {
+		setup(NETFLIX, [], null, (panel) => (
+			<HotkeysProvider suspendCharacterKeys>{panel}</HotkeysProvider>
+		));
+		expect(screen.queryByText(/E to edit/)).toBeNull();
+		expect(screen.getByText(/Esc to close/)).toBeVisible();
+		await screen.findByRole("list");
+	});
+
+	test("the footer's buttons look like what they do", async () => {
+		setup();
+		await screen.findByRole("list");
+		const look = (name: string) => screen.getByRole("button", { name });
+		expect(look("Edit")).toHaveClass("bg-accent");
+		expect(look("Pause")).toHaveClass("border-line-strong");
+		expect(look("Cancel Subscription")).toHaveClass("border-line-strong");
+		expect(look("Delete")).toHaveClass("border-neg");
+	});
+
+	test("Close details is small and has no outline", async () => {
+		setup();
+		const close = screen.getByRole("button", { name: "Close details" });
+		expect(close).toHaveClass("size-8");
+		expect(close).toHaveClass("border-transparent");
+		await screen.findByRole("list");
+	});
+
+	test("Add a note and View charges are small and quiet", async () => {
+		setup();
+		await screen.findByRole("list");
+		for (const name of ["Add a note", "View charges"]) {
+			const button = screen.getByRole("button", { name });
+			expect(button).toHaveClass("h-8");
+			expect(button).toHaveClass("not-aria-disabled:hover:border-line-strong");
+		}
+	});
+
+	test("the category is a dot with its name", async () => {
+		setup();
+		expect(
+			screen.getByText("Entertainment").querySelector(".rounded-full"),
+		).not.toBeNull();
+		await screen.findByRole("list");
+	});
+
+	test("only the paused badge has an icon, and badges are outlined", async () => {
+		setup(
+			subscriptionItem("netflix", {
+				status: "paused",
+				pause: { from: "2026-11-05", until: "2027-01-05" },
+			}),
+		);
+		const paused = screen.getByText(/^Paused until/);
+		expect(paused).toHaveClass("border-line-strong");
+		expect(paused.querySelector("svg")).toHaveClass("lucide-pause");
+		await screen.findByRole("list");
+		cleanup();
+		setup(
+			subscriptionItem("netflix", { status: "ending", endDate: "2026-12-31" }),
+		);
+		const ends = screen.getByText(/^Ends 31 Dec/, { selector: "span" });
+		expect(ends).toHaveClass("border-line-strong");
+		expect(ends.querySelector("svg")).toBeNull();
+		await screen.findByRole("list");
+	});
+
+	test("the amount is the panel's large figure", async () => {
+		setup();
+		expect(screen.getByText("₹649.00")).toHaveClass("sr-only");
+		await screen.findByRole("list");
+	});
+
+	test("the charges are a region named Charges", async () => {
+		setup();
+		expect(
+			within(screen.getByRole("region", { name: "Charges" })).getByRole(
+				"heading",
+				{ name: "Charges" },
+			),
+		).toBeVisible();
+		await screen.findByRole("list");
+	});
+
+	test("charges that wait for a connection say they could not be loaded", async () => {
+		const online = offline();
+		setup();
+		expect(
+			await screen.findByText("Charges could not be loaded."),
+		).toBeVisible();
+		expect(screen.queryByRole("status")).toBeNull();
+		online();
+	});
+});
+
+test("the amount is written in the user's number format", () => {
+	setup(subscriptionItem("netflix", { amountMinor: 12_345_600 }));
+	expect(
+		screen.getByText("₹1,23,456.00", { selector: ".sr-only" }),
+	).toBeInTheDocument();
 });

@@ -155,3 +155,25 @@ describe("SubscriptionsSummary edge cases", () => {
 		expect(screen.getByText("December")).toBeVisible();
 	});
 });
+
+test("the monthly cost is the page's largest figure", () => {
+	render(
+		<SubscriptionsSummary
+			list={subscriptionList()}
+			formats={F}
+		/>,
+	);
+	// The readout is drawn in parts, so its whole amount is for screen readers.
+	expect(screen.getByText("₹20,273.92")).toHaveClass("sr-only");
+	expect(document.querySelector(".text-readout")).toHaveTextContent("20,273");
+});
+
+test("the monthly cost is written in the user's number format", () => {
+	render(
+		<SubscriptionsSummary
+			list={subscriptionList()}
+			formats={{ ...F, numberLocale: "de-DE-u-nu-latn" }}
+		/>,
+	);
+	expect(screen.getByText(/^20\.273,92\s₹$/)).toBeInTheDocument();
+});

@@ -110,3 +110,22 @@ describe("RowMenu (BR-F05-22)", () => {
 		);
 	});
 });
+
+describe("its look", () => {
+	test("is three dots with the name for screen readers only", () => {
+		setup();
+		expect(trigger().querySelector("svg")).toHaveClass("lucide-ellipsis");
+		expect(screen.getByText("Actions for Netflix")).toHaveClass("sr-only");
+	});
+
+	test("opens under the button, ending at its right edge", async () => {
+		const { user } = setup();
+		vi.spyOn(trigger(), "getBoundingClientRect").mockReturnValue(
+			new DOMRect(500, 50, 40, 40),
+		);
+		await user.click(trigger());
+		const popover = screen.getByRole("menu").closest("[data-placement]");
+		// The menu has no width in the test browser, so its left is the button's right.
+		expect(popover).toHaveStyle({ left: "540px" });
+	});
+});

@@ -383,3 +383,112 @@ describe("the category chip (BR-F05-50, D-622)", () => {
 		);
 	});
 });
+
+describe("Up and Down (BR-F05-45)", () => {
+	const ids = subscriptionList().items.map((item) => item.id);
+
+	test("select the next row from the selected one, and focus it", async () => {
+		const { user, onSelect } = setup(subscriptionList(), { selected: ids[1]! });
+		await user.keyboard("{ArrowDown}");
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith(ids[2]);
+		expect(document.activeElement).toHaveAttribute("data-key", ids[2]);
+	});
+
+	test("Up selects the row before", async () => {
+		const { user, onSelect } = setup(subscriptionList(), { selected: ids[1]! });
+		await user.keyboard("{ArrowUp}");
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith(ids[0]);
+	});
+
+	test("from a focused row they go on from it", async () => {
+		const { user, onSelect } = setup(subscriptionList());
+		screen.getByRole("row", { name: /^Cult Gym/ }).focus();
+		await user.keyboard("{ArrowDown}");
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+			ids[ids.indexOf(subscriptionList().items[1]!.id) + 1],
+		);
+	});
+
+	test("in the focus mode they only move focus", async () => {
+		const { user, onSelect } = setup(subscriptionList(), { arrows: "focus" });
+		await user.keyboard("{ArrowDown}");
+		expect(onSelect).not.toHaveBeenCalled();
+		expect(document.activeElement).toHaveAttribute("data-key", ids[0]);
+	});
+
+	test("off, they do nothing", async () => {
+		const { user, onSelect } = setup(subscriptionList(), { arrows: "off" });
+		await user.keyboard("{ArrowDown}");
+		expect(onSelect).not.toHaveBeenCalled();
+		expect(document.body).toHaveFocus();
+	});
+
+	test("reach the ended rows only while Ended is open, and only those shown", async () => {
+		const closed = setup(listOf(...eight));
+		await closed.user.keyboard("{ArrowDown}");
+		expect(closed.onSelect).not.toHaveBeenCalled();
+		closed.unmount();
+
+		const fifth = eight[3]!.id;
+		const open = setup(listOf(...eight), { endedOpen: true, selected: fifth });
+		await open.user.keyboard("{ArrowDown}");
+		// The fifth row is the last shown, so the selection stays on it.
+		expect(open.onSelect).toHaveBeenCalledExactlyOnceWith(fifth);
+		open.unmount();
+
+		const all = setup(listOf(...eight), {
+			endedOpen: true,
+			endedAll: true,
+			selected: fifth,
+		});
+		await all.user.keyboard("{ArrowDown}");
+		expect(all.onSelect).toHaveBeenCalledExactlyOnceWith(eight[2]!.id);
+	});
+});
+
+describe("small parts of the list", () => {
+	test("Newest first shows only while Ended is open", () => {
+		const { unmount } = setup(listOf(...eight));
+		expect(screen.queryByText("Newest first")).toBeNull();
+		unmount();
+		setup(listOf(...eight), { endedOpen: true });
+		expect(screen.getByText("Newest first")).toBeVisible();
+	});
+
+	test("Show all is small and quiet", () => {
+		setup(listOf(...eight), { endedOpen: true });
+		const button = screen.getByRole("button", { name: "Show all 8" });
+		expect(button).toHaveClass("h-8");
+		expect(button).toHaveClass("not-aria-disabled:hover:border-line-strong");
+	});
+
+	test("5 ended rows have no Show all", () => {
+		setup(listOf(...eight.slice(0, 5)), { endedOpen: true });
+		expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
+	});
+
+	test("the ended rows are a grid of their own, named as their header", () => {
+		setup(listOf(...eight), { endedOpen: true });
+		expect(screen.getByRole("grid", { name: "Ended · 8" })).toBeVisible();
+	});
+
+	test("typing a letter does not jump among the ended rows", async () => {
+		const zed = endedOn("Zed", "2025-01-15");
+		const { user } = setup(listOf(...eight.slice(0, 3), zed), {
+			endedOpen: true,
+		});
+		const first = itemRows()[0]!;
+		first.focus();
+		await user.keyboard("z");
+		expect(first).toHaveFocus();
+	});
+
+	test("pressing the selected ended row clears the selection", async () => {
+		const { user, onSelect } = setup(listOf(...eight), {
+			endedOpen: true,
+			selected: eight[7]!.id,
+		});
+		await user.click(screen.getByRole("row", { name: /^Old plan 8/ }));
+		expect(onSelect).toHaveBeenCalledExactlyOnceWith(null);
+	});
+});

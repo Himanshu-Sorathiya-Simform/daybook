@@ -268,3 +268,56 @@ describe("CalendarGrid while loading (BR-F05-38)", () => {
 		expect(screen.queryByText(/₹/)).toBeNull();
 	});
 });
+
+describe("small parts of the grid", () => {
+	const label = (date: number) =>
+		within(rows()[Math.floor((date + 5) / 7)]!)
+			.getAllByRole("cell")
+			[(date + 5) % 7]!.querySelector("span")!;
+
+	test("a day gone is lighter than one to come, and today is bold", () => {
+		setup();
+		expect(label(1)).toHaveClass("text-ink-3", "font-medium");
+		expect(label(2)).toHaveClass("font-bold");
+		expect(label(3)).toHaveClass("text-ink-2", "font-medium");
+	});
+
+	test("the seven days share the width the week totals leave", () => {
+		setup();
+		const [days, week] = [...document.querySelectorAll("col")];
+		expect(days).toHaveAttribute("span", "7");
+		expect(week).toHaveClass("w-24");
+	});
+
+	test("each heading is its column's", () => {
+		setup();
+		for (const head of screen.getAllByRole("columnheader"))
+			expect(head).toHaveAttribute("scope", "col");
+	});
+
+	test("one item more than fits still has its button", () => {
+		const weeks = gridWeeks("2026-11", "monday", BUSY_DAY, CAL).map((week) => ({
+			...week,
+			days: week.days.map((day) =>
+				day.moreCount > 0 ? { ...day, moreCount: 1 } : day,
+			),
+		}));
+		render(
+			<CalendarGrid
+				title="One more"
+				weeks={weeks}
+				weekdays={weekdayHeaders("monday", CAL)}
+				formats={CAL}
+				selected={null}
+				markedDue={null}
+				onSelectItem={vi.fn()}
+			/>,
+		);
+		expect(
+			within(screen.getByRole("table", { name: "One more" })).getByRole(
+				"button",
+				{ name: /more/ },
+			),
+		).toBeVisible();
+	});
+});

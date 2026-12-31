@@ -3,7 +3,10 @@ import { delay } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
+import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import { isUuidV7 } from "@/lib/ids";
+import { apiFetch } from "@/lib/api/client";
+import type { ChangeRequest } from "../../lib/conflict";
 import type { Confirmed } from "../../lib/notices";
 import {
 	subscriptionAnswer,
@@ -763,5 +766,216 @@ describe("midnight (BR-F05-33, D-597)", () => {
 		await waitFor(() => expect(view.now().conflict).not.toBeNull());
 		act(() => view.now().dismiss());
 		expect(view.now().conflict).toBeNull();
+	});
+});
+
+/** An answer that waits until it is let go. */
+function held(answer: () => Response) {
+	let release = () => {};
+	const gate = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	return { release: () => release(), answer: () => gate.then(answer) };
+}
+
+const DELETED = {
+	changeDate: "2026-11-02",
+	chargesCreated: 0,
+	chargesKept: 0,
+	chargesDeleted: 0,
+	months: [],
+};
+
+describe("while an Undo is out", () => {
+	test.each([
+		["an Add", ADDED, "delete", PATH, DELETED],
+		[
+			"a skip",
+			SKIPPED,
+			"delete",
+			`${PATH}/skips/2026-11-05`,
+			subscriptionAnswer("netflix", { version: 4 }),
+		],
+		[
+			"an Undo skip",
+			UNSKIPPED,
+			"post",
+			`${PATH}/skips`,
+			subscriptionAnswer("netflix", { version: 4 }),
+		],
+	] as const)(
+		"the page is told, for %s",
+		async (_name, confirmed, method, path, answer) => {
+			const wait = held(() => ok(answer));
+			route(network, method, path, wait.answer);
+			const view = setup();
+			confirm(view, confirmed);
+			undo(view);
+			await waitFor(() => expect(view.now().isUndoing).toBe(true));
+			wait.release();
+			await waitFor(() => expect(view.now().notice).toBeNull());
+			expect(view.now().isUndoing).toBe(false);
+		},
+	);
+
+	test("a failure shown meanwhile stays when the Undo is confirmed", async () => {
+		const wait = held(() => ok(changed(5)));
+		route(network, "patch", PATH, wait.answer);
+		const view = setup();
+		confirm(view, EDITED);
+		undo(view);
+		await waitFor(() => expect(view.now().isUndoing).toBe(true));
+		act(() => view.now().fail(ID, "You are offline. Connect to save."));
+		wait.release();
+		await waitFor(() => expect(view.now().isUndoing).toBe(false));
+		expect(view.now().notice?.failure).toBe("You are offline. Connect to save.");
+	});
+});
+
+describe("a notice whose Undo failed", () => {
+	test("keeps its Subscription and its place", async () => {
+		const view = setup();
+		route(network, "patch", PATH, () => refuse(500, "internal_error"));
+		confirm(view, EDITED);
+		const { id } = view.now().notice!;
+		undo(view);
+		await waitFor(() => expect(view.now().notice?.failure).not.toBeNull());
+		expect(view.now().notice).toMatchObject({
+			id,
+			subscriptionId: ID,
+			text: "Netflix India saved. Next charge Thu, 5 Nov.",
+			inPanel: true,
+		});
+	});
+});
+
+describe("Keep mine and Keep theirs of a write with no dialog", () => {
+	const SKIP: ChangeRequest = {
+		kind: "skip",
+		id: ID,
+		body: { dueOn: "2026-11-05", changedAt: AT },
+	};
+	const UNSKIP: ChangeRequest = {
+		kind: "unskip",
+		id: ID,
+		dueOn: "2026-11-05",
+		body: { changedAt: AT },
+	};
+	const roots = (view: Setup) =>
+		view.invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
+
+	/** The page after a write was refused with `answer`. */
+	async function after(
+		kind: "skip" | "unskip",
+		answer: () => Response = () => conflict409(9),
+	) {
+		const view = setup();
+		route(network, "put", PATH, answer);
+		const error: unknown = await apiFetch(PATH, {
+			method: "PUT",
+			body: {},
+		}).then(
+			() => null,
+			(reason: unknown) => reason,
+		);
+		await act(async () =>
+			view.now().refused(error, {
+				kind,
+				request: kind === "skip" ? SKIP : UNSKIP,
+				before: NETFLIX,
+			}),
+		);
+		return view;
+	}
+
+	test("a skip sent again closes the view and says what it skipped, with its Undo", async () => {
+		const view = await after("skip");
+		route(network, "post", `${PATH}/skips`, () =>
+			ok(subscriptionAnswer("netflix", { version: 10 })),
+		);
+		act(() => view.now().keepMine());
+		await waitFor(() =>
+			expect(view.now().notice?.text).toBe(
+				"Skipped the 5 Nov Netflix charge.",
+			),
+		);
+		expect(view.now().conflict).toBeNull();
+		expect(view.now().notice?.undo).toMatchObject({
+			version: 10,
+			request: { kind: "unskip", dueOn: "2026-11-05" },
+		});
+	});
+
+	test("an Undo skip sent again says the charge is back, with its Undo", async () => {
+		const view = await after("unskip");
+		const deletes = route(network, "delete", `${PATH}/skips/2026-11-05`, () =>
+			ok(subscriptionAnswer("netflix", { version: 10 })),
+		);
+		act(() => view.now().keepMine());
+		await waitFor(() =>
+			expect(view.now().notice?.text).toBe(
+				"The 5 Nov Netflix charge is back.",
+			),
+		);
+		expect(view.now().conflict).toBeNull();
+		expect(deletes[0]?.body).toEqual({ changedAt: AT });
+		expect(view.now().notice?.undo).toMatchObject({
+			version: 10,
+			request: { kind: "skip", body: { dueOn: "2026-11-05" } },
+		});
+	});
+
+	test("a skip refused the second time says why in the server's words", async () => {
+		const view = await after("skip");
+		route(network, "post", `${PATH}/skips`, () =>
+			refuse(422, "validation_failed", {
+				message: "m",
+				fields: { dueOn: "Only an upcoming charge can be skipped." },
+			}),
+		);
+		act(() => view.now().keepMine());
+		await waitFor(() =>
+			expect(view.now().notice?.failure).toBe(
+				"Only an upcoming charge can be skipped.",
+			),
+		);
+		expect(view.now().conflict).toBeNull();
+	});
+
+	test("Keep theirs closes the view and reads only the Subscriptions and the Dashboard", async () => {
+		const view = await after("skip");
+		expect(view.now().conflict).not.toBeNull();
+		act(() => view.now().keepTheirs());
+		expect(view.now().conflict).toBeNull();
+		expect(roots(view).toSorted()).toEqual(
+			[QUERY_ROOTS.subscriptions, QUERY_ROOTS.dashboard].toSorted(),
+		);
+	});
+
+	test("a 404 reads the profile and the Transactions too, any other failure nothing", async () => {
+		const gone = await after("skip", () => refuse(404, "not_found"));
+		expect(roots(gone)).toEqual(
+			expect.arrayContaining([
+				QUERY_ROOTS.subscriptions,
+				QUERY_ROOTS.profile,
+				QUERY_ROOTS.transactions,
+			]),
+		);
+		gone.unmount();
+		const failed = await after("skip", () => refuse(500, "internal_error"));
+		expect(failed.now().notice?.failure).toMatch(/could not be saved/);
+		expect(roots(failed)).toEqual([]);
+	});
+
+	test("with no conflict, neither choice does anything", () => {
+		const view = setup();
+		confirm(view, EDITED);
+		act(() => {
+			view.now().keepMine();
+			view.now().keepTheirs();
+		});
+		expect(view.now().notice).not.toBeNull();
+		expect(roots(view)).toEqual([]);
+		expect(view.now().isUndoing).toBe(false);
 	});
 });

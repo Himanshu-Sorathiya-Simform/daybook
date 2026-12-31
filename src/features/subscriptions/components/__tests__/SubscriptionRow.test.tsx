@@ -300,3 +300,40 @@ describe("a Subscription with no next due date (BR-F05-22)", () => {
 		expect(screen.getByText("Ends 31 Dec")).toBeVisible();
 	});
 });
+
+test("an ended row's Resume is small and quiet", () => {
+	setup(rowOf(endedOn("Old plan", "2026-09-15")));
+	const button = screen.getByRole("button", { name: "Resume" });
+	expect(button).toHaveClass("h-8");
+	expect(button).toHaveClass("not-aria-disabled:hover:border-line-strong");
+});
+
+test("badges are outlined", () => {
+	setup(rowOf(made("Club", { status: "ending", endDate: "2026-12-31" })));
+	expect(
+		screen.getByText(/^Ends /, { selector: "span.rounded-chip" }),
+	).toHaveClass("border-line-strong");
+});
+
+describe("the row read as one line", () => {
+	test("is its name, category, amount and date", () => {
+		setup(rowOf(netflix));
+		expect(row()).toHaveAccessibleName(
+			"Netflix, Entertainment, ₹649.00 a month, Thu, 5 Nov in 3 days",
+		);
+	});
+
+	test("a date with nothing under it leaves no space behind", () => {
+		setup(rowOf(made("Gym", { nextDueOn: null, endDate: null })));
+		expect(row().getAttribute("aria-label")).toMatch(/, No more charges$/);
+	});
+
+	test("a space keeps the amount and its cadence apart, and the category is a dot", () => {
+		setup(rowOf(netflix));
+		expect(row()).toHaveTextContent(/₹649\.00 a month/);
+		expect(within(row()).getByText("Entertainment")).toHaveClass("text-caption");
+		expect(
+			within(row()).getByText("Entertainment").querySelector("svg"),
+		).toBeNull();
+	});
+});

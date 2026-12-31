@@ -1420,3 +1420,23 @@ describe("chipColor (BR-F05-38)", () => {
 		expect(chipColor("fees_taxes")).toBe("var(--cat-fees-taxes)");
 	});
 });
+
+describe("edges of the calendar", () => {
+	test("Later months may land with its last month exactly 120 months ahead", () => {
+		expect(monthSpan("2026-11", 116).to).toBe("2036-11");
+		expect(canMoveMonths("2026-11", 113, 1)).toBe(true);
+	});
+
+	test("each phone week is keyed by its first day in the month, a one-day week too", () => {
+		expect(
+			phoneWeeks("2026-11", "monday", [], F).map((week) => week.key),
+		).toEqual([
+			"2026-11-01",
+			"2026-11-02",
+			"2026-11-09",
+			"2026-11-16",
+			"2026-11-23",
+			"2026-11-30",
+		]);
+	});
+});

@@ -159,3 +159,12 @@ describe("useSubscriptionSelection (BR-F05-21, BR-F05-38, BR-F05-50)", () => {
 		});
 	});
 });
+
+test("a category that lost its last Subscription stays cleared when one returns", () => {
+	const { result, rerender } = setup();
+	act(() => result.current.filterTo("health"));
+	rerender({ current: without("Cult Gym") });
+	rerender({ current: GOLDEN });
+	expect(result.current.category).toBeNull();
+	expect(result.current.shown?.items).toHaveLength(4);
+});
