@@ -299,3 +299,17 @@ describe("with no connection (BR-F08-22, D-667, AC-F08-20)", () => {
 		expect(onCustomize).toHaveBeenCalledOnce();
 	});
 });
+
+describe("the reason and the look", () => {
+	test("with nothing to explain, neither button points at a reason", () => {
+		show();
+		expect(newView()).not.toHaveAttribute("aria-describedby");
+		expect(customize()).not.toHaveAttribute("aria-describedby");
+	});
+
+	test("Customize is a small outlined button with an icon", () => {
+		show();
+		expect(customize()).toHaveClass("h-8", "border-line-strong");
+		expect(customize().querySelector("svg")).not.toBeNull();
+	});
+});

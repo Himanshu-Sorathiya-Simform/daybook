@@ -131,3 +131,34 @@ describe("Spending by category (BR-F08-11, AC-F08-33)", () => {
 		expect(screen.getByText("No spending in October 2026.")).toBeVisible();
 	});
 });
+
+describe("its look and its number format", () => {
+	test("with no spending the line starts at the left", () => {
+		show(dashboardAnswer({ categories: [] }));
+		expect(screen.getByText(/^No spending in/).parentElement).toHaveClass(
+			"items-start",
+			"text-left",
+		);
+	});
+
+	test("the bars' amounts are in the user's number format", () => {
+		render(
+			<CategoriesWidget
+				data={dashboardAnswer()}
+				locale={{ ...IN, numberLocale: "de-DE" }}
+			/>,
+		);
+		expect(screen.getByText("Total").parentElement).toHaveTextContent(
+			/31\.168,00\s₹/,
+		);
+	});
+
+	test("View as table is a small quiet button", () => {
+		show();
+		expect(screen.getByRole("button", { name: "View as table" })).toHaveClass(
+			"h-8",
+			"border-transparent",
+			"text-accent",
+		);
+	});
+});

@@ -178,3 +178,10 @@ describe("formats follow the profile (BR-F02-18)", () => {
 		expect(block("Income")).toHaveTextContent("12.000,00 ₹ less than September");
 	});
 });
+
+test("where net savings went is in the user's number format too", () => {
+	renderPanel(dashboardAnswer(), { ...IN, numberLocale: "de-DE" });
+	expect(screen.getByText("Unallocated").parentElement).toHaveTextContent(
+		/46\.832,00\s₹/,
+	);
+});

@@ -8,6 +8,7 @@ import {
 	within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -82,6 +83,7 @@ function renderPage(
 		initialWide = true,
 		views = [],
 		viewId = null,
+		locale = IN,
 	}: {
 		answer?: (month: string) => Response | Promise<Response>;
 		seed?: DashboardAnswer;
@@ -90,6 +92,7 @@ function renderPage(
 		views?: LayoutAnswer["views"];
 		/** The view the device's cookie named. */
 		viewId?: string | null;
+		locale?: typeof IN;
 	} = {},
 ) {
 	const reads = route(network, "get", "/api/dashboard", ({ path }) =>
@@ -114,7 +117,7 @@ function renderPage(
 				<Url>
 					<WithEntryDialog api={api}>
 						<DashboardPage
-							locale={IN}
+							locale={locale}
 							initialWide={initialWide}
 							initialViewId={viewId}
 						/>
@@ -2372,4 +2375,93 @@ describe("views and Customize (BR-F08-25 to BR-F08-28, AC-F08-35, AC-F08-36)", (
 			});
 		});
 	});
+});
+
+describe("what the page hands to its parts", () => {
+	const october = () => dashboardAnswer({ month: "2026-10" });
+
+	test("the header's month and the menu's figures follow the profile's locales", async () => {
+		const { user } = renderPage("?month=2026-10", {
+			seed: october(),
+			locale: { ...IN, dateLocale: "de-DE", numberLocale: "de-DE" },
+		});
+		await user.click(monthButton("Oktober 2026"));
+		expect(
+			within(screen.getByRole("dialog")).getAllByText(/31\.168/)[0],
+		).toBeInTheDocument();
+	});
+
+	test("the last widget shown can go no further, with a hidden one after it", async () => {
+		const [stored] = layoutAnswer().views;
+		const { user } = renderPage("?month=2026-10", {
+			seed: october(),
+			views: [
+				{
+					...stored!,
+					widgets: defaultWidgets().map((entry) => ({
+						...entry,
+						hidden: ["recent", "heatmap"].includes(entry.id),
+					})),
+				},
+			],
+			viewId: stored!.id,
+		});
+		await user.click(screen.getByRole("button", { name: "Customize" }));
+		const move = (name: string) =>
+			isDisabled(screen.getByRole("button", { name }));
+		expect(move("Move Budgets earlier")).toBe(true);
+		expect(move("Move Budgets later")).toBe(false);
+		expect(move("Move Coming up later")).toBe(false);
+		expect(move("Move Investments later")).toBe(true);
+		expect(move("Move Investments earlier")).toBe(false);
+	});
+});
+
+describe("the page as the server draws it, before anything is measured", () => {
+	const serverPage = (initialWide: boolean) => {
+		const queryClient = testClient();
+		queryClient.setQueryData(
+			dashboardKeys.month("2026-10"),
+			dashboardAnswer({ month: "2026-10" }),
+		);
+		queryClient.setQueryData(layoutKeys.views(), { views: [] });
+		const { Url } = urlHarness("?month=2026-10", "/dashboard");
+		return renderToString(
+			<AppProviders
+				navigate={vi.fn()}
+				queryClient={queryClient}
+			>
+				<InRouter
+					pathname="/dashboard"
+					router={routerFake()}
+				>
+					<Url>
+						<WithEntryDialog api={entryApi()}>
+							<DashboardPage
+								locale={IN}
+								initialWide={initialWide}
+								initialViewId={null}
+							/>
+						</WithEntryDialog>
+					</Url>
+				</InRouter>
+			</AppProviders>,
+		);
+	};
+
+	test.each([
+		[true, 6],
+		[false, 1],
+	])("a device whose cookie says wide: %s gets %i columns", (wide, columns) => {
+		expect(serverPage(wide)).toContain(`data-columns="${columns}"`);
+	});
+});
+
+test("both live regions wait their turn to speak", () => {
+	renderPage("?month=2026-10", { seed: dashboardAnswer({ month: "2026-10" }) });
+	for (const name of ["Dashboard changes", "Month"])
+		expect(screen.getByRole("status", { name })).toHaveAttribute(
+			"aria-live",
+			"polite",
+		);
 });

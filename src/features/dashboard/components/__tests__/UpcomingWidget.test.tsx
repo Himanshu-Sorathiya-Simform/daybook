@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { dashboardAnswer } from "../../lib/__tests__/fixtures";
+import { DASHBOARD_MESSAGES } from "@/lib/dashboard/messages";
 import { UpcomingWidget } from "../UpcomingWidget";
 import { IN } from "./helpers";
 
@@ -103,4 +104,26 @@ describe("Coming up (BR-F08-14, D-633, AC-F08-34)", () => {
 		);
 		expect(screen.getByText("A".repeat(120))).toHaveClass("truncate");
 	});
+});
+
+test("its amounts are in the user's number format", () => {
+	render(
+		<UpcomingWidget
+			data={dashboardAnswer()}
+			locale={{ ...IN, numberLocale: "de-DE" }}
+		/>,
+	);
+	expect(screen.getAllByRole("listitem")[2]).toHaveTextContent(/18\.000,00\s₹/);
+});
+
+test("with no renewals the line starts at the left", () => {
+	const answer = dashboardAnswer();
+	show(
+		dashboardAnswer({
+			subscriptions: { ...answer.subscriptions, upcoming: [] },
+		}),
+	);
+	expect(
+		screen.getByText(DASHBOARD_MESSAGES.noRenewals).parentElement,
+	).toHaveClass("items-start", "text-left");
 });

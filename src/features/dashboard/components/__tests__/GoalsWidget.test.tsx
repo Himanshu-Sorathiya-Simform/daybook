@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import { goalItem } from "@/lib/goals/__tests__/fixtures";
 import type { GoalItem } from "@/lib/goals/answers";
 import { dashboardAnswer, dashboardGoal } from "../../lib/__tests__/fixtures";
+import { WIDGET_TEXT } from "../../lib/messages";
 import { GoalsWidget } from "../GoalsWidget";
 import { GOAL_HEAD, GOAL_LINES, GOAL_LIST, GOAL_ROW } from "../goalsLayout";
 import { IN, InRouter, routerFake } from "./helpers";
@@ -177,4 +178,28 @@ test("is drawn from the layout classes its skeleton shares", () => {
 	const lines = link.lastElementChild!;
 	expect(lines).toHaveClass(...GOAL_LINES.split(" "));
 	expect(lines.firstElementChild).toHaveClass(...GOAL_HEAD.split(" "));
+});
+
+describe("its look", () => {
+	test("with no Goals the line starts at the left", () => {
+		showGoals();
+		expect(screen.getByText(WIDGET_TEXT.noGoals).parentElement).toHaveClass(
+			"items-start",
+			"text-left",
+		);
+	});
+
+	test("each Goal's icon is the small one, in the Goal's own colour", () => {
+		showGoals({ color: "pink" }, { color: "teal" });
+		const marks = rows().map((row) => row.querySelector<HTMLElement>(".size-7"));
+		expect(marks.every((mark) => mark !== null)).toBe(true);
+		expect(marks[0]!.outerHTML).not.toBe(marks[1]!.outerHTML);
+	});
+
+	test("Locked is an outlined badge", () => {
+		showGoals({ locked: true } as Partial<GoalItem>);
+		expect(
+			screen.getByText(WIDGET_TEXT.locked).closest(".border-line-strong"),
+		).not.toBeNull();
+	});
 });

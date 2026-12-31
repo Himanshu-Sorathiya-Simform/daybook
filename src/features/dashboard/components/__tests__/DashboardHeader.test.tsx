@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
 import { dashboardAnswer } from "../../lib/__tests__/fixtures";
+import { PAGE_TEXT } from "../../lib/messages";
 import { DashboardHeader, type DashboardHeaderProps } from "../DashboardHeader";
 import { monthGridRects } from "./helpers";
 
@@ -210,4 +211,43 @@ describe("the month menu opens from the month (BR-F08-32)", () => {
 			screen.getByRole("option", { name: "December 2026" }),
 		).toHaveAttribute("aria-disabled", "true");
 	});
+});
+
+describe("the month menu it opens", () => {
+	const open = async (props: Partial<DashboardHeaderProps> = {}) => {
+		const view = renderHeader(props);
+		await view.user.click(screen.getByRole("button", { name: /2026/ }));
+		return { ...view, dialog: await screen.findByRole("dialog") };
+	};
+
+	test("is named for what it chooses", async () => {
+		const { dialog } = await open();
+		expect(dialog).toHaveAccessibleName(PAGE_TEXT.gridLabel);
+	});
+
+	test("holds its figures' places while they load, and not after", async () => {
+		const { dialog } = await open({ months: undefined, isLoadingMonths: true });
+		expect(dialog.querySelectorAll(".w-8").length).toBeGreaterThan(0);
+	});
+
+	test("without figures to wait for it holds no place", async () => {
+		const { dialog } = await open({ months: undefined });
+		expect(dialog.querySelectorAll(".w-8")).toHaveLength(0);
+	});
+
+	test("writes its figures and its months in the user's formats", async () => {
+		await open({ numberLocale: "de-DE", dateLocale: "de-DE" });
+		expect(
+			screen.getByRole("option", { name: /^Oktober 2026, 31\.168\s₹$/ }),
+		).toBeVisible();
+	});
+});
+
+test("on a phone the month control fills its row", () => {
+	renderHeader();
+	expect(
+		screen
+			.getByRole("button", { name: "October 2026" })
+			.closest(".max-md\\:w-full"),
+	).not.toBeNull();
 });

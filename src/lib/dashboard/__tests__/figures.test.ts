@@ -603,3 +603,53 @@ describe("summaryNotes (BR-F08-08)", () => {
 		);
 	});
 });
+
+describe("the smallest amount counts, and nothing does not", () => {
+	test("two days of 1 are enough for the strip's cap", () => {
+		expect(stripCap([1, 0, 1])).toBe(1.25);
+	});
+
+	test("a day at the cap is not cut, and a day of 0 or 1 is no refund day", () => {
+		expect(
+			stripNotes(
+				[
+					{ date: "2026-10-01", outMinor: 100 },
+					{ date: "2026-10-02", outMinor: 101 },
+					{ date: "2026-10-03", outMinor: 0 },
+					{ date: "2026-10-04", outMinor: 1 },
+					{ date: "2026-10-05", outMinor: -1 },
+				],
+				"2026-10",
+				100,
+			),
+		).toEqual({ cut: ["2026-10-02"], refunds: ["2026-10-05"] });
+	});
+
+	test("one more is more, in the Pace sentence and the comparison", () => {
+		expect(
+			paceSentence(
+				{ day: 31, month: "2026-10" },
+				{ currentMinor: 101, previousMinor: 100 },
+				L,
+			),
+		).toContain("₹0.01 more than");
+		expect(
+			spendingComparison(
+				{ outMinor: 101, previousOutMinor: 100 },
+				"2026-09",
+				L,
+			),
+		).toContain("₹0.01 more than September");
+	});
+
+	test("one more is more, in the notes under the figures", () => {
+		const notes = summaryNotes(
+			{ incomeMinor: 101, netMinor: 101, rateTenths: 501 },
+			{ incomeMinor: 100, netMinor: 100, rateTenths: 500 },
+			"2026-10",
+			L,
+		);
+		expect(JSON.stringify(notes)).toContain("₹0.01 more than September");
+		expect(JSON.stringify(notes)).toContain("0.1 points higher");
+	});
+});

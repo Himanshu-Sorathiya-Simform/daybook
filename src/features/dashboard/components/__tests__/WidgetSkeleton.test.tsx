@@ -100,3 +100,66 @@ describe("WidgetSkeleton (section 6, AC-F08-34)", () => {
 		expect(screen.getByRole("region", { name: "Investments" })).toBeVisible();
 	});
 });
+
+/** Each line's text size and its width, in the order the lines come. */
+const lines = (root: Element) =>
+	[...root.querySelectorAll<HTMLElement>(".h-lh")].map((line) =>
+		[
+			[...line.classList].find((name) => /^text-/.test(name)),
+			[...(line.firstElementChild?.classList ?? [])].find((name) =>
+				/^w-/.test(name),
+			),
+		].join(" "),
+	);
+
+describe("each line is about as long as the text it stands for", () => {
+	const drawn = (id: (typeof IDS)[number]) => {
+		render(<WidgetSkeleton id={id} />);
+		return lines(screen.getByRole("status"));
+	};
+	const times = (count: number, each: string[]) =>
+		Array.from({ length: count }, () => each).flat();
+
+	test("Budgets", () => {
+		const { container } = render(<WidgetSkeleton id="budgets" />);
+		const row = lines(container.querySelector("li")!);
+		expect(row.slice(-2)).toEqual(["text-body w-24", "text-caption w-56"]);
+		expect(lines(container).slice(-5)).toEqual([
+			"text-body w-28",
+			"text-caption w-44",
+			"text-body w-28",
+			"text-label w-72",
+			"text-label w-24",
+		]);
+	});
+
+	test("Goals", () => {
+		expect(drawn("goals")).toEqual(
+			times(3, ["text-body w-32", "text-body w-12", "text-caption w-44"]),
+		);
+	});
+
+	test("Investments", () => {
+		expect(drawn("investments")).toEqual(["text-body-lg w-40"]);
+	});
+
+	test("Coming up", () => {
+		expect(drawn("upcoming")).toEqual([
+			...times(4, ["text-body w-32", "text-caption w-16", "text-body w-20"]),
+			"text-caption w-64",
+		]);
+	});
+
+	test("Income vs expenses", () => {
+		expect(drawn("incomeExpenses")).toEqual(["text-caption w-40"]);
+	});
+
+	test("Recent Transactions' day headers", () => {
+		const { container } = render(<WidgetSkeleton id="recent" />);
+		const headers = [...container.querySelectorAll(".pt-4")];
+		expect(headers.map((header) => lines(header))).toEqual([
+			["text-caption w-32"],
+			["text-caption w-32"],
+		]);
+	});
+});

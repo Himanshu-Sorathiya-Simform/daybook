@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { defaultWidgets } from "@/lib/dashboard/views";
 import { isUuidV7 } from "@/lib/ids";
@@ -84,4 +84,16 @@ describe("PUT /api/layout (BR-F08-22, BR-F08-23)", () => {
 		route(network, "put", "/api/layout", () => ok(answer));
 		expect(await putViews(views(1))).toEqual(answer);
 	});
+});
+
+test("a send outlives the page only when it is asked to", async () => {
+	route(network, "put", "/api/layout", () => ok({ views: [], results: [] }));
+	const sent = vi.spyOn(globalThis, "fetch");
+	await putViews(views(1));
+	await putViews(views(1), { keepalive: true });
+	expect(sent.mock.calls.map(([, init]) => init?.keepalive ?? false)).toEqual([
+		false,
+		true,
+	]);
+	sent.mockRestore();
 });

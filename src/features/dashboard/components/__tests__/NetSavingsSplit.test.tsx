@@ -159,3 +159,35 @@ describe("below zero (TXN-7, F08 section 5's November)", () => {
 		expect(screen.getByText("Where net savings went")).toBeVisible();
 	});
 });
+
+describe("Unallocated in the user's number format", () => {
+	test("beside To Goals, a space after its name", () => {
+		renderSplit(dashboardAnswer().savings, { numberLocale: "de-DE" });
+		expect(screen.getByText("Unallocated").parentElement?.textContent).toMatch(
+			/^Unallocated 46\.832,00\s₹$/,
+		);
+	});
+
+	test("below zero", () => {
+		renderSplit(
+			{
+				...dashboardAnswer().savings,
+				netMinor: -500000,
+				toGoalsMinor: 0,
+				unallocatedMinor: -500000,
+			},
+			{ numberLocale: "de-DE" },
+		);
+		expect(screen.getByText(/5\.000,00\s₹$/)).toBeVisible();
+	});
+});
+
+test("money taken back from Goals keeps To Goals in its plain colour", () => {
+	renderSplit({
+		...dashboardAnswer().savings,
+		toGoalsMinor: -100000,
+		unallocatedMinor: 5483200,
+	});
+	expect(screen.getByText("−₹1,000.00")).toBeVisible();
+	expect(screen.getByText("−₹1,000.00")).not.toHaveClass("text-neg");
+});

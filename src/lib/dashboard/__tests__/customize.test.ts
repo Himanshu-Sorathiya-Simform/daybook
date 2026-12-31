@@ -241,3 +241,21 @@ describe("resetWidgets (BR-F08-21)", () => {
 		expect(change.announcement).toBe("Reset to the default layout.");
 	});
 });
+
+describe("a change to one widget leaves the others as they were", () => {
+	const at = (id: string, change: Partial<WidgetEntry>) =>
+		view().map((entry) => (entry.id === id ? { ...entry, ...change } : entry));
+
+	test("a size", () => {
+		expect(setWidgetSize(view(), "goals", 6)?.widgets).toEqual(
+			at("goals", { size: 6 }),
+		);
+	});
+
+	test("hiding", () => {
+		const result = hideWidget(view(), "goals");
+		expect(result.ok && result.change.widgets).toEqual(
+			at("goals", { hidden: true }),
+		);
+	});
+});

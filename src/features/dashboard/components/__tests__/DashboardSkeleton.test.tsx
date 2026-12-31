@@ -237,3 +237,45 @@ describe("is the same shape as the real summary (section 6)", () => {
 		expect(skeleton.querySelector(".h-7\\.5")).toHaveClass("h-7.5");
 	});
 });
+
+/** Each line's text size and its width, in the order the lines come. */
+const lines = (root: Element) =>
+	[...root.querySelectorAll<HTMLElement>(".h-lh")].map((line) =>
+		[
+			[...line.classList].find((name) => /^text-/.test(name)),
+			[...(line.firstElementChild?.classList ?? [])].find((name) =>
+				/^w-/.test(name),
+			),
+		].join(" "),
+	);
+
+test("each line is about as long as the text it stands for", () => {
+	const { container } = render(<DashboardSkeleton />);
+	expect(lines(container)).toEqual([
+		"text-body-lg w-44",
+		"text-readout w-72",
+		"text-body-lg w-64",
+		"text-caption w-3/4",
+		...["w-16", "w-24", "w-20"].flatMap((label) => [
+			`text-label ${label}`,
+			"text-figure w-28",
+			"text-caption w-32",
+		]),
+		"text-label w-40",
+		"text-label w-28",
+		"text-label w-32",
+		"text-label w-32",
+		"text-body w-40",
+	]);
+});
+
+test("the strip's bars are of the 15 heights, over and over", () => {
+	const { container } = render(<DashboardSkeleton />);
+	const heights = [...part(container, "strip").children].map(
+		(bar) => [...bar.classList].find((name) => name.startsWith("h-[")) ?? "",
+	);
+	const run = [60, 6, 6, 25, 10, 6, 35, 6, 15, 6, 20, 12, 6, 28, 6].map(
+		(height) => `h-[${height}%]`,
+	);
+	expect(heights).toEqual([...run, ...run, run[0]]);
+});

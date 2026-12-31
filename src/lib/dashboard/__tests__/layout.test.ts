@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { packRows, shownWidgets } from "../layout";
+import { packRows, shownWidgets, WIDE_GRID_WIDTH } from "../layout";
 import { defaultWidgets, type WidgetEntry } from "../views";
 import type { WidgetSize } from "../widgets";
 
@@ -168,4 +168,13 @@ describe("shownWidgets (BR-F08-19)", () => {
 		const widgets = [entry("investments", 6)];
 		expect(shownWidgets(widgets, true)).toEqual([entry("investments", 6)]);
 	});
+});
+
+test("the grid is wide from 640 pixels (F08 section 3)", () => {
+	expect(WIDE_GRID_WIDTH).toBe(640);
+});
+
+test("a row one column short is stretched too", () => {
+	const [row] = packRows([entry("recent", 3), entry("goals", 2)], 6);
+	expect(row?.widgets[1]).toMatchObject({ size: 2, span: 3, stretched: true });
 });

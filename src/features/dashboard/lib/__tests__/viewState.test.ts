@@ -603,3 +603,38 @@ describe("what an answer does on screen (BR-F08-22, AC-F08-20)", () => {
 		expect(synced).toEqual({ [A]: NOW });
 	});
 });
+
+describe("a changed view keeps everything else about it", () => {
+	const held = () => screenViews([view(A, "Budget watch"), view(B, "Other")]);
+	const widgets = defaultWidgets().slice(0, 2);
+
+	test("a Customize change", () => {
+		expect(
+			applyChange(held(), A, { widgets, announcement: "x" }, LATER),
+		).toEqual([
+			{
+				id: A,
+				name: "Budget watch",
+				widgets,
+				changedAt: LATER,
+				deleted: false,
+			},
+			held()[1],
+		]);
+	});
+
+	test("a new name", () => {
+		expect(renameView(held(), A, "New", LATER)).toEqual([
+			{ ...held()[0], name: "New", changedAt: LATER },
+			held()[1],
+		]);
+		expect(renameView(held(), A, "New", LATER)[0]?.id).toBe(A);
+	});
+
+	test("a view put back", () => {
+		expect(restoreView(held(), A, "Old", widgets, LATER)).toEqual([
+			{ id: A, name: "Old", widgets, changedAt: LATER, deleted: false },
+			held()[1],
+		]);
+	});
+});

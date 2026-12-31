@@ -876,3 +876,22 @@ describe("leaving the page (BR-F08-22, D-665, AC-F08-20)", () => {
 		connection(false);
 	});
 });
+
+test("a change made in a later break in the connection still waits its second", async () => {
+	const sent = route(network, "put", "/api/layout", () => applied(A));
+	const hook = open();
+	hideRecent(hook);
+	connection(false);
+	await later(3000);
+	connection(true);
+	await vi.waitFor(() => expect(sent).toHaveLength(1));
+	await later(2000);
+	connection(false);
+	act(() => hook.result.current.hide("goals"));
+	await later(500);
+	connection(true);
+	await later(400);
+	expect(sent).toHaveLength(1);
+	await later(100);
+	await vi.waitFor(() => expect(sent).toHaveLength(2));
+});
