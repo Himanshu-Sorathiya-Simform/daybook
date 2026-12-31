@@ -1,3 +1,4 @@
+import { getHotkeyManager } from "@tanstack/react-hotkeys";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -101,6 +102,21 @@ describe("the selected Goal's keys (BR-F06-39)", () => {
 		expect(onClear).not.toHaveBeenCalled();
 		expect(onAddMoney).not.toHaveBeenCalled();
 		expect(onTakeOut).not.toHaveBeenCalled();
+	});
+
+	test("each is listed under Goals with what it does", () => {
+		setup();
+		const listed = [...getHotkeyManager().registrations.state.values()]
+			.map(({ options }) => [options.meta?.group, options.meta?.name])
+			.filter(([group]) => group === "Goals")
+			.map(([, name]) => name);
+		for (const name of [
+			"Add money to the selected Goal",
+			"Take money out of the selected Goal",
+			"Edit the selected Goal",
+			"Delete the selected Goal",
+		])
+			expect(listed).toContain(name);
 	});
 
 	test("typing in a text field is typing", async () => {

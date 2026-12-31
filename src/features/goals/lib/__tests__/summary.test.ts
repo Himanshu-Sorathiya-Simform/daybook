@@ -39,6 +39,10 @@ describe("toGoText", () => {
 		expect(toGoText([], f)).toBeNull();
 	});
 
+	test("one paisa left is still to go", () => {
+		expect(toGoText([{ remainingMinor: 1 }], f)).toBe("₹0.01 to go");
+	});
+
 	test("a Goal over its target takes nothing from the others", () => {
 		const over = goalItem("vacation", { money: { progressMinor: 9000000 } });
 		expect(toGoText([over, goalItem("emergencyFund")], f)).toBe(
@@ -102,6 +106,7 @@ describe("inGoalsPercent", () => {
 	test.each([
 		["a quarter", 2500, 10000, 25],
 		["nothing in Goals", 0, 10000, 0],
+		["one paisa in Goals", 1, 10000, 0.01],
 		["nothing saved at all", 0, 0, 0],
 		["all of it", 10000, 10000, 100],
 		["more in Goals than saved", 12000, 10000, 100],
@@ -120,6 +125,10 @@ describe("emptyBody (BR-F06-45)", () => {
 		expect(emptyBody(10436300, f)).toBe(
 			"Save toward a trip, a car or an emergency fund. You have ₹1,04,363.00 saved that isn't set aside for anything.",
 		);
+	});
+
+	test("one paisa is named", () => {
+		expect(emptyBody(1, f)).toMatch(/You have ₹0\.01 saved/);
 	});
 
 	test.each([0, -100])("%i leaves that sentence out", (minor) => {

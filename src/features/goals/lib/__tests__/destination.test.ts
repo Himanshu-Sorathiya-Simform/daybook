@@ -119,6 +119,11 @@ describe("the messages and what is sent", () => {
 		expect(destinationBody({ ...spent, payee: "IndiGo" }, [], ID)).toBeNull();
 	});
 
+	test("boxes that are fine have no message at all, not an empty one", () => {
+		const spent = values({ to: "expense", payee: "IndiGo", category: "travel" });
+		expect(destinationMessages(spent, [])).toStrictEqual({});
+	});
+
 	test("a payee of 80 characters is fine, and 81 is not", () => {
 		const spent = (length: number) =>
 			destinationMessages(

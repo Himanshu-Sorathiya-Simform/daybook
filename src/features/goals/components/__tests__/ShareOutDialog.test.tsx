@@ -108,6 +108,60 @@ describe("golden (BR-F06-26, AC-F06-26)", () => {
 		expect(screen.queryByText(OVER)).toBeNull();
 	});
 
+	test("how it looks: the wide dialog, each Goal in its color, a small box with its name hidden", () => {
+		show();
+		const dialog = screen.getByRole("dialog");
+		expect(dialog.closest(".max-w-160")).not.toBeNull();
+		const [first] = screen.getAllByRole("listitem");
+		expect(first!.querySelector<HTMLElement>(".size-10")!.style.color).toBe(
+			"var(--goal-teal)",
+		);
+		expect(
+			first!.querySelector<HTMLElement>("[data-part=fill]")!.style.background,
+		).toBe("var(--goal-teal)");
+		expect(box(FOR_VACATION).parentElement).toHaveClass("h-9.5");
+		expect(screen.getByText(FOR_VACATION).closest(".sr-only")).not.toBeNull();
+		expect(button("Clear amounts")).toHaveClass(
+			"border-transparent",
+			"text-accent",
+		);
+	});
+
+	test("Cancel closes it with nothing sent", async () => {
+		const posts = posting();
+		const { user, onClose } = show();
+		await user.click(button("Cancel"));
+		expect(onClose).toHaveBeenCalledOnce();
+		expect(posts).toHaveLength(0);
+	});
+
+	test("an amount is written the profile's way once its box is left", async () => {
+		const { user } = show();
+		await fill(user, FOR_VACATION, "123456.5");
+		await user.tab();
+		expect(box(FOR_VACATION)).toHaveValue("1,23,456.50");
+		expect(box(FOR_FUND)).toHaveValue("5,000.00");
+	});
+
+	test("while it is sent nothing can be changed or closed", async () => {
+		let answer: (response: Response) => void = () => {};
+		const posts = posting(
+			() => new Promise<Response>((resolve) => (answer = resolve)),
+		);
+		const { user, onClose } = show();
+		await user.click(saveButton());
+		await waitFor(() => expect(box(FOR_VACATION)).toBeDisabled());
+		expect(box(FOR_FUND)).toBeDisabled();
+		expect(saveButton()).toHaveAttribute("data-pending", "true");
+		for (const name of ["Cancel", "Clear amounts"])
+			expect(button(name)).toHaveAttribute("aria-disabled", "true");
+		await user.keyboard("{Escape}");
+		expect(onClose).not.toHaveBeenCalled();
+		answer(refuse(500, "internal"));
+		await waitFor(() => expect(box(FOR_VACATION)).toBeEnabled());
+		expect(posts).toHaveLength(1);
+	});
+
 	test("the bar shows what the amount would add", async () => {
 		const { user } = show();
 		const [first] = screen.getAllByRole("listitem");
@@ -301,6 +355,7 @@ describe("saving", () => {
 		const posts = posting();
 		const { user } = show();
 		goOffline();
+		expect(screen.getByText("You are offline. Connect to save.")).toBeVisible();
 		await user.click(saveButton());
 		pressEnter();
 		expect(posts).toHaveLength(0);

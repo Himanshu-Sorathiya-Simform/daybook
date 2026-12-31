@@ -52,6 +52,7 @@ describe("goalTransactionsOptions", () => {
 			goalKeys.transactions(ID),
 		);
 		expect(goalTransactionsOptions(null).queryFn).toBe(skipToken);
+		expect(goalTransactionsOptions(ID).queryFn).toBeTypeOf("function");
 	});
 });
 
@@ -72,5 +73,6 @@ describe("a month's summary (BR-F06-49, D-697)", () => {
 			"2026-11",
 		]);
 		expect(monthSummaryOptions(null, "INR").queryFn).toBe(skipToken);
+		expect(monthSummaryOptions("2026-11", "INR").queryFn).toBeTypeOf("function");
 	});
 });

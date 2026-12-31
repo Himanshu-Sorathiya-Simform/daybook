@@ -37,7 +37,7 @@ function show(
 	{
 		answer = () => ok(pageOf(VACATION)),
 		isDocked = true,
-		isReopening = false,
+		isReopening,
 		notice,
 	}: {
 		answer?: (path: string) => Response | Promise<Response>;
@@ -73,7 +73,7 @@ function show(
 				formats={GOLDEN_FORMATS}
 				notice={notice}
 				actions={actions}
-				isReopening={isReopening}
+				{...(isReopening === undefined ? {} : { isReopening })}
 				onClose={onClose}
 			/>
 		</AppProviders>,

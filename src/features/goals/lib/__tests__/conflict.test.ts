@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 
 import { goalItem, GOLDEN_FORMATS } from "@/lib/goals/__tests__/fixtures";
-import { type ConflictFields, conflictRows, withChanges } from "../conflict";
+import {
+	CONFLICT_TEXT,
+	type ConflictFields,
+	conflictRows,
+	withChanges,
+} from "../conflict";
 
 const f = GOLDEN_FORMATS;
 const VACATION: ConflictFields = goalItem("vacation");
@@ -39,6 +44,16 @@ describe("the conflict view's rows (BR-F06-29)", () => {
 		expect(marked).toEqual([[label, mine, theirs, true]]);
 	});
 
+	test("each row has a key of its own", () => {
+		expect(conflictRows(VACATION, VACATION, f).map(({ key }) => key)).toEqual([
+			"name",
+			"target",
+			"date",
+			"look",
+			"state",
+		]);
+	});
+
 	test("only the icon and color row draws one, each side its own", () => {
 		const all = conflictRows({ ...VACATION, icon: "car" }, VACATION, f);
 		expect(all.filter(({ mine }) => mine.look).map(({ key }) => key)).toEqual([
@@ -74,5 +89,29 @@ describe("a change over the saved Goal", () => {
 			state: "archived",
 		} as const;
 		expect(withChanges(VACATION, all)).toEqual(all);
+	});
+});
+
+// Written here a second time, so a change to one is a choice.
+test("the view's words", () => {
+	expect(CONFLICT_TEXT).toEqual({
+		title: "This Goal changed on another device",
+		intro: "Your version and the saved one are side by side, with the differences marked.",
+		deleteIntro:
+			"It changed after you chose to undo it. Delete it anyway, or keep it as it is saved now.",
+		chosenDeleteIntro:
+			"It changed after you chose to delete it. Delete it anyway, or keep it as it is saved now.",
+		field: "Field",
+		mine: "Yours",
+		theirs: "Saved now",
+		differs: "Differs",
+		keepMine: "Keep mine",
+		keepTheirs: "Keep theirs",
+		deleteAnyway: "Delete anyway",
+		keepIt: "Keep it",
+		writeLine: "Keep mine saves your change to the Goal as it is saved now.",
+		undoLine: "Keep mine puts the Goal back as it was before your change.",
+		deleteLine: "Its opening amount goes back to your unallocated savings.",
+		noDate: "No date",
 	});
 });

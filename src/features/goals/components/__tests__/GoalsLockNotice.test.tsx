@@ -72,7 +72,7 @@ test("Choose stands out while the choice is asked for; Change is quieter", () =>
 	);
 	const { rerender } = render(draw(asked));
 	const button = screen.getByRole("button");
-	expect(button).toHaveClass("border-line-strong", "text-ink");
+	expect(button).toHaveClass("border-line-strong", "text-ink", "h-8");
 	rerender(draw(chosen));
 	expect(button).toHaveClass("border-transparent", "text-accent");
 });
