@@ -87,7 +87,7 @@ These names are fixed. "Subscription" always means a recurring bill the user tra
 | `/budgets?month=YYYY-MM`   | Limits and utilization per category                                                                                                  | Logged in                                               | Cached; writes queued                      |
 | `/subscriptions`           | List, monthly and annual cost, upcoming renewals                                                                                     | Logged in                                               | Cached; writes queued                      |
 | `/goals?open=<id>`         | Progress, pace, money in and out, in a list, timeline and panel                                                                      | Logged in                                               | Cached; writes queued                      |
-| `/investments`             | Holdings, allocation, value over time                                                                                                | Logged in                                               | Cached                                     |
+| `/investments`             | Value against money put in, growth, holdings, buys and sells; `?open=<asset key>` opens one                                          | Logged in                                               | Cached                                     |
 | `/analytics?...`           | Every chart with date range and category filters                                                                                     | Logged in; some charts Premium                          | Last viewed range cached                   |
 | `/insights?month=YYYY-MM`  | All insights for a month                                                                                                             | Logged in                                               | Cached                                     |
 | `/reports`                 | Choose type and period; download PDF or CSV                                                                                          | Logged in; quarterly and annual Premium                 | Offline state                              |
@@ -248,7 +248,7 @@ A write made offline is applied to the screen as pending and stored in the write
 - **MON-6** SQL sums arrive from `pg` as strings (bigint and numeric). The data layer converts them with a parser that throws above `Number.MAX_SAFE_INTEGER`; plain `Number()` on them is never used.
 - **MON-7** Any division (monthly equivalents, averages, price times quantity) rounds half away from zero to the minor unit, once, at the end of the calculation. The one exception: an amount the user must save, such as a Goal's required monthly amount, rounds up.
 - **MON-8** Percentages are computed from integers and shown with one decimal. A zero denominator shows "—".
-- **MON-9** Investment quantities are exact decimals with up to 8 places, sent as strings. A holding's value, a trade's flow and a cost are computed from the quantity and the base price in one step and rounded once (MON-7; F07). A unit price, or an average cost per unit, is rounded to the minor unit for display only.
+- **MON-9** Investment quantities are exact decimals with up to 8 places, sent as strings. A holding's value, a trade's flow and a cost are computed from the quantity and the base price in one step and rounded once (MON-7; F07). A unit price, or an average cost per unit, is rounded to the minor unit for display only. The units bought in F07's Compare are cut at 8 places, never rounded up (BR-F07-24).
 
 ### 6.3 Dates and times
 
@@ -411,20 +411,20 @@ The browser never touches the database. Every private read and write passes the 
 
 ### 7.3 Data per screen
 
-| Screen            | Rendering                           | Data                                                  | Persisted for offline                                                           | Writes offline                               |
-| ----------------- | ----------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
-| Dashboard         | Server prefetch, client widgets     | Dashboard and insights queries for the month          | Current and last viewed month                                                   | n/a                                          |
-| Transactions      | Server prefetch, client list        | Infinite list and summary for the filter; saved views | First 2 pages and summary of the default filter; payee suggestions; saved views | Yes; saved views online only                 |
-| Budgets           | Client                              | Budgets for the month                                 | Current month                                                                   | Yes                                          |
-| Subscriptions     | Client                              | Subscriptions, upcoming renewals                      | Yes                                                                             | Yes                                          |
-| Goals             | Client                              | Goals list                                            | Yes                                                                             | Yes, including contributions and withdrawals |
-| Investments       | Client                              | Portfolio summary, series and holdings                | Last viewed range, and the holdings                                             | Read-only                                    |
-| Analytics         | Client                              | Chart rollups for the filter                          | Last viewed range                                                               | n/a                                          |
-| Insights          | Client                              | Insights for the month                                | Current and last viewed month                                                   | Dismiss is online only                       |
-| Reports           | Client form, file download          | Report endpoint                                       | No                                                                              | Online only                                  |
-| Search            | Palette                             | Search endpoint                                       | No                                                                              | Online only                                  |
-| Learn             | Server components                   | Sanity                                                | Read posts, by the service worker                                               | n/a                                          |
-| Settings, billing | Server components with client forms | Profile, auth, billing endpoints                      | Profile through `/api/me`                                                       | Online only, except dashboard views          |
+| Screen            | Rendering                           | Data                                                        | Persisted for offline                                                           | Writes offline                               |
+| ----------------- | ----------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
+| Dashboard         | Server prefetch, client widgets     | Dashboard and insights queries for the month                | Current and last viewed month                                                   | n/a                                          |
+| Transactions      | Server prefetch, client list        | Infinite list and summary for the filter; saved views       | First 2 pages and summary of the default filter; payee suggestions; saved views | Yes; saved views online only                 |
+| Budgets           | Client                              | Budgets for the month                                       | Current month                                                                   | Yes                                          |
+| Subscriptions     | Client                              | Subscriptions, upcoming renewals                            | Yes                                                                             | Yes                                          |
+| Goals             | Client                              | Goals list                                                  | Yes                                                                             | Yes, including contributions and withdrawals |
+| Investments       | Client                              | Portfolio summary, series, holdings, trades and one holding | Last viewed range: summary, series and holdings                                 | Read-only                                    |
+| Analytics         | Client                              | Chart rollups for the filter                                | Last viewed range                                                               | n/a                                          |
+| Insights          | Client                              | Insights for the month                                      | Current and last viewed month                                                   | Dismiss is online only                       |
+| Reports           | Client form, file download          | Report endpoint                                             | No                                                                              | Online only                                  |
+| Search            | Palette                             | Search endpoint                                             | No                                                                              | Online only                                  |
+| Learn             | Server components                   | Sanity                                                      | Read posts, by the service worker                                               | n/a                                          |
+| Settings, billing | Server components with client forms | Profile, auth, billing endpoints                            | Profile through `/api/me`                                                       | Online only, except dashboard views          |
 
 ### 7.4 State ownership
 
@@ -526,6 +526,7 @@ The browser never touches the database. Every private read and write passes the 
     - Request: `?limit=` (default 50, maximum 100) and `?cursor=`.
     - Response: `data` holds `{ "items": [...], "nextCursor": "...", "prevCursor": "..." }` (API-11).
     - Cursors are opaque, encode the sort key and id, and stay stable when rows are inserted. One exception: a list ordered by group totals, such as F03's category and payee grouping, ends its cursors when a write reorders the groups (D-446).
+    - A list whose spec gives it a small fixed maximum comes whole, without cursors: an account's buys and sells (F07, D-722).
 - **API-8** Every response carries `x-request-id` and `Server-Timing`.
 
 **Errors (API-9).** Every error uses one envelope:
@@ -594,7 +595,7 @@ Default messages for every code are in P2, section 8. A feature spec may add its
 | `/api/goals/[id]/take-out`, `/api/goals/share`                                       | POST (money out of one Goal, into several)                      | F06          |
 | `/api/goals/undo`                                                                    | POST                                                            | F06          |
 | `/api/goals/editable`                                                                | PUT (choose editable Goals after a lapse)                       | F06          |
-| `/api/investments/*`                                                                 | GET                                                             | F07          |
+| `/api/investments/summary`, `/series`, `/holdings`, `/assets/[key]`, `/trades`       | GET                                                             | F07          |
 | `/api/dashboard`                                                                     | GET                                                             | F08          |
 | `/api/analytics/*`                                                                   | GET                                                             | F09          |
 | `/api/insights`, `/api/insights/[key]/dismiss`, `/api/insights/[key]/restore`        | GET, POST                                                       | F10          |
@@ -807,7 +808,7 @@ The core codes are below. The full registry, including the codes added for Stret
 - `dev`, `build`, `start` (production preview), `lint`, `typecheck`.
 - Tests: `test`, `test:integration`, `test:rls`, `test:e2e`.
 - Performance: `perf:api` (server time and PDF render, run by the manual CI workflow `perf.yml`) and `perf:browser` (LCP, CLS, INP and JavaScript size, run by `perf.yml`; locally for exploration only), P3.
-- Database: `db:bootstrap` (once per Neon project), `db:migrate`, `db:verify`, `db:seed` (reference data and scenario accounts).
+- Database: `db:bootstrap` (once per Neon project), `db:migrate`, `db:verify`, `db:seed` (reference data and scenario accounts), `db:investments` (prices, and portfolios for accounts older than F07).
 - Services: `stripe:setup` (product, features, prices, portal configuration), `stripe:listen`, `stripe:clock` (test clocks), `sanity:seed`.
 - Admin: `flag`, `auth:reset-password`.
 - Data files: `geo:generate` (countries, zones and week starts, F02).

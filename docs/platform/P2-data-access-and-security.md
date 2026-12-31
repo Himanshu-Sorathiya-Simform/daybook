@@ -274,6 +274,7 @@ Better Auth's endpoints under `/api/auth/*` do not go through the wrapper. Bette
     - store the Stripe Customer id, entitlements and plan status, clear them, and delete the Stripe Customer on account deletion (F12, F01);
     - record processed Stripe event ids;
     - seed reference data and scenario-account finance rows (F15);
+    - give a portfolio to each profile that has none, from the `db:investments` script (F07, BR-F07-30);
     - write capability overrides (P4).
 - **BR-P2-27** The global daily pass runs once per UTC day of `ctx.now` (BR-P2-43), independently of any user's catch-up (D-292). It does three things: price catch-up (JOB-3), deleting idempotency records older than 90 days, and deleting processed Stripe event ids older than 30 days (F12, D-308).
     - **Who starts it:** the wrapper at step 9 of BR-P2-17, and `readAsUser` before its catch-up check, on any request.

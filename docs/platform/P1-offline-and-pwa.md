@@ -167,8 +167,7 @@ This spec owns the mechanisms: the service worker, the saved query cache, the wr
     | Budgets                                               | The current month                                                                | F04     |
     | Subscriptions and upcoming renewals                   | Always                                                                           | F05     |
     | Goals list                                            | Always                                                                           | F06     |
-    | Investments summary and series                        | The last viewed range                                                            | F07     |
-    | Investment holdings                                   | Always                                                                           | F07     |
+    | Investments summary, series and holdings              | The last viewed range                                                            | F07     |
     | Learn's latest posts (from M7), `['learn', 'latest']` | Always                                                                           | F14     |
     | Analytics charts                                      | The last viewed range, per chart                                                 | F09     |
 

@@ -105,7 +105,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     - **The series:** `incomeExpenses` is the 12 months ending at M, with 0 for a month without rows; `months` is each month's Out from `earliestMonth` to the current month, for the month menu. Both come from one monthly grouping of `rollup`.
     - **Budgets and renewals:** `budgets` carries F04's overall figure, its top 5, the state counts, how many Budgets the month has (`count`) and the unbudgeted categories with spending; `recent` holds the 8 rows and their days' totals (`items` and `groups`); `subscriptions` carries F05's costs and its next 4 renewals.
 
-    The dashboard, the Transactions list and the reports therefore cannot disagree (root success criterion 1, TST-2). Until F07 is built, `investments` is `null`; it adds its statements to BR-F08-04's budget when it arrives (D-640).
+    The dashboard, the Transactions list and the reports therefore cannot disagree (root success criterion 1, TST-2). An account without a portfolio gets `investments: null` (F07, BR-F07-29).
 
 - **BR-F08-04** **Statement budget** (D-293). After the wrapper's setup, the handler runs at most 8 SQL statements:
     1. `rollup`: every Transaction figure, the daily and monthly series and the earliest `occurredOn`, in one statement;
@@ -172,7 +172,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     - a sparkline of M's daily values, through today;
     - the label "Simulated".
 
-    Without a portfolio (`investments: null`) it reads "No investments yet." with no badge, which is all it shows until F07 is built (D-640).
+    Without a portfolio (`investments: null`) it reads "No investments yet." with no badge. Until the Investments page is built it reads that for every account, and the figures wait in the answer (D-640).
 
     The sparkline is an image with a text label: "Portfolio value from ₹1,000.00 on 1 Oct to ₹1,980.00 on 31 Oct; lowest ₹1,000.00, highest ₹2,200.00." The full series, with View as table, is on Investments. Selecting the widget opens `/investments?from=<first day of M>&to=<last day of M, or today>`, which shows the same figures (F07, BR-F07-15).
 

@@ -125,7 +125,7 @@ The first and last buckets are clipped to the range. A week starting before `fro
         The thresholds are the quartiles of the spending days, so a few large days, such as rent, take level 4 without washing out the rest. The legend shows each level's range.
 
     - **Interaction:** the tooltip gives the exact amount; selecting a day opens that day's Transactions.
-- **BR-F09-10** **Portfolio value** and **Allocation** draw F07's series from `from` to the earlier of `to` and today, and its allocation at that date, labelled "Simulated". Their drill-down opens `/investments` with the same `from` and `to` (F07, BR-F07-15). A range that starts after today shows "No portfolio values in this range." and sends no request.
+- **BR-F09-10** **Portfolio value** and **Allocation** draw F07's series from `from` to the earlier of `to` and today, and its allocation at that date, labelled "Simulated", with the types in F07's order (BR-F07-12). Their drill-down opens `/investments` with the same `from` and `to` (F07, BR-F07-15). A range that starts after today shows "No portfolio values in this range." and sends no request.
 - **BR-F09-11** **Goal progress** draws each selected Goal's cumulative progress (contributions minus withdrawals, all time up to each day) from `from` to the earlier of `to` and today (D-290). It reads F06's `goalProgressSeries`.
     - **Selection:** up to 5 Goals, from a picker; by default, the active Goals, oldest first.
     - **Target line:** a dashed line marks each Goal's target.

@@ -335,16 +335,24 @@ The latest earlier price applies between dates. The daily value is therefore:
 
 Cash flows happen at the close of their date. A time-weighted sub-period ends at that close, before the flow is added.
 
-| Figure, October                                | Value                   |
-| ---------------------------------------------- | ----------------------- |
-| Value at start (30 Sep close)                  | 1,000.00                |
-| Net flows                                      | +1,100.00               |
-| Value at end (31 Oct close, 20 units at 99.00) | 1,980.00                |
-| Change over the period, excluding flows        | −120.00                 |
-| Cost basis                                     | 2,100.00                |
-| Unrealized gain or loss                        | −120.00 (−5.7%)         |
-| Time-weighted return                           | −1.0% (1.10 × 0.90 − 1) |
-| Allocation                                     | ETF 100.0%              |
+| Figure, October                                | Value                           |
+| ---------------------------------------------- | ------------------------------- |
+| Value at start (30 Sep close)                  | 1,000.00                        |
+| Net flows                                      | +1,100.00                       |
+| Value at end (31 Oct close, 20 units at 99.00) | 1,980.00                        |
+| Change over the period, excluding flows        | −120.00                         |
+| Cost basis                                     | 2,100.00                        |
+| Unrealized gain or loss                        | −120.00 (−5.7%)                 |
+| Time-weighted return                           | −1.0% (1.10 × 0.90 − 1)         |
+| Allocation                                     | ETF 100.0%                      |
+| Bought and sold                                | 1,100.00 and 0.00               |
+| Money put in by the end                        | 2,100.00                        |
+| Realized gain                                  | 0.00                            |
+| Contributions                                  | Mock Index ETF (golden) −120.00 |
+| The same money in Liquid Fund, 31 Oct          | 2,109.14                        |
+| The same money in Mock Index ETF, 31 Oct       | 2,074.50                        |
+
+On 2 November nothing moves: the change is 0.00, the change since yesterday is 0.00, and the money put in stays 2,100.00. The same money is worth 2,110.15 in Liquid Fund and 2,048.45 in Mock Index ETF. These four Compare figures (F07, BR-F07-24) use the two catalog assets' generated prices, not the fixture's.
 
 The two sub-periods are 30 Sep to 15 Oct (1,000.00 to 1,100.00, +10.0%) and 15 Oct after the buy to 31 Oct (2,200.00 to 1,980.00, −10.0%). The gain on cost (−5.7%) and the time-weighted return (−1.0%) differ on purpose. The second buy landed before a fall, which hurt the money but not the investment's own performance.
 
