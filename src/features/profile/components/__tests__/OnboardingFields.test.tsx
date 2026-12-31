@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -756,4 +756,127 @@ describe("keyboard (AC-F02-17)", () => {
 		await waitFor(() => expect(navigate).toHaveBeenCalled());
 		expect(seen[0]!.body).toMatchObject({ country: "DE", weekStart: "sunday" });
 	});
+});
+
+describe("the form itself", () => {
+	test("the browser's own checks stay off, and a submit never loads the page again", () => {
+		const { container } = setup();
+		const form = container.querySelector("form")!;
+		expect(form.noValidate).toBe(true);
+		expect(fireEvent.submit(form)).toBe(false);
+	});
+
+	test("Start is the large button", () => {
+		setup();
+		expect(start()).toHaveClass("h-11", "bg-accent");
+	});
+
+	test("only spaces in the country box are no country to look for", async () => {
+		const { user } = setup(NOWHERE);
+		await user.type(country(), "   ");
+		await user.tab();
+		expect(
+			screen.queryByText(PROFILE_MESSAGES.countryUnknown),
+		).not.toBeInTheDocument();
+		expect(country()).toHaveAccessibleDescription(ONBOARDING_TEXT.countryHint);
+	});
+
+	test("choosing a week start before Start is pressed leaves the country's own message", async () => {
+		const { user } = setup(NOWHERE);
+		await user.click(start());
+		await screen.findByText(PROFILE_MESSAGES.countryRequired);
+		await user.click(within(weekStart()).getAllByRole("radio")[0]!);
+		expect(screen.getByText(PROFILE_MESSAGES.countryRequired)).toBeVisible();
+	});
+});
+
+describe("what the server refused, field by field", () => {
+	const refuse = (fields: Record<string, string>) =>
+		profileRoute(() =>
+			HttpResponse.json(
+				{
+					error: {
+						code: "validation_failed",
+						message: "m",
+						fields,
+						requestId: "r",
+					},
+				},
+				{ status: 422 },
+			),
+		);
+	const DERIVED = {
+		currency: PROFILE_MESSAGES.currency,
+		timezone: PROFILE_MESSAGES.timezoneInCountry,
+		weekStart: PROFILE_MESSAGES.weekStart,
+	};
+	const CHICAGO: Device = { zone: "America/Chicago", language: "en-US" };
+
+	test("a new country takes the messages of every field that follows it", async () => {
+		refuse(DERIVED);
+		const { user } = setup(CHICAGO);
+		await user.click(start());
+		for (const message of Object.values(DERIVED))
+			expect(await screen.findByText(message)).toBeInTheDocument();
+		await chooseCountry(user, "canada", "Canada");
+		for (const message of Object.values(DERIVED))
+			expect(screen.queryByText(message)).not.toBeInTheDocument();
+	});
+
+	test("another zone takes the zone's message, and no other", async () => {
+		refuse(DERIVED);
+		const { user } = setup(CHICAGO);
+		await user.click(start());
+		await screen.findByText(DERIVED.timezone);
+		await user.click(zone());
+		await user.click(screen.getByRole("option", { name: /^Denver/ }));
+		expect(screen.queryByText(DERIVED.timezone)).not.toBeInTheDocument();
+		expect(screen.getByText(DERIVED.currency)).toBeInTheDocument();
+		expect(screen.getByText(DERIVED.weekStart)).toBeInTheDocument();
+	});
+});
+
+describe("the time zone in the form", () => {
+	const BERLIN: Device = { zone: "Europe/Berlin", language: "de-DE" };
+
+	test("the one picked is the one sent", async () => {
+		const seen = profileRoute(() => answer("US"));
+		const { user, navigate } = setup({
+			zone: "America/Chicago",
+			language: "en-US",
+		});
+		await user.click(zone());
+		await user.click(screen.getByRole("option", { name: /^Denver/ }));
+		await user.click(start());
+		await waitFor(() => expect(navigate).toHaveBeenCalled());
+		expect(seen[0]!.body).toMatchObject({ timezone: "America/Denver" });
+	});
+
+	test("offline it cannot be changed", () => {
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+		setup(BERLIN);
+		expect(zone()).toBeDisabled();
+	});
+
+	test("its offset is the one of the time the page opened", () => {
+		renderInApp(
+			<OnboardingFields
+				device={BERLIN}
+				at={new Date("2026-07-01T12:00:00.000Z")}
+			/>,
+		);
+		expect(zone()).toHaveTextContent("GMT+02:00");
+	});
+});
+
+test("choosing a country with the arrows alone takes Start's message away", async () => {
+	const { user } = setup(NOWHERE);
+	await user.click(start());
+	await screen.findByText(PROFILE_MESSAGES.countryRequired);
+	await waitFor(() => expect(country()).toHaveFocus());
+	await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+	expect(country()).not.toHaveValue("");
+	expect(
+		screen.queryByText(PROFILE_MESSAGES.countryRequired),
+	).not.toBeInTheDocument();
 });

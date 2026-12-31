@@ -185,3 +185,14 @@ describe("a score that arrives late", () => {
 		).not.toBeInTheDocument();
 	});
 });
+
+// BR-F01-04: strong for anyone else, weak for the one whose name it is.
+test("the user's name counts as a whole word, not as its letters", async () => {
+	render(
+		<StrengthMeter
+			password="venkataraghavan12"
+			userInputs={["v@example.com", "venkataraghavan"]}
+		/>,
+	);
+	expect(await screen.findByText("Password strength: Weak")).toBeInTheDocument();
+});

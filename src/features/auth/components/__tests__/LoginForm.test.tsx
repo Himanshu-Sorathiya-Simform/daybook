@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
@@ -367,5 +367,63 @@ describe("edges", () => {
 		act(() => container.querySelector("form")!.requestSubmit());
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		expect(calls).toHaveLength(0);
+	});
+});
+
+describe("what the browser and its password manager rely on", () => {
+	test("each box has its name, and the browser's own checks stay off", () => {
+		const { container } = setup();
+		expect(email()).toHaveAttribute("name", "email");
+		expect(password()).toHaveAttribute("name", "password");
+		expect(container.querySelector("form")).toHaveProperty("noValidate", true);
+	});
+
+	test("a submit never loads the page again", () => {
+		const { container } = setup();
+		expect(fireEvent.submit(container.querySelector("form")!)).toBe(false);
+	});
+
+	test("a filled form sends nothing when the connection goes before the submit", async () => {
+		const calls = route("post", SIGN_IN, signedIn);
+		const { user, container } = setup();
+		await fill(user);
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+		act(() => {
+			window.dispatchEvent(new Event("offline"));
+		});
+		act(() => container.querySelector("form")!.requestSubmit());
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(calls).toHaveLength(0);
+	});
+
+	test("the button that sends the form is the large one", () => {
+		setup();
+		expect(submit()).toHaveClass("h-11", "bg-accent");
+	});
+
+	test("the line under it reads with its spaces", () => {
+		setup();
+		expect(screen.getByText(/New here/)).toHaveTextContent(
+			"New here? Create an account",
+		);
+	});
+
+	test("Forgot your password? is a small, quiet button", () => {
+		setup();
+		expect(forgot()).toHaveClass("h-8", "border-transparent", "text-accent");
+	});
+
+	test("a server message under the password goes as it is typed again", async () => {
+		route("post", SIGN_IN, () => refusal("PASSWORD_TOO_SHORT", 400));
+		const { user } = setup();
+		await fill(user);
+		await user.click(submit());
+		await screen.findByText(AUTH_MESSAGES.passwordTooShort);
+		await user.type(email(), "x");
+		expect(screen.getByText(AUTH_MESSAGES.passwordTooShort)).toBeInTheDocument();
+		await user.type(password(), "x");
+		expect(
+			screen.queryByText(AUTH_MESSAGES.passwordTooShort),
+		).not.toBeInTheDocument();
 	});
 });

@@ -138,3 +138,31 @@ describe("TimeZoneField (F02 section 6, D-511)", () => {
 		expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 	});
 });
+
+test("before a country the list is disabled, whatever the caller says", () => {
+	render(
+		<TimeZoneField
+			country={null}
+			value="UTC"
+			onChange={vi.fn()}
+			at={NOW}
+			placeholder={ONBOARDING_TEXT.chooseCountryFirst}
+			isDisabled={false}
+		/>,
+	);
+	expect(screen.getByRole("button", { name: /Time zone/ })).toBeDisabled();
+});
+
+test("the list reads its hint", () => {
+	render(
+		<TimeZoneField
+			country="US"
+			value="America/New_York"
+			onChange={vi.fn()}
+			at={NOW}
+			placeholder={ONBOARDING_TEXT.chooseCountryFirst}
+		/>,
+	);
+	expect(screen.getByRole("button", { name: /Time zone/ })).toBeEnabled();
+	expect(screen.getByText(ONBOARDING_TEXT.timezoneHint)).toBeVisible();
+});

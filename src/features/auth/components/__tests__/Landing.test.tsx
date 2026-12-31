@@ -54,3 +54,13 @@ describe("Landing (BR-F01-27)", () => {
 		).not.toBeInTheDocument();
 	});
 });
+
+describe("how it looks", () => {
+	test("both links are large, Sign up the first and Log in the second choice", () => {
+		render(<Landing />);
+		const signUp = screen.getByRole("link", { name: "Sign up" });
+		const logIn = screen.getByRole("link", { name: "Log in" });
+		expect(signUp).toHaveClass("h-11", "bg-accent");
+		expect(logIn).toHaveClass("h-11", "border-line-strong");
+	});
+});
