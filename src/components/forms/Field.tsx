@@ -27,21 +27,62 @@ export type FieldProps = {
 	className?: string;
 };
 
+/** What shows under the control: the error, else the hint, else nothing. */
+function messageOf({
+	hint,
+	hintId,
+	error,
+}: Pick<FieldProps, "hint" | "error"> & { hintId: string | undefined }) {
+	if (error) {
+		return (
+			<AriaFieldError className="text-caption text-neg font-medium">
+				{error}
+			</AriaFieldError>
+		);
+	}
+	if (!hint) return null;
+	if (hintId) {
+		return (
+			<p
+				id={hintId}
+				className="text-caption text-ink-3"
+			>
+				{hint}
+			</p>
+		);
+	}
+	return (
+		<AriaText
+			slot="description"
+			className="text-caption text-ink-3"
+		>
+			{hint}
+		</AriaText>
+	);
+}
+
 /**
  * The label above a control, with the hint or error below. It goes inside a React Aria field
- * (TextField, Select, RadioGroup), and that field connects the label, the hint and the error to
- * the control, so nothing here sets an id or an `aria-` attribute.
+ * (TextField, Select, RadioGroup), and that field connects the label and the error to the
+ * control. It connects a hint only when the hint is there from the start, so the form components
+ * link theirs with `useFieldHint` and give its id here.
  */
 export function Field({
 	label,
 	isLabelHidden = false,
 	hint,
+	hintId,
 	error,
 	optional,
 	counter,
 	children,
 	className,
-}: Readonly<FieldProps>) {
+}: Readonly<
+	FieldProps & {
+		/** The hint's id, from `useFieldHint`, for a field that links its hint itself. */
+		hintId?: string;
+	}
+>) {
 	return (
 		<div className={cn("flex flex-col gap-1.25", className)}>
 			<div
@@ -61,18 +102,7 @@ export function Field({
 				)}
 			</div>
 			{children}
-			{error ?
-				<AriaFieldError className="text-caption text-neg font-medium">
-					{error}
-				</AriaFieldError>
-			: hint ?
-				<AriaText
-					slot="description"
-					className="text-caption text-ink-3"
-				>
-					{hint}
-				</AriaText>
-			:	null}
+			{messageOf({ hint, hintId, error })}
 		</div>
 	);
 }

@@ -134,3 +134,8 @@ describe("useOnboardingSubmit (BR-F02-08)", () => {
 		});
 	});
 });
+
+test("it starts at rest: nothing sent, nothing refused", () => {
+	const { result } = setup();
+	expect(result.current).toMatchObject({ busy: false, errors: {}, failure: null });
+});

@@ -59,7 +59,11 @@ const NOVEMBER = () =>
 		currency: "INR",
 	});
 
-function show(goal: GoalItem = VACATION, others: GoalItem[] = [FUND]) {
+function show(
+	goal: GoalItem = VACATION,
+	others: GoalItem[] = [FUND],
+	formats = GOLDEN_FORMATS,
+) {
 	const payees = route(network, "get", "/api/payees", () =>
 		ok({
 			items: GOLDEN_PAYEES,
@@ -72,7 +76,7 @@ function show(goal: GoalItem = VACATION, others: GoalItem[] = [FUND]) {
 			<TakeOutDialog
 				goal={goal}
 				list={list}
-				formats={GOLDEN_FORMATS}
+				formats={formats}
 				{...on}
 			/>
 		),
@@ -600,4 +604,49 @@ describe("Save again after no answer, with another place (D-708)", () => {
 			(posts[1]?.body as GoalTakeOutInput).withdrawalId,
 		);
 	});
+});
+
+test("Take all of it is a quiet, small button", () => {
+	show();
+	expect(button("Take all of it")).toHaveClass(
+		"h-8",
+		"border-transparent",
+		"text-accent",
+	);
+});
+
+test("the currency's sign follows the profile's number format", () => {
+	show(VACATION, [FUND], {
+		...GOLDEN_FORMATS,
+		currency: "USD",
+		numberLocale: "en-CA",
+	});
+	const group = box("Amount").parentElement!;
+	expect(group.querySelector("[aria-hidden=true]")).toHaveTextContent(/^US\$$/);
+});
+
+test("Cancel closes it with nothing sent", async () => {
+	const posts = posting();
+	const { user, onClose } = show();
+	await user.click(button("Cancel"));
+	expect(onClose).toHaveBeenCalledOnce();
+	expect(posts).toHaveLength(0);
+});
+
+test("while it is sent where the money goes cannot be changed", async () => {
+	let answer: (response: Response) => void = () => {};
+	posting(() => new Promise<Response>((resolve) => (answer = resolve)));
+	const { user, onClose } = show();
+	await user.type(box("Amount"), "10");
+	await user.click(saveButton());
+	await waitFor(() => expect(choice(BACK)).toBeDisabled());
+	expect(choice(SPENT)).toBeDisabled();
+	expect(box("Amount")).toBeDisabled();
+	expect(saveButton()).toHaveAttribute("data-pending", "true");
+	for (const name of ["Cancel", "Take all of it"])
+		expect(button(name)).toHaveAttribute("aria-disabled", "true");
+	await user.keyboard("{Escape}");
+	expect(onClose).not.toHaveBeenCalled();
+	answer(refuse(500, "internal"));
+	await waitFor(() => expect(choice(BACK)).toBeEnabled());
 });

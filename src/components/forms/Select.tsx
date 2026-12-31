@@ -12,6 +12,7 @@ import {
 } from "react-aria-components";
 
 import { Field, type FieldProps } from "@/components/forms/Field";
+import { useFieldHint } from "@/hooks/useFieldHint";
 import { cn } from "@/lib/cn";
 
 export type SelectOption = { value: string | number; label: string };
@@ -76,9 +77,15 @@ export function Select({
 	className,
 	...rest
 }: Readonly<SelectProps>) {
+	const { hintId, hintProps } = useFieldHint({
+		hint,
+		error,
+		describedBy: rest["aria-describedby"],
+	});
 	return (
 		<AriaSelect
 			{...rest}
+			{...hintProps}
 			value={value}
 			onChange={(key) => {
 				if (key !== null) onChange(key as string | number);
@@ -86,7 +93,7 @@ export function Select({
 			isInvalid={Boolean(error)}
 			className={cn("flex flex-col", className)}
 		>
-			<Field {...{ label, hint, error, optional, counter }}>
+			<Field {...{ label, hint, hintId, error, optional, counter }}>
 				<AriaButton
 					className={cn(
 						"group/trigger rounded-control bg-page text-ink flex w-full min-w-0 cursor-pointer items-center gap-2 border pr-2.5 pl-3 text-left",

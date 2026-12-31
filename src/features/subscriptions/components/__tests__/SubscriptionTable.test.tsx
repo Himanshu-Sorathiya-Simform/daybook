@@ -679,3 +679,49 @@ describe("the table's own markup", () => {
 		expect(screen.getByText("Nov 5")).toBeVisible();
 	});
 });
+
+describe("the cells' look", () => {
+	const cells = (row: HTMLElement) => [
+		...within(row).queryAllByRole("rowheader"),
+		...within(row).queryAllByRole("gridcell"),
+	];
+
+	test("a row's figures are aligned right and its text is not", () => {
+		setup();
+		const right = cells(bodyRows()[0]!).map((cell) =>
+			cell.classList.contains("text-right"),
+		);
+		// Name, Category, Price, Per month, Share, Per year, Next due and Status.
+		expect(right).toEqual([false, false, true, true, false, true, false, false]);
+	});
+
+	test("every cell has the same padding and stays on one line", () => {
+		setup();
+		for (const row of tableRowsOf().slice(1))
+			for (const cell of cells(row))
+				expect(cell).toHaveClass("px-2.5", "py-2.75", "whitespace-nowrap");
+	});
+
+	test("a row's cells take its hover and selection colour, rounded at its ends", () => {
+		setup();
+		for (const cell of cells(bodyRows()[0]!))
+			expect(cell).toHaveClass(
+				"group-hover:bg-soft",
+				"group-selected:bg-accent-soft",
+				"first:rounded-l-control",
+				"last:rounded-r-control",
+			);
+	});
+
+	test("the Total row is ruled off, has no hover, and is not drawn as disabled", () => {
+		setup();
+		const total = tableRowsOf().at(-1)!;
+		expect(cells(total)).toHaveLength(8);
+		for (const cell of cells(total)) {
+			expect(cell).toHaveClass("border-line-strong", "border-t");
+			expect(cell).not.toHaveClass("group-hover:bg-soft");
+		}
+		expect(total).not.toHaveAttribute("data-disabled");
+		expect(total).not.toHaveAttribute("aria-disabled", "true");
+	});
+});

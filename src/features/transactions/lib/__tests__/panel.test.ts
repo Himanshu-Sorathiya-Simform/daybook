@@ -534,3 +534,51 @@ describe("withCategoryToggled (BR-F03-71, D-623)", () => {
 		expect(filter).toEqual({ cat: ["food"] });
 	});
 });
+
+describe("edge cases of the panel's figures", () => {
+	const group = (key: string, outMinor: number) => ({
+		key,
+		label: null,
+		count: 1,
+		outMinor,
+	});
+
+	test("the smallest amount alone fills its bar", () => {
+		expect(categoryBars([group("food", 1)])[0]!.share).toBe(1);
+	});
+
+	test("a category with nothing out, or more back than out, has no bar", () => {
+		expect(
+			categoryBars([
+				group("food", 4),
+				group("travel", 0),
+				group("housing", -2),
+			]).map(({ share }) => share),
+		).toEqual([1, 0, 0]);
+	});
+
+	test("nothing out anywhere draws no bars", () => {
+		expect(
+			categoryBars([group("food", 0), group("travel", 0)]).map(
+				({ share }) => share,
+			),
+		).toEqual([0, 0]);
+	});
+
+	test("taking one of two categories out keeps every other filter", () => {
+		expect(
+			withCategoryToggled(
+				{ q: "rent", minMinor: 100, cat: ["food", "travel"] },
+				"food",
+			),
+		).toStrictEqual({ q: "rent", minMinor: 100, cat: ["travel"] });
+	});
+
+	test("a row without a category reads Other", () => {
+		expect(
+			detailRows(row({ category: null }), IN).find(
+				({ term }) => term === "Category",
+			),
+		).toEqual({ term: "Category", value: "Other" });
+	});
+});

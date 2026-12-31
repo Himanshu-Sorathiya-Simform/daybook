@@ -85,6 +85,23 @@ describe("bigints", () => {
 	});
 });
 
+describe("the message says what came, for the log", () => {
+	test.each<[unknown, string]>([
+		[1.5, "Expected a safe integer from the database, got 1.5"],
+		[
+			"9007199254740992",
+			"An integer from the database is outside the safe range for a JavaScript number",
+		],
+		["12.5", "Expected an integer from the database, got string"],
+		[undefined, "Expected an integer from the database, got undefined"],
+		[null, "Expected an integer from the database, got null"],
+	])("%j", (value, message) => {
+		expect(() => safeInt(value)).toThrow(
+			expect.objectContaining({ message }) as Error,
+		);
+	});
+});
+
 describe("other values", () => {
 	test("refuses null and names it in the message", () => {
 		expect(() => safeInt(null)).toThrow("got null");

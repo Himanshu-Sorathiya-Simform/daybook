@@ -444,3 +444,34 @@ describe("with no connection (BR-F08-22, D-667, AC-F08-20)", () => {
 		expect(onCancel).toHaveBeenCalledOnce();
 	});
 });
+
+describe("its look", () => {
+	test("the title takes focus from the page but is no Tab stop", () => {
+		show();
+		expect(screen.getByText("Editing “Budget watch”")).toHaveAttribute(
+			"tabindex",
+			"-1",
+		);
+	});
+
+	test("its two sentences are kept apart by a space", () => {
+		show();
+		expect(
+			screen.getByText("Done keeps your changes. Cancel discards them.")
+				.parentElement?.textContent,
+		).toContain("hide with ×. Done keeps");
+	});
+
+	test.each([
+		["Rename", "text-accent"],
+		["Delete", "border-neg"],
+		["Reset", "text-accent"],
+		["Cancel", "border-line-strong"],
+		["Done", "bg-accent"],
+	])("%s is a small button of its own kind", (name, look) => {
+		show();
+		expect(
+			screen.getByRole("button", { name: new RegExp(`^${name}`) }),
+		).toHaveClass("h-8", look);
+	});
+});

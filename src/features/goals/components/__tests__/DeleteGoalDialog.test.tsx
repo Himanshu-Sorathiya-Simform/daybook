@@ -362,7 +362,13 @@ describe("when the server says no", () => {
 			return ok({ deletedTransactions: 3 });
 		});
 		const { user, onClose } = show();
+		const link = button("archive it instead");
+		expect(link).toHaveClass("text-accent");
+		expect(confirm()).toHaveClass("border-neg", "text-neg");
 		await user.dblClick(confirm());
+		await waitFor(() =>
+			expect(confirm()).toHaveAttribute("data-pending", "true"),
+		);
 		await waitFor(() =>
 			expect(button("archive it instead")).toHaveAttribute(
 				"aria-disabled",
@@ -403,6 +409,25 @@ describe("when the server says no", () => {
 			expect(sent[1]?.headers.get("if-match")).toBe('"9"');
 			expect(sent[1]?.body).toEqual({ withTransactions: true, count: 3 });
 			expect(onSaved.mock.calls[0]?.[0]).toMatchObject({ before: JAPAN });
+		});
+
+		test("while Delete anyway is sent its button waits", async () => {
+			let answer: (response: Response) => void = () => {};
+			const { user, onClose } = await conflicted();
+			route(
+				network,
+				"delete",
+				`/api/goals/${VACATION.id}`,
+				() => new Promise<Response>((resolve) => (answer = resolve)),
+			);
+			const anyway = () =>
+				screen.getByRole("button", { name: /Delete anyway/ });
+			await user.click(anyway());
+			await waitFor(() =>
+				expect(anyway()).toHaveAttribute("data-pending", "true"),
+			);
+			answer(ok({ deletedTransactions: 3 }));
+			await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 		});
 
 		test("Keep it leaves it", async () => {

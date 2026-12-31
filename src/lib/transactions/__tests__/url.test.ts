@@ -649,3 +649,18 @@ describe("transactionsHref (root 6.9)", () => {
 		expect(read(query).invalid).toEqual([]);
 	});
 });
+
+describe("a filter that is not there is left out, not kept as empty", () => {
+	test.each(["", "type=,", "cat=,,", "type=&cat=&q=", "q=%20"])(
+		"%j reads as no filter at all",
+		(query) => {
+			expect(read(query).filter).toStrictEqual({});
+		},
+	);
+
+	test("one filter alone brings no other", () => {
+		expect(read("cat=food").filter).toStrictEqual({ cat: ["food"] });
+		expect(read("q=rent").filter).toStrictEqual({ q: "rent" });
+		expect(read("type=income").filter).toStrictEqual({ type: ["income"] });
+	});
+});

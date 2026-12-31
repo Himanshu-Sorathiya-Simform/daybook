@@ -128,3 +128,13 @@ describe("DayPopover (BR-F05-38)", () => {
 		).toBeVisible();
 	});
 });
+
+test("opens under its button, at its left edge", async () => {
+	const { user } = setup();
+	vi.spyOn(
+		screen.getByRole("button", { name: /more/ }),
+		"getBoundingClientRect",
+	).mockReturnValue(new DOMRect(100, 50, 120, 20));
+	const dialog = await open(user);
+	expect(dialog.parentElement).toHaveStyle({ left: "100px", top: "76px" });
+});

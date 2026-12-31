@@ -77,7 +77,7 @@ describe("useBudgetSave (BR-F04-19 to BR-F04-21, D-561)", () => {
 		const { save, onSaved, onClose } = setup();
 		await save("7000");
 		expect(patches).toHaveLength(1);
-		expect(patches[0]?.headers.get("if-match")).toBeTruthy();
+		expect(patches[0]?.headers.get("if-match")).toBe(`"${FOOD.version}"`);
 		expect(onSaved).toHaveBeenCalledWith(
 			expect.objectContaining({ category: "food" }),
 			expect.anything(),
@@ -186,5 +186,72 @@ describe("useBudgetSave (BR-F04-19 to BR-F04-21, D-561)", () => {
 		expect(onDeleteInstead).toHaveBeenCalledExactlyOnceWith(FOOD);
 		expect(patches).toHaveLength(0);
 		expect(onClose).not.toHaveBeenCalled();
+	});
+});
+
+describe("one press after another", () => {
+	const addPlan = planOf({
+		kind: "add",
+		record: null,
+		category: "food",
+		typed: parseAmount("7000", IN),
+		scope: "onward",
+		month: "2026-11",
+		id: ID,
+		currency: "INR",
+	}) as DialogPlan;
+
+	test("a new press clears what the last one was told, and a saved one closes the conflict view", async () => {
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		route(network, "patch", "/api/budgets/:id", async (_, index) => {
+			if (index === 0)
+				return refuse(422, "validation_failed", {
+					fields: { limitMinor: "Too big." },
+				});
+			if (index === 1)
+				return refuse(409, "version_conflict", {
+					details: { current: budgetAnswer("food", { version: 3 }) },
+				});
+			await held;
+			return ok(SAVED);
+		});
+		const { save, result } = setup();
+		await save("7000");
+		expect(result.current.write.server).toEqual({ limitMinor: "Too big." });
+		await save("7000");
+		expect(result.current.write.server).toEqual({});
+		expect(result.current.write.conflict).not.toBeNull();
+		let last: Promise<unknown> = Promise.resolve();
+		act(() => {
+			last = result.current.save("7000");
+		});
+		answer();
+		await act(async () => {
+			await last;
+		});
+		expect(result.current.write.conflict).toBeNull();
+	});
+
+	test("Save on a category with no Budget record creates it, and is busy meanwhile", async () => {
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		const posts = route(network, "post", "/api/budgets", async () => {
+			await held;
+			return ok(SAVED, 201);
+		});
+		const { result, onClose } = setup(null, () => addPlan);
+		let saved: Promise<unknown> = Promise.resolve();
+		act(() => {
+			saved = result.current.save("7000");
+		});
+		await vi.waitFor(() => expect(result.current.busy).toBe(true));
+		expect(result.current.isEditing).toBe(false);
+		answer();
+		await act(async () => {
+			await saved;
+		});
+		expect(posts).toHaveLength(1);
+		expect(onClose).toHaveBeenCalledOnce();
 	});
 });

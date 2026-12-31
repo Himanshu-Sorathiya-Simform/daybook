@@ -97,3 +97,20 @@ describe("before a country", () => {
 		expect(screen.getByText(ONBOARDING_TEXT.weekStartHint)).toBeInTheDocument();
 	});
 });
+
+test("the label is for the eye alone, since the choice has the same name, and the hint is quiet", () => {
+	render(
+		<WeekStartField
+			value="monday"
+			onChange={vi.fn()}
+		/>,
+	);
+	expect(screen.getByText("Week starts on", { selector: "span" })).toHaveAttribute(
+		"aria-hidden",
+		"true",
+	);
+	const hint = screen.getByText(ONBOARDING_TEXT.weekStartHint);
+	expect(hint).toHaveClass("text-ink-3");
+	expect(hint).not.toHaveClass("text-neg");
+	expect(group()).toHaveClass("self-start");
+});

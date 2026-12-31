@@ -661,3 +661,12 @@ describe("rowName (BR-F03-32)", () => {
 		).toBe("Swiggy, Food, 11:50 pm, −₹380.00");
 	});
 });
+
+test("the smallest amount to Goals is still shown", () => {
+	const figures = groupFigures(
+		"category",
+		{ count: 1, inMinor: 0, outMinor: 0, toGoalsMinor: 1 },
+		{ currency: "INR", numberLocale: "hi-IN-u-nu-latn" },
+	);
+	expect(figures).toBe("1 · To Goals ₹0.01");
+});

@@ -69,6 +69,10 @@ describe("how much (BR-F06-25)", () => {
 		]);
 	});
 
+	test("boxes that are fine have no message at all, not an empty one", () => {
+		expect(takeOutMessages(values(), VACATION, [FUND], f)).toStrictEqual({});
+	});
+
 	test("every box that is wrong says so at once", () => {
 		expect(
 			takeOutMessages(values({ amount: "", to: "expense" }), VACATION, [], f),

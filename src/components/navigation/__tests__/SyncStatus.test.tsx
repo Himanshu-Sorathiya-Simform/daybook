@@ -352,3 +352,10 @@ describe("tooltip", () => {
 		},
 	);
 });
+
+test("a count not given is none", () => {
+	render(<SyncStatus state="waiting" />);
+	expect(
+		screen.getByRole("button", { name: "0 changes waiting to sync" }),
+	).toHaveTextContent("0 waiting");
+});

@@ -336,3 +336,32 @@ describe("the edges of the month and the data", () => {
 		expect(view.names).toEqual({ current: "January", previous: "December" });
 	});
 });
+
+test("the chart keeps its edges close and its value axis out of sight, over one category a day", () => {
+	expect(paceView(OCTOBER, "2026-11-02", FORMATS).option).toMatchObject({
+		grid: { left: 4, right: 12, top: 10, bottom: 22 },
+		xAxis: { type: "category" },
+		yAxis: { type: "value", show: false },
+	});
+});
+
+test("both are lines without marks, the month's own above the dashed one before it", () => {
+	expect(paceView(OCTOBER, "2026-11-02", FORMATS).option).toMatchObject({
+		series: [
+			{
+				type: "line",
+				symbol: "none",
+				silent: true,
+				z: 3,
+				lineStyle: { width: 2.5 },
+			},
+			{
+				type: "line",
+				symbol: "none",
+				silent: true,
+				z: 2,
+				lineStyle: { width: 2, type: "dashed" },
+			},
+		],
+	});
+});

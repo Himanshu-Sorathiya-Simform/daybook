@@ -5,6 +5,7 @@ import type { GoalItem } from "@/lib/goals/answers";
 import type { PaceStatus } from "@/lib/goals/model";
 import {
 	goalStatus,
+	latenessText,
 	nothingAddedText,
 	overTargetText,
 	STATUS_ACTION_LABELS,
@@ -342,4 +343,24 @@ test("no Goal the figures can produce reads broken", () => {
 			"reached",
 		].sort(),
 	);
+});
+
+describe("latenessText", () => {
+	test.each([
+		["2027-02", ""],
+		["2027-03", ""],
+		["2027-04", ", 1 month late"],
+		["2028-03", ", 12 months late"],
+		[null, ""],
+	])("a March date and a projected month of %s: %j", (projectedMonth, text) => {
+		expect(latenessText({ projectedMonth, targetDate: "2027-03-31" })).toBe(
+			text,
+		);
+	});
+
+	test("without a date nothing is late", () => {
+		expect(latenessText({ projectedMonth: "2027-09", targetDate: null })).toBe(
+			"",
+		);
+	});
 });

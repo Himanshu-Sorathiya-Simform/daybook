@@ -250,3 +250,64 @@ describe("PreviewTable's root", () => {
 		expect(screen.getByRole("table")).toHaveClass("extra");
 	});
 });
+
+describe("small parts of the table", () => {
+	const change: BudgetChange = {
+		scope: "from",
+		month: "2026-05",
+		limitMinor: 700000,
+	};
+	/** May to November, each spending its own amount: seven groups. */
+	const seven = () =>
+		renderTable({
+			preview: goldenPreview(
+				"food",
+				change,
+				goldenBudget("food"),
+				(month) => Number(month.slice(5)) * 100,
+			),
+			change,
+			context: context("food"),
+		});
+
+	test("one group past six has its button, in a row as wide as the table", () => {
+		seven();
+		const button = screen.getByRole("button", { name: "Show 1 more" });
+		expect(button).toHaveClass("h-8");
+		expect(button).toHaveClass("text-accent");
+		expect(button.closest("td")).toHaveAttribute("colspan", "3");
+		expect(within(rows().at(-1)!).getByRole("cell")).toHaveAttribute(
+			"colspan",
+			"2",
+		);
+	});
+
+	test("a group of one month counts none, and each row carries its first month", () => {
+		renderTable();
+		expect(rows()[0]!.querySelector("th span")).toHaveTextContent("34 months");
+		expect(rows()[1]!.querySelector("th span")).toBeNull();
+		expect(rows()[1]).toHaveAttribute("data-first", "2026-09");
+	});
+
+	test("the arrow between the limits is not read", () => {
+		renderTable();
+		expect(within(rows()[1]!).getAllByText("→")[0]).toHaveAttribute(
+			"aria-hidden",
+			"true",
+		);
+	});
+
+	test("the place of a state is held only while the spending loads", () => {
+		const { container, unmount } = renderTable({ figures: "loading" });
+		const lines = [...container.querySelectorAll("td .h-lh")];
+		expect(lines).toHaveLength(4);
+		expect(lines[0]).toHaveClass("text-body");
+		expect(lines[0]?.firstElementChild).toHaveClass("w-28");
+		unmount();
+		for (const figures of ["ready", "missing"] as const) {
+			const view = renderTable({ figures });
+			expect(view.container.querySelector(".h-lh")).toBeNull();
+			view.unmount();
+		}
+	});
+});

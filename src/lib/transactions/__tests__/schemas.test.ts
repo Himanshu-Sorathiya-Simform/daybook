@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { z } from "zod";
+import { type z, z as zod } from "zod";
 
 import {
 	GOLDEN_ALL,
@@ -11,7 +11,9 @@ import {
 import type { CurrencyCode } from "@/lib/currency";
 import { TXN_TYPES, type TxnType } from "@/lib/transactions/model";
 import {
+	checkAmountAndDate,
 	occurredOnFits,
+	TRANSACTION_MESSAGES,
 	transactionCreateSchema,
 	transactionDeleteSchema,
 	transactionEditSchema,
@@ -839,4 +841,62 @@ describe("occurredOnFits (BR-F03-10, D-220)", () => {
 test("a golden row is a Transaction in the API's shape", () => {
 	const transaction: Omit<Transaction, "goal" | "subscription"> = goldenRow(16);
 	expect(transaction.subscriptionId).not.toBeNull();
+});
+
+describe("TRANSACTION_MESSAGES that only the server sends (F03 section 8)", () => {
+	test.each([
+		[
+			"idInFuture",
+			"This item's time is in the future. Check your device's clock.",
+		],
+		["timeInFuture", "The time can't be in the future."],
+		["createdAtInFuture", "The recording time can't be in the future."],
+		["dateOutOfWindow", "Choose today or one of the 10 days before."],
+		["dateOutOfWindowEdit", "Choose a date in this Transaction's entry window."],
+		["chargeTypeFixed", "A charge's type can't change."],
+		["dateTimeFixed", "This Transaction's date and time can't change."],
+		[
+			"typeGroupFixed",
+			"Delete this Transaction and add a new one to change to this type.",
+		],
+	] as const)("%s reads as the spec says", (key, text) => {
+		expect(TRANSACTION_MESSAGES[key]).toBe(text);
+	});
+});
+
+describe("checkAmountAndDate inside a larger body", () => {
+	/** The paths and messages it adds for `body` when its fields sit at `at`. */
+	function issues(body: object, at?: readonly (string | number)[]) {
+		const result = zod
+			.any()
+			.superRefine((value, ctx) => checkAmountAndDate(value, ctx, at))
+			.safeParse(body);
+		return result.success ?
+				[]
+			:	result.error.issues.map(({ path, message }) => [path, message]);
+	}
+	const TOO_MUCH = Number.MAX_SAFE_INTEGER;
+	const date = { occurredAt: "2026-10-19T16:45:00Z", occurredOn: "2026-10-01" };
+
+	test("a message goes to its field, inside the item it belongs to", () => {
+		expect(issues(date)).toEqual([
+			[["occurredOn"], "The date doesn't match the time."],
+		]);
+		expect(issues(date, ["items", 3])).toEqual([
+			[["items", 3, "occurredOn"], "The date doesn't match the time."],
+		]);
+	});
+
+	test("an edit with nothing in it gets a message on the whole body, under no field", () => {
+		const result = transactionEditSchema.safeParse({});
+		expect(result.error?.issues.map(({ path }) => path)).toEqual([[]]);
+	});
+
+	test("the largest amount is checked only for a whole amount in a known currency", () => {
+		expect(issues({ amountMinor: TOO_MUCH, currency: "INR" })).toHaveLength(1);
+		expect(issues({ amountMinor: TOO_MUCH, currency: "XXX" })).toEqual([]);
+		expect(issues({ amountMinor: 1e300, currency: "INR" })).toEqual([]);
+		expect(issues({ amountMinor: "9", currency: "INR" })).toEqual([]);
+		expect(issues({ currency: "INR" })).toEqual([]);
+	});
 });

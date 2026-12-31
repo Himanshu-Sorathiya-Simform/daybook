@@ -715,7 +715,7 @@ The core codes are below. The full registry, including the codes added for Stret
     - A key that writes, stops or deletes acts once however long it is held (D-673).
     - A control that a shortcut runs names it in `aria-keyshortcuts` while the shortcut can act (D-674).
     - A device can turn off the single-key shortcuts, the sequences included (D-672, WCAG 2.1.4). Keys with Ctrl, Cmd or Alt, and Enter, Escape, the arrows, Delete and Backspace stay. Hints and key caps then name no letter.
-    - `G` then `D`, `T`, `B` or `S` opens Dashboard, Transactions, Budgets or Subscriptions (D-675).
+    - `G` then `D`, `T`, `B`, `S` or `G` opens Dashboard, Transactions, Budgets, Subscriptions or Goals (D-675).
     - `?`, and "Keyboard shortcuts" in the user menu, open the list of the shown page's shortcuts with the single-key switch (D-676).
 
 ### 11.3 Browsers and devices

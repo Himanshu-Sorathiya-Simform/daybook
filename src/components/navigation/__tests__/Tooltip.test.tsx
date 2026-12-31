@@ -7,6 +7,7 @@ import {
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { Tooltip, type TooltipProps } from "@/components/navigation/Tooltip";
+import { giveBox } from "../../__tests__/box";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -305,4 +306,12 @@ describe("other triggers", () => {
 		expect(screen.queryByText("First tip")).not.toBeInTheDocument();
 		expect(screen.getAllByRole("tooltip")).toHaveLength(1);
 	});
+});
+
+test("sits 6px under what it describes", async () => {
+	const user = userEvent.setup();
+	renderTooltip();
+	giveBox(screen.getByRole("button", { name: "Sync" }));
+	await user.tab();
+	expect(await screen.findByRole("tooltip")).toHaveStyle({ top: "138px" });
 });

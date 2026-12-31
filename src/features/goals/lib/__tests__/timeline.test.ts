@@ -134,6 +134,21 @@ describe("the months named along it", () => {
 		expect(monthsFrom(first!.month, second!.month)).toBe(step);
 	});
 
+	test("the last one needs 52 pixels up to the edge, and one less leaves it out", () => {
+		const places: Record<string, number> = {
+			"2026-09-01": 0,
+			"2026-10-01": 0.5,
+			"2026-11-01": 0.75,
+		};
+		const on = {
+			from: "2026-09-01",
+			end: "2026-11-30",
+			place: (day: string) => places[day]!,
+		};
+		expect(labels(208, on)).toEqual(["Sept 2026", "Oct", "Nov"]);
+		expect(labels(207, on)).toEqual(["Sept 2026", "Oct"]);
+	});
+
 	test("no room at all still names the first month", () => {
 		expect(labels(0)).toEqual(["Sept 2026"]);
 	});

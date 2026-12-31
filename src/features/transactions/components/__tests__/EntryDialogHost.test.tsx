@@ -1,3 +1,4 @@
+import { getHotkeyManager } from "@tanstack/react-hotkeys";
 import { onlineManager } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -702,5 +703,89 @@ describe("edit and duplicate (BR-F03-23, BR-F03-28)", () => {
 			),
 		).toBeInTheDocument();
 		expect(gone).not.toHaveBeenCalled();
+	});
+});
+
+describe("what the host hands to its dialog", () => {
+	test("N is listed as Add a Transaction, for anywhere", () => {
+		renderHost();
+		expect(
+			[...getHotkeyManager().registrations.state.values()].map(
+				({ options }) => [options.meta?.name, options.meta?.group],
+			),
+		).toContainEqual(["Add a Transaction", "Anywhere"]);
+	});
+
+	test("Delete in an edit asks, and once confirmed the dialog closes and the row goes with Undo", async () => {
+		const { user } = renderHost(<RowOpener />);
+		await user.click(screen.getByRole("button", { name: "Edit row" }));
+		await titled("Edit Transaction");
+		await user.click(screen.getByRole("button", { name: "Delete" }));
+		const confirm = await screen.findByRole("alertdialog", {
+			name: "Delete this Transaction?",
+		});
+		await user.click(within(confirm).getByRole("button", { name: "Delete" }));
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("dialog", { name: "Edit Transaction" }),
+			).toBeNull(),
+		);
+		expect(await screen.findByRole("button", { name: "Undo" })).toBeVisible();
+	});
+
+	test("the calendar starts on the profile's day", async () => {
+		route(network, "get", "/api/me", () =>
+			ok(meFor("u1", { ...GOLDEN_BLOCK, weekStart: "monday" })),
+		);
+		const { user } = renderHost();
+		route(network, "get", "/api/me", () =>
+			ok(meFor("u1", { ...GOLDEN_BLOCK, weekStart: "saturday" })),
+		);
+		await user.keyboard("n");
+		await opened();
+		await user.click(screen.getByRole("button", { name: /^Date / }));
+		await screen.findByRole("dialog", { name: "Choose a date" });
+		await waitFor(() =>
+			expect(
+				screen
+					.getAllByRole("columnheader", { hidden: true })
+					.slice(0, 3)
+					.map((each) => each.textContent?.[0]),
+			).toEqual(["S", "S", "M"]),
+		);
+	});
+
+	test("a page that stops answering deleted rows leaves a newer one in place", async () => {
+		route(network, "patch", `/api/transactions/${ROW_24.id}`, () =>
+			HttpResponse.json(
+				{ error: { code: "not_found", message: "m", requestId: "r" } },
+				{ status: 404 },
+			),
+		);
+		const older = vi.fn();
+		const newer = vi.fn();
+		function Pages() {
+			const [on, setOn] = useState(true);
+			return (
+				<>
+					<RowOpener />
+					{on && <GoneAnswerer answer={older} />}
+					<GoneAnswerer answer={newer} />
+					<button
+						type="button"
+						onClick={() => setOn(false)}
+					>
+						Drop older
+					</button>
+				</>
+			);
+		}
+		const { user } = renderHost(<Pages />);
+		await user.click(screen.getByRole("button", { name: "Drop older" }));
+		await user.click(screen.getByRole("button", { name: "Edit row" }));
+		await titled("Edit Transaction");
+		await raise(user);
+		await waitFor(() => expect(newer).toHaveBeenCalledWith(ROW_24.id));
+		expect(older).not.toHaveBeenCalled();
 	});
 });

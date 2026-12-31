@@ -692,3 +692,38 @@ describe("the charge's own row", () => {
 		});
 	});
 });
+
+test("the headline is the page's large figure, in the profile's number locale", () => {
+	render(
+		<AppProviders
+			navigate={() => {}}
+			queryClient={testClient()}
+		>
+			<Panel
+				data={dashboardAnswer()}
+				locale={{ ...IN, numberLocale: "de-DE" }}
+			/>
+		</AppProviders>,
+	);
+	const link = screen.getByRole("link", { name: /open these Transactions/ });
+	expect(link.querySelector(".sr-only")).toHaveTextContent("31.168,00 ₹");
+});
+
+test("a month of more refunds than spending keeps the headline in its plain colour", () => {
+	const october = dashboardAnswer();
+	render(
+		<AppProviders
+			navigate={() => {}}
+			queryClient={testClient()}
+		>
+			<Panel
+				data={{
+					...october,
+					spending: { ...october.spending, outMinor: -150000 },
+				}}
+			/>
+		</AppProviders>,
+	);
+	const link = screen.getByRole("link", { name: /^−₹1,500\.00, open these/ });
+	expect(link.querySelector(".text-neg")).toBeNull();
+});

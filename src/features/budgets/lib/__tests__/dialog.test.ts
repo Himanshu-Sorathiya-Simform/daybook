@@ -712,3 +712,7 @@ describe("the Delete confirmation (BR-F04-06)", () => {
 		expect(deleteHistory({ schedule: [], overrides: [] }, IN)).toBeNull();
 	});
 });
+
+test("the button that leaves a dialog reads Cancel", () => {
+	expect(DIALOG_TEXT.cancel).toBe("Cancel");
+});

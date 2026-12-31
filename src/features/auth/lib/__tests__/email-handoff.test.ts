@@ -42,3 +42,8 @@ describe("the email sign-up hands to login", () => {
 		expect(takeHandedEmail()).toBeNull();
 	});
 });
+
+test("it is kept under Daybook's own key, so no other page's value is taken", () => {
+	handOverEmail("asha@example.com");
+	expect(sessionStorage.getItem("daybook.login-email")).toBe("asha@example.com");
+});

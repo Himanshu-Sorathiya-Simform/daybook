@@ -206,3 +206,76 @@ describe("PreviewStrip's root", () => {
 		expect(container.firstElementChild).toHaveClass("extra");
 	});
 });
+
+describe("where each part is drawn", () => {
+	const CAP = 100 / 1.6;
+	const attrs = (element: Element) =>
+		["x", "y", "width", "height"].map((name) => num(element, name));
+	const near = (got: number[], expected: number[]) => {
+		expect(got).toHaveLength(expected.length);
+		for (const [i, each] of expected.entries()) expect(got[i]).toBeCloseTo(each);
+	};
+	const slot = (count: number) => 100 / (count + 1);
+
+	test("a tint fills its month's slot from top to bottom", () => {
+		const { container } = renderStrip({
+			months: OVER_MONTHS,
+			highlight: { first: "2026-08", last: "2026-08" },
+		});
+		// August is the third of six.
+		near(attrs(part(container, "2026-08", "highlight")!), [
+			2 * slot(6),
+			0,
+			slot(6),
+			100,
+		]);
+	});
+
+	test("bars and the part over the limit share a column, centred in its slot", () => {
+		const { container } = renderStrip({ months: OVER_MONTHS });
+		for (const name of ["spent", "over"]) {
+			const [x, , width] = attrs(part(container, "2026-10", name)!);
+			near([x!, width!], [4.125 * slot(6), 0.75 * slot(6)]);
+		}
+	});
+
+	test("an empty dashed column is as tall as the limit", () => {
+		const { container } = renderStrip({ months: STOPPED_MONTHS });
+		near(attrs(part(container, "2026-06", "no-budget")!), [
+			1.125 * slot(7),
+			100 - CAP,
+			0.75 * slot(7),
+			CAP,
+		]);
+	});
+
+	test("the column for every month after comes last, as tall as the limit", () => {
+		const { container } = renderStrip({ months: STOPPED_MONTHS });
+		near(attrs(container.querySelector('[data-part="onward"]')!), [
+			7.125 * slot(7),
+			100 - CAP,
+			0.75 * slot(7),
+			CAP,
+		]);
+	});
+
+	test("a tick crosses its slot, level, 2 wide, and never above the strip", () => {
+		const { container } = renderStrip({ months: OVER_MONTHS });
+		// October's old limit is five times the new one, past the top.
+		const tick = part(container, "2026-10", "tick")!;
+		near(
+			["x1", "x2", "y1", "y2"].map((name) => num(tick, name)),
+			[4 * slot(6), 5 * slot(6), 0, 0],
+		);
+		expect(tick).toHaveAttribute("stroke-width", "2");
+		// September 2026 of the long change: 3,000.00 of 4,000.00.
+		const long = renderStrip();
+		const level = part(long.container, "2026-09", "tick")!;
+		expect(num(level, "y2")).toBeCloseTo(100 - 0.75 * CAP);
+	});
+
+	test("the strip is marked as one", () => {
+		const { container } = renderStrip();
+		expect(container.querySelector("svg")).toHaveAttribute("data-part", "strip");
+	});
+});

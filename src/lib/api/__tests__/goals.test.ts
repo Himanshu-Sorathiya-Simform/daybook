@@ -23,6 +23,14 @@ describe("goalKeys (STATE-5)", () => {
 		);
 	});
 
+	test("a Goal's Transactions are kept under its own id", () => {
+		expect(goalKeys.transactions("abc")).toEqual([
+			"goals",
+			"transactions",
+			"abc",
+		]);
+	});
+
 	test("the list is read from /api/goals under its key", () => {
 		expect(GOALS_PATH).toBe("/api/goals");
 		expect(goalListOptions().queryKey).toEqual(["goals", "list"]);

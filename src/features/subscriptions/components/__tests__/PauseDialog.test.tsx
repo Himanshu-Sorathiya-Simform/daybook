@@ -15,7 +15,10 @@ import {
 import type { SubscriptionItem } from "../../lib/types";
 import { PauseDialog, type PauseDialogProps } from "../PauseDialog";
 import {
+	calendarDay,
 	conflictTests,
+	firstWeekday,
+	heldSave,
 	offlineAndClosingTests,
 	type WriteDialogHarness,
 } from "./writeDialogSuites";
@@ -278,6 +281,10 @@ describe("a refused Pause keeps the dialog open (section 8)", () => {
 		expect(
 			await screen.findByText("Choose a date up to 2 Nov 2028."),
 		).toBeVisible();
+		expect(button(/^Until/)).toHaveAccessibleDescription(
+			"Choose a date up to 2 Nov 2028.",
+		);
+		expect(screen.queryByRole("alert")).toBeNull();
 		expect(onClose).not.toHaveBeenCalled();
 	});
 
@@ -316,3 +323,112 @@ describe("a refused Pause keeps the dialog open (section 8)", () => {
 });
 
 offlineAndClosingTests(HARNESS);
+
+describe("the pause's calendar (BR-F05-43)", () => {
+	const off = (date: string) =>
+		expect(calendarDay(date)).toHaveAttribute("aria-disabled", "true");
+	const on = (date: string) =>
+		expect(calendarDay(date)).not.toHaveAttribute("aria-disabled", "true");
+
+	test("a new pause ends after the first date it can cover", async () => {
+		const { user } = setup();
+		await user.click(choice("Until a date"));
+		await user.click(button(/^Until/));
+		await user.click(button(/previous/i));
+		await user.click(button(/previous/i));
+		off("5 November 2026");
+		on("6 November 2026");
+	});
+
+	test("a pause ends at most 24 months ahead", async () => {
+		const { user } = setup(
+			subscriptionItem("netflix", {
+				status: "paused",
+				pause: { from: "2026-11-05", until: "2028-11-02" },
+			}),
+		);
+		await user.click(button(/^Until/));
+		on("2 November 2028");
+		off("3 November 2028");
+	});
+
+	test.each([
+		["monday", "Mon"],
+		["sunday", "Sun"],
+	] as const)(
+		"its weeks start on %s, as the profile's do",
+		async (start, name) => {
+			const { user } = setup(NETFLIX, { locale: { ...IN, weekStart: start } });
+			await user.click(choice("Until a date"));
+			await user.click(button(/^Until/));
+			expect(firstWeekday()).toBe(name);
+		},
+	);
+
+	test("the day chosen is shown, named on the button and sent", async () => {
+		const patches = route(network, "patch", PATCH, () => ok(SAVED()));
+		const { user, onClose } = setup();
+		await user.click(choice("Until a date"));
+		await user.click(button(/^Until/));
+		await user.click(calendarDay("20 January 2027"));
+		expect(button(/^Until/)).toHaveTextContent("Wed, 20 Jan, 2027");
+		await user.click(button(/^Pause until/));
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+		expect(patches[0]?.body).toMatchObject({
+			pause: { from: "2026-11-05", until: "2027-01-20" },
+		});
+	});
+
+	test("choosing a day clears the message", async () => {
+		route(network, "patch", PATCH, () => refuse(500, "internal_error"));
+		const { user } = setup();
+		await user.click(choice("Until a date"));
+		await user.click(button(/^Pause until/));
+		await screen.findByText(/could not be saved/);
+		await user.click(button(/^Until/));
+		await user.click(calendarDay("20 January 2027"));
+		expect(screen.queryByText(/could not be saved/)).toBeNull();
+	});
+});
+
+describe("its waits", () => {
+	test("the choices and the date rest while it saves", async () => {
+		const { held, release } = heldSave();
+		route(network, "patch", PATCH, async () => {
+			await held;
+			return ok(SAVED());
+		});
+		const { user, onClose } = setup();
+		await user.click(choice("Until a date"));
+		await user.click(button(/^Pause until/));
+		await waitFor(() => expect(button(/^Until/)).toBeDisabled());
+		await user.click(choice("The next charge"));
+		expect(choice("Until a date")).toBeChecked();
+		expect(button("Not now")).toHaveAttribute("aria-disabled", "true");
+		release();
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+	});
+
+	test("pressing the chosen count again keeps it", async () => {
+		const { user } = setup();
+		await user.click(choice("2 charges"));
+		expect(choice("2 charges")).toBeChecked();
+		expect(button("Pause until 5 Jan 2027")).toBeVisible();
+	});
+
+	test("a closed dialog shows nothing", () => {
+		setup(NETFLIX, { isOpen: false });
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+test("today has the ring in the calendar", async () => {
+	const { user } = setup();
+	await user.click(choice("Until a date"));
+	await user.click(button(/^Until/));
+	const previous = screen.getByRole("button", { name: /previous/i });
+	while (!screen.queryByRole("button", { name: /November 2, 2026/ }))
+		await user.click(previous);
+	expect(calendarDay("2 November 2026")).toHaveClass("ring-accent");
+	expect(calendarDay("5 November 2026")).not.toHaveClass("ring-accent");
+});

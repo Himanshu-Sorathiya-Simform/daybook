@@ -659,3 +659,14 @@ describe("scheduleText (BR-F05-24)", () => {
 		);
 	});
 });
+
+test.each([
+	[101, "101st"],
+	[111, "111th"],
+	[112, "112th"],
+	[113, "113th"],
+	[114, "114th"],
+	[123, "123rd"],
+])("past a hundred, %i reads %s", (day, words) => {
+	expect(ordinal(day)).toBe(words);
+});

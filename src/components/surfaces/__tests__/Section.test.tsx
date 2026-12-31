@@ -183,7 +183,8 @@ describe("look", () => {
 		);
 
 		expect(container.firstElementChild).toHaveClass("p-3.5", "h-full", "grid");
-		expect(container.firstElementChild).not.toHaveClass("px-6", "py-5.5");
+		expect(container.firstElementChild).not.toHaveClass("px-6");
+		expect(container.firstElementChild).not.toHaveClass("py-5.5");
 	});
 
 	test("does not let long content widen it", () => {
@@ -206,5 +207,23 @@ describe("children", () => {
 
 		rerender(<Section title="Budget" />);
 		expect(container.firstElementChild).toBeInTheDocument();
+	});
+});
+
+describe("the action's place", () => {
+	test("the action is in small text, and with none there is no empty place for it", () => {
+		const { rerender } = render(
+			<Section
+				title="Budget"
+				action={<a href="/budgets">All Budgets</a>}
+			/>,
+		);
+		const row = screen.getByRole("heading").parentElement!;
+		expect(
+			screen.getByRole("link", { name: "All Budgets" }).parentElement,
+		).toHaveClass("text-label");
+		expect(row.querySelectorAll("div")).toHaveLength(1);
+		rerender(<Section title="Budget" />);
+		expect(row.querySelectorAll("div")).toHaveLength(0);
 	});
 });

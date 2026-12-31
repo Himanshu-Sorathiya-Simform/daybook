@@ -151,3 +151,44 @@ describe("OnboardingPreview (F02 section 6)", () => {
 		expect(region()).toHaveClass("rounded-section", "max-w-105");
 	});
 });
+
+describe("how it looks", () => {
+	const draw = (choices: PreviewChoices) => {
+		render(
+			<OnboardingPreview
+				choices={choices}
+				at={NOW}
+			/>,
+		);
+		return region().querySelector('p > [aria-hidden="true"]')!;
+	};
+
+	test("a symbol before the number is spaced only where the format spaces it", () => {
+		expect(draw(INDIA).children[0]).not.toHaveClass("mr-1");
+	});
+
+	test("as Switzerland's does", () => {
+		const symbol = draw({ ...INDIA, country: "CH", currency: "EUR" })
+			.children[0];
+		expect(symbol).toHaveTextContent("EUR");
+		expect(symbol).toHaveClass("mr-1", "text-heading");
+	});
+
+	test("the symbol and the fraction are smaller than the whole part", () => {
+		const [symbol, whole, fraction] = draw(INDIA).children;
+		for (const small of [symbol, fraction]) {
+			expect(small).toHaveClass("text-heading", "text-ink-2");
+			expect(small).not.toHaveClass("text-title");
+		}
+		expect(whole).toHaveClass("text-title", "text-ink");
+	});
+
+	test("today stands out in the week, and the other days do not", () => {
+		draw(INDIA);
+		const [sunday, monday] = within(region()).getAllByRole("listitem");
+		expect(sunday).toHaveClass("border-transparent");
+		expect(within(sunday!).getByText("1")).toHaveClass("text-ink");
+		expect(monday).not.toHaveClass("border-transparent");
+		expect(within(monday!).getByText("2")).toHaveClass("text-accent");
+	});
+});

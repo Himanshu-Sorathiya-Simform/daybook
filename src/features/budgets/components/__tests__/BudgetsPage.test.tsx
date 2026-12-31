@@ -98,9 +98,11 @@ function renderPage(
 	{
 		months = (month: Month) => ok(monthAnswer(month)),
 		seed,
+		locale = IN,
 	}: {
 		months?: (month: Month) => Response | Promise<Response>;
 		seed?: BudgetMonthAnswer;
+		locale?: BudgetsLocale;
 	} = {},
 ) {
 	const reads = route(network, "get", "/api/budgets", ({ path }) =>
@@ -115,7 +117,7 @@ function renderPage(
 			queryClient={queryClient}
 		>
 			<Url>
-				<BudgetsPage locale={IN} />
+				<BudgetsPage locale={locale} />
 			</Url>
 		</AppProviders>,
 	);
@@ -357,6 +359,12 @@ describe("what the server draws from the device's cookies (D-629)", () => {
 
 	test("with no cookies the server draws the list", () => {
 		const html = serverHtml({});
+		expect(html).not.toContain(CAPTION);
+		expect(html).toContain(LIST);
+	});
+
+	test("a remembered Table with no window class kept is drawn as the list", () => {
+		const html = serverHtml({ initialView: "table" });
 		expect(html).not.toContain(CAPTION);
 		expect(html).toContain(LIST);
 	});
@@ -2768,5 +2776,80 @@ describe("S and Delete (BR-F04-32, D-573)", () => {
 		await user.keyboard("s{Delete}");
 		expect(screen.getAllByRole("dialog")).toHaveLength(1);
 		expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+	});
+});
+
+describe("what the page hands to its parts", () => {
+	beforeEach(() => media({ wide: true, docked: true }));
+
+	const rowOf = (key: string) =>
+		document.querySelector<HTMLElement>(
+			`[role="row"][data-key="${key}"]`,
+		) as HTMLElement;
+
+	test("a month with one Budget alone shows its overview", async () => {
+		const october = monthAnswer("2026-10");
+		renderPage("?month=2026-10", {
+			months: () =>
+				ok({
+					...october,
+					budgets: october.budgets.filter(
+						(row) => row.category === "food",
+					),
+				}),
+		});
+		expect(await screen.findByText("Needs attention · 1")).toBeVisible();
+		expect(screen.queryByText(/^No Budgets for/)).not.toBeInTheDocument();
+	});
+
+	test("a pressed count in the overview shows as pressed", async () => {
+		const { user } = renderPage("?month=2026-10");
+		const over = await screen.findByRole("button", { name: /^Over budget/ });
+		expect(over).toHaveAttribute("aria-pressed", "false");
+		await user.click(over);
+		expect(over).toHaveAttribute("aria-pressed", "true");
+	});
+
+	test("the header names months and percentages the profile's way", async () => {
+		route(network, "get", "/api/budgets/summary", () =>
+			ok({
+				year: 2026,
+				months: [{ month: "2026-10", utilizationTenths: 951 }],
+			}),
+		);
+		const { user } = renderPage("?month=2026-10", {
+			locale: { ...IN, dateLocale: "de-DE", numberLocale: "de-DE" },
+		});
+		await user.click(monthButton("Oktober 2026"));
+		const dialog = await screen.findByRole("dialog", { name: "Choose a month" });
+		await waitFor(() => expect(dialog).toHaveTextContent(/95,1/));
+	});
+
+	test("the panel's Add a Budget opens Add with that category chosen", async () => {
+		const { user } = renderPage("?month=2026-09");
+		await screen.findByText("Not budgeted · 3");
+		await user.click(rowOf("unbudgeted:health"));
+		await user.click(
+			within(
+				screen.getByRole("complementary", { name: "Budget details" }),
+			).getByRole("button", { name: "Add a Budget" }),
+		);
+		const dialog = await screen.findByRole("dialog", { name: "Add a Budget" });
+		expect(within(dialog).getByRole("radio", { name: /^Health/ })).toBeChecked();
+	});
+
+	test("offline in a month not kept here, no key acts on the selection", async () => {
+		const { user } = renderPage("?month=2026-10");
+		await screen.findByText("Needs attention · 4");
+		await user.click(rowOf("budget:food"));
+		goOffline();
+		await screen.findByText(
+			"You're offline. This month isn't saved on this device.",
+		);
+		for (const key of ["l", "s", "{Delete}"]) {
+			await user.keyboard(key);
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+			expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+		}
 	});
 });

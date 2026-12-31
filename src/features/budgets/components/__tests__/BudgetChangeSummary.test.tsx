@@ -89,3 +89,41 @@ describe("BudgetChangeSummary (BR-F04-26, BR-F04-27)", () => {
 		expect(screen.queryByText(BUDGET_MESSAGES.stopRemovesEveryMonth)).toBeNull();
 	});
 });
+
+describe("the notes under What changes, and what the cards are given", () => {
+	const september: BudgetChange = {
+		scope: "from",
+		month: "2026-09",
+		limitMinor: 700000,
+	};
+	const preview = previewChange({
+		rules: FOOD,
+		change: september,
+		spending: () => 0,
+		current: "2026-11",
+	});
+	const NOTE = "This also changes September and October 2026.";
+
+	test("a change to past months says so", () => {
+		setup({ change: september, preview });
+		expect(screen.getByText(NOTE)).toBeVisible();
+	});
+
+	test("a change that would change nothing has no notes, though the cards stay", () => {
+		setup({ change: september, preview, unchanged: true });
+		expect(screen.getByText(PREVIEW_TEXT.heading)).toBeVisible();
+		expect(screen.queryByText(NOTE)).toBeNull();
+	});
+
+	test("while the spending loads the cards say so; without it they show the limits alone", () => {
+		const { container, unmount } = setup({
+			change: september,
+			preview,
+			figures: "loading",
+		});
+		expect(container.querySelector(".bg-track")).not.toBeNull();
+		unmount();
+		const missing = setup({ change: september, preview, figures: "missing" });
+		expect(missing.container.querySelector(".bg-track")).toBeNull();
+	});
+});

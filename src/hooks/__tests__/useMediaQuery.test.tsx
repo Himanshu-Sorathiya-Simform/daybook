@@ -25,10 +25,11 @@ function fakeWindow(width: number) {
 				return width >= min(query);
 			},
 			media: query,
-			addEventListener: (_: string, listener: () => void) =>
-				list.listeners.add(listener),
-			removeEventListener: (_: string, listener: () => void) =>
-				list.listeners.delete(listener),
+			// A real list tells only those who listen for "change".
+			addEventListener: (type: string, listener: () => void) =>
+				type === "change" && list.listeners.add(listener),
+			removeEventListener: (type: string, listener: () => void) =>
+				type === "change" && list.listeners.delete(listener),
 		};
 	}) as unknown as typeof window.matchMedia;
 	return {

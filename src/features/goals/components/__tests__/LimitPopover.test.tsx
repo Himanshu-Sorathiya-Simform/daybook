@@ -64,6 +64,19 @@ describe("the limit popover (BR-F06-30, AC-F06-36)", () => {
 		]);
 	});
 
+	test("each Goal has its small mark in its color, and a quiet, small button", () => {
+		show();
+		const row = screen.getAllByRole("listitem")[2]!;
+		expect(row.querySelector<HTMLElement>(".size-7")!.style.color).toBe(
+			"var(--goal-teal)",
+		);
+		expect(within(row).getByRole("button")).toHaveClass(
+			"h-8",
+			"border-transparent",
+			"text-accent",
+		);
+	});
+
 	test("above the limit it says how many", () => {
 		show({ summary: { activeCount: 5 } });
 		expect(
@@ -118,4 +131,20 @@ describe("the limit popover (BR-F06-30, AC-F06-36)", () => {
 		show({ summary: { limit: null } });
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
+});
+
+test("it opens 6 px under New Goal, their right edges in line", () => {
+	const rects = vi
+		.spyOn(Element.prototype, "getBoundingClientRect")
+		.mockImplementation(function (this: Element) {
+			if (this.textContent === "New Goal")
+				return new DOMRect(600, 100, 100, 38);
+			return this === document.documentElement || this === document.body ?
+					new DOMRect(0, 0, 1024, 768)
+				:	new DOMRect(0, 0, 0, 0);
+		});
+	show();
+	const { style } = screen.getByRole("dialog").parentElement!;
+	expect([style.top, style.left]).toEqual(["144px", "700px"]);
+	rects.mockRestore();
 });

@@ -2,7 +2,7 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { dueDates } from "@/lib/subscriptions/schedule";
-import { uuidV7At } from "../../transactions/__tests__/helpers";
+import { uuidV7At, afterStatement } from "../../transactions/__tests__/helpers";
 
 import { GOLDEN_NOW } from "../../../../../seed/golden";
 import { insertProfile, type LoadedGolden } from "../../../../../seed/load-golden";
@@ -329,6 +329,8 @@ describe("a repeated or foreign id (API-5, BR-P2-20, D-603)", () => {
 				...input,
 				name: "Changed",
 				amountMinor: 1,
+				// The profile's currency may have changed since the first one was sent.
+				currency: "USD",
 				backfill: false,
 			});
 			return { first, again };
@@ -552,6 +554,35 @@ describe("refusals", () => {
 });
 
 describe("two creates of one id at once", () => {
+	test("one that is finished between the other's lookup and its insert is the answer to both", async () => {
+		const solo = await createUser(owner, "sub-create-raced");
+		await insertProfile(owner, solo);
+		users.push(solo);
+		const ctx = goldenContext(solo);
+		const input = body({ backfill: true, startDate: "2026-10-05" });
+		let first: Awaited<ReturnType<typeof createSubscription>> | undefined;
+		const { result: second } = await asUser(solo, (tx) =>
+			// The profile lock, then the lookup, which finds nothing yet.
+			createSubscription(
+				afterStatement(tx, 2, async () => {
+					first = await withUser({ user: ctx.user }, "write", (other) =>
+						createSubscription(other, ctx, input),
+					);
+				}),
+				ctx,
+				input,
+			),
+		);
+		expect(first).toMatchObject({
+			created: true,
+			subscription: { chargesCreated: 1 },
+		});
+		expect(second).toEqual({
+			created: false,
+			subscription: { ...first?.subscription, chargesCreated: 0 },
+		});
+	});
+
 	test("one creates it and the other answers it, with its charges made once", async () => {
 		const solo = await createUser(owner, "sub-create-race");
 		await insertProfile(owner, solo);

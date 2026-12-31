@@ -97,3 +97,8 @@ describe("GoalField (BR-F03-51)", () => {
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 });
+
+test("while they load, the heading is for the eye: the group already has the name", () => {
+	setup({ isLoading: true });
+	expect(screen.getByText("Goal")).toHaveAttribute("aria-hidden", "true");
+});

@@ -284,3 +284,64 @@ describe("MonthRow (BR-F05-38)", () => {
 		);
 	});
 });
+
+describe("small parts of the row", () => {
+	const month = (name: RegExp) => screen.getByRole("option", { name });
+
+	test("its arrows are small and plain, left and right", () => {
+		setup();
+		for (const [name, icon] of [
+			["Earlier months", "lucide-chevron-left"],
+			["Later months", "lucide-chevron-right"],
+		] as const) {
+			const arrow = screen.getByRole("button", { name });
+			expect(arrow).toHaveClass("size-8");
+			expect(arrow).toHaveClass("border-transparent");
+			expect(arrow.querySelector("svg")).toHaveClass(icon);
+		}
+	});
+
+	test("with no month chosen none is selected, and a press picks the one pressed", async () => {
+		const cells = monthCells(
+			monthWindow("2026-11", 0, 5),
+			ROWS,
+			{ current: "2026-11", selected: "2026-11" },
+			CAL,
+		).map((cell) => ({ ...cell, selected: false }));
+		const { onPick, user } = setup({ cells });
+		for (const option of options())
+			expect(option).toHaveAttribute("aria-selected", "false");
+		await user.click(month(/^December 2026/));
+		expect(onPick).toHaveBeenCalledExactlyOnceWith("2026-12");
+	});
+
+	test("the current month alone is outlined and bold", () => {
+		setup();
+		const name = (option: HTMLElement) => option.firstElementChild;
+		expect(name(month(/^November 2026/))).toHaveClass("font-bold");
+		expect(month(/^October 2026/)).toHaveClass("border-transparent");
+		expect(name(month(/^October 2026/))).toHaveClass("font-semibold");
+	});
+
+	test("only past months have the soft fill and lighter ink", () => {
+		setup();
+		expect(month(/^October 2026/)).toHaveClass("bg-soft", "text-ink-2");
+		expect(month(/^December 2026/)).toHaveClass("text-ink");
+		expect(month(/^December 2026/)).not.toHaveClass("bg-soft");
+	});
+
+	test("what the eye reads is not read out beside the month's name", () => {
+		setup();
+		expect(seen(month(/^October 2026/))).toBe("Oct₹20,148");
+		expect(month(/^October 2026/).querySelector(".sr-only")).toHaveTextContent(
+			"October 2026, charged ₹20,148.00",
+		);
+	});
+
+	test("typing a month's first letters goes to it", async () => {
+		const { user } = setup();
+		month(/^November 2026/).focus();
+		await user.keyboard("jan");
+		expect(month(/^January 2027/)).toHaveFocus();
+	});
+});

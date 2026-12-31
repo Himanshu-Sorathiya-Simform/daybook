@@ -89,3 +89,26 @@ describe("ChargeTimelineSkeleton (BR-F05-40)", () => {
 		expect(screen.queryByRole("listitem")).toBeNull();
 	});
 });
+
+test("each bar is as tall as its text and about as wide", () => {
+	const lines = (count: number) => {
+		const { container, unmount } = render(
+			<ChargeTimelineSkeleton
+				count={count}
+				toggle={false}
+			/>,
+		);
+		const found = [...container.querySelectorAll(".h-lh")].map((line) => [
+			line.className.match(/text-(body|label|caption)/)?.[1],
+			line.firstElementChild?.className.match(/\bw-\d+/)?.[0],
+		]);
+		unmount();
+		return found;
+	};
+	expect(lines(1)).toEqual([
+		["label", "w-24"],
+		["label", "w-16"],
+		["caption", "w-48"],
+	]);
+	expect(lines(0)).toEqual([["body", "w-32"]]);
+});

@@ -16,6 +16,18 @@ describe("TABLE_CLASSES", () => {
 		);
 	});
 
+	// P2 section 3: what every other table is not, a user's own rows.
+	test("the shared lists are reference tables and the daily pass's marks a system one", () => {
+		const others = Object.entries(TABLE_CLASSES).filter(
+			([, tableClass]) => tableClass !== "private",
+		);
+		expect(Object.fromEntries(others)).toEqual({
+			currencies: "reference",
+			categories: "reference",
+			daily_pass_markers: "system",
+		});
+	});
+
 	test.each(appTables.map((config) => [config.name, config] as const))(
 		"%s has user_id exactly when its class is private",
 		(name, config) => {

@@ -138,10 +138,8 @@ describe("sign and colour", () => {
 			/>,
 		);
 
-		expect(screen.getByText("₹85,000.00")).not.toHaveClass(
-			"text-neg",
-			"text-pos",
-		);
+		expect(screen.getByText("₹85,000.00")).not.toHaveClass("text-neg");
+		expect(screen.getByText("₹85,000.00")).not.toHaveClass("text-pos");
 	});
 
 	test("zero is never red and never signed", () => {
@@ -156,7 +154,40 @@ describe("sign and colour", () => {
 		);
 
 		const element = screen.getByText("₹0.00");
-		expect(element).not.toHaveClass("text-neg", "text-pos");
+		expect(element).not.toHaveClass("text-neg");
+		expect(element).not.toHaveClass("text-pos");
+	});
+
+	test("zero is not red in the default tone either", () => {
+		render(
+			<Money
+				minor={0}
+				currency="INR"
+				numberLocale={IN}
+			/>,
+		);
+		expect(screen.getByText("₹0.00")).not.toHaveClass("text-neg");
+	});
+
+	test("one minor unit either side of zero already has its colour", () => {
+		render(
+			<>
+				<Money
+					minor={1}
+					currency="INR"
+					numberLocale={IN}
+					sign="always"
+					tone="signed"
+				/>
+				<Money
+					minor={-1}
+					currency="INR"
+					numberLocale={IN}
+				/>
+			</>,
+		);
+		expect(screen.getByText("+₹0.01")).toHaveClass("text-pos");
+		expect(screen.getByText("−₹0.01")).toHaveClass("text-neg");
 	});
 
 	test("the sign=always option shows a plus on a positive", () => {
@@ -210,7 +241,8 @@ describe("sign and colour", () => {
 			/>,
 		);
 
-		expect(screen.getByText("−₹1.00")).not.toHaveClass("text-neg", "text-pos");
+		expect(screen.getByText("−₹1.00")).not.toHaveClass("text-neg");
+		expect(screen.getByText("−₹1.00")).not.toHaveClass("text-pos");
 	});
 
 	test("the neutral tone never colours anything", () => {
@@ -378,5 +410,17 @@ describe("readout", () => {
 
 		expect(visual(container)).toHaveClass("figures");
 		expect(container.firstElementChild).toHaveClass("mt-2");
+	});
+
+	test("zero has the faded sign, as a positive does", () => {
+		const { container } = render(
+			<Money
+				variant="readout"
+				minor={0}
+				currency="INR"
+				numberLocale={IN}
+			/>,
+		);
+		expect(visual(container).firstElementChild).toHaveClass("text-ink-2");
 	});
 });

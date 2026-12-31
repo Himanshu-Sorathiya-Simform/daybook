@@ -147,3 +147,21 @@ test.each([
 ])("%s", (written, expected) => {
 	expect(written).toBe(expected);
 });
+
+test("what only a client that breaks a rule sees", () => {
+	expect(GOAL_MESSAGES).toMatchObject({
+		state: "Send active, completed or archived.",
+		stateAlone: "Send a state change on its own.",
+		moneyKind: 'Send "keep" or "take-out".',
+		toKind: 'Send "unallocated", "expense" or "goal".',
+		boolean: "Send true or false.",
+		count: "Send how many Transactions the Goal has.",
+		countAlone: "Send this with withTransactions.",
+		version: "Send the version as a whole number from 1.",
+		list: "Send a list.",
+		undoTooMany: "Send at most 50 Transactions.",
+		nothingToUndo: "Send what to undo.",
+		previous: "Send the earlier values, the earlier state or null.",
+		createUndoRows: "Send only the opening amount.",
+	});
+});

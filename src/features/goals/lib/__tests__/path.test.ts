@@ -325,6 +325,16 @@ describe("the plot", () => {
 		expect(completed.steps[0]!.y).toBeGreaterThan(completed.top);
 	});
 
+	test("one paisa in an ended Goal still reaches the top", () => {
+		const path = progressPath(
+			with$({ state: "archived", completedMinor: null, progressMinor: 1 }),
+			[moved(1, "2026-10-01", 1)],
+			F,
+		);
+		expect(path.now.y).toBeCloseTo(path.top, 10);
+		expect(path.top).toBeCloseTo(1 - 1 / 1.1, 10);
+	});
+
 	test("emptied after it was completed, it ends on zero", () => {
 		const path = progressPath(
 			with$({

@@ -1,4 +1,4 @@
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import {
@@ -162,4 +162,86 @@ describe("useSubscriptionSave, an Edit (BR-F05-46)", () => {
 		expect(result.current.conflictView?.conflict.current).toEqual(current);
 		expect(onClose).not.toHaveBeenCalled();
 	});
+});
+
+describe("whether an Add asks for the past charges (BR-F05-04)", () => {
+	test.each([
+		["2026-09-05", "yes", true],
+		["2026-09-05", "no", false],
+		// A start today has no past charge to ask for, whatever was picked before it changed.
+		["2026-11-02", "yes", false],
+	] as const)("a start on %s with %s: %s", async (startDate, past, backfill) => {
+		const posts = route(network, "post", "/api/subscriptions", () =>
+			ok(CREATED, 201),
+		);
+		const { save } = setup(null);
+		await save({ ...ADD, startDate, past });
+		expect(posts[0]?.body).toMatchObject({ startDate, backfill });
+	});
+});
+
+describe("while a save is out", () => {
+	/** An answer that waits until it is let go. */
+	function held(answer: () => Response) {
+		let release = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		return { release, answer: () => gate.then(answer) };
+	}
+
+	test("a second press of an Add sends, reports and closes nothing", async () => {
+		const wait = held(() => ok(CREATED, 201));
+		const posts = route(network, "post", "/api/subscriptions", wait.answer);
+		const { result, onSaved, onClose } = setup(null);
+		let first: Promise<void> | undefined;
+		await act(async () => {
+			first = result.current.save(ADD);
+			await result.current.save(ADD);
+		});
+		expect(onSaved).not.toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
+		await act(async () => {
+			wait.release();
+			await first;
+		});
+		expect(posts).toHaveLength(1);
+		expect(onSaved).toHaveBeenCalledOnce();
+		expect(onClose).toHaveBeenCalledOnce();
+	});
+
+	test.each([
+		["an Add", null, "post", "/api/subscriptions"],
+		["an Edit", NETFLIX, "patch", PATH],
+	] as const)("%s says it is busy", async (_name, edited, method, path) => {
+		const wait = held(() => ok(changedAnswer(CREATED)));
+		route(network, method, path, wait.answer);
+		const { result } = setup(edited);
+		expect(result.current.busy).toBe(false);
+		let saving: Promise<void> | undefined;
+		act(() => {
+			saving = result.current.save({ ...ADD, name: "Netflix India" });
+		});
+		await waitFor(() => expect(result.current.busy).toBe(true));
+		await act(async () => {
+			wait.release();
+			await saving;
+		});
+		await waitFor(() => expect(result.current.busy).toBe(false));
+	});
+});
+
+test("a second Add drops the first one's messages, and asks for focus only when fields are named", async () => {
+	let at = 0;
+	route(network, "post", "/api/subscriptions", () =>
+		++at === 1 ?
+			refuse(422, "validation_failed", { fields: { name: "Name is taken." } })
+		:	refuse(500, "internal_error"),
+	);
+	const { save, result, onFieldsRefused } = setup(null);
+	await save(ADD);
+	await save(ADD);
+	expect(result.current.refusal.fields).toEqual({});
+	expect(result.current.refusal.failure).toMatch(/could not be saved/);
+	expect(onFieldsRefused).toHaveBeenCalledOnce();
 });

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { Client, DatabaseError } from "pg";
+import { Client, DatabaseError, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { toApiError } from "../../api/errors";
 import { Timing } from "../../api/timing";
@@ -188,6 +188,65 @@ describe("commit, rollback and release", () => {
 	test("runs more transactions than the pool has connections, one after another", async () => {
 		for (let i = 0; i < 12; i++) await withUser(as(a), "read", async () => null);
 		expect(runtimePool().totalCount).toBeLessThanOrEqual(10);
+	});
+});
+
+describe("a connection that fails is not used again (BR-P2-08)", () => {
+	/** The pool's next connection, whose `statement` fails as on a dropped line. Only the
+	 * driver's edge is faked: every other statement reaches Postgres. */
+	async function failingAt(statement: string, error: Error): Promise<PoolClient> {
+		const client = await runtimePool().connect();
+		const real = client.query as (...args: unknown[]) => Promise<unknown>;
+		client.query = ((...args: unknown[]) =>
+			typeof args[0] === "string" && args[0].startsWith(statement) ?
+				Promise.reject(error)
+			:	real.apply(client, args)) as typeof client.query;
+		client.release();
+		return client;
+	}
+	/** The connection the pool hands out next. */
+	async function nextConnection(): Promise<PoolClient> {
+		const client = await runtimePool().connect();
+		client.release();
+		return client;
+	}
+
+	test("a connection that worked is handed out again", async () => {
+		const client = await nextConnection();
+		await withUser(as(a), "read", async () => null);
+		expect(await nextConnection()).toBe(client);
+	});
+
+	test("a failed handler's connection rolls back and is handed out again", async () => {
+		const client = await nextConnection();
+		await failure(withUser(as(a), "read", () => Promise.reject(new Error("x"))));
+		expect(await nextConnection()).toBe(client);
+	});
+
+	test("when it cannot begin, fn never runs, the error is thrown and it is dropped", async () => {
+		const lost = new Error("Connection terminated unexpectedly");
+		const client = await failingAt("BEGIN", lost);
+		let ran = false;
+		const error = await failure(
+			withUser(as(a), "write", async () => {
+				ran = true;
+			}),
+		);
+		expect(error).toBe(lost);
+		expect(ran).toBe(false);
+		expect(await nextConnection()).not.toBe(client);
+	});
+
+	test("when it cannot roll back, the handler's own error is thrown and it is dropped", async () => {
+		const thrown = new Error("handler failed");
+		const client = await failingAt(
+			"ROLLBACK",
+			new Error("Connection terminated"),
+		);
+		expect(
+			await failure(withUser(as(a), "write", () => Promise.reject(thrown))),
+		).toBe(thrown);
+		expect(await nextConnection()).not.toBe(client);
 	});
 });
 

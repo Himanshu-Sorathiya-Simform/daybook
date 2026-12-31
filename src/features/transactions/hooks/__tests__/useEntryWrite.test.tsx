@@ -3,8 +3,10 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { ApiRequestError } from "@/lib/api/client";
+import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import { row } from "../../lib/__tests__/fixtures";
 import type { EntryLocale } from "../../lib/entry";
+import { transactionKeys } from "../../lib/keys";
 import { useEntryWrite } from "../useEntryWrite";
 import { renderHookInApp } from "./helpers";
 
@@ -150,5 +152,85 @@ describe("useEntryWrite (flows 7.1 and 7.3, BR-F03-24)", () => {
 	test("a non-API error is a bug and is thrown on", () => {
 		const { result } = setup();
 		expect(() => result.current.refused(new Error("bug"))).toThrow("bug");
+	});
+});
+
+describe("what a refusal says and refreshes", () => {
+	const conflict = () =>
+		new ApiRequestError("http", {
+			status: 422,
+			code: "goal_archived",
+			message: "Vacation is archived.",
+			fields: {},
+			details: {},
+		});
+
+	test("a refusal with its own words shows them", () => {
+		const { result } = setup();
+		act(() => result.current.refused(conflict()));
+		expect(result.current.failure).toBe("Vacation is archived.");
+	});
+
+	test("reset clears the line too", () => {
+		const { result } = setup();
+		act(() => result.current.refused(conflict()));
+		act(() => result.current.reset());
+		expect(result.current.failure).toBeNull();
+	});
+
+	test("clearing a field with no message changes nothing", () => {
+		const { result } = setup();
+		const before = result.current.server;
+		act(() => result.current.clear("payee"));
+		expect(result.current.server).toBe(before);
+	});
+
+	test("an edit's 404 is not said in another tense: it reads as a failed save", () => {
+		const { result } = setup(row());
+		act(() => result.current.refused(http(404, "not_found")));
+		expect(result.current.failure).toBe("Your change wasn't saved. Try again.");
+	});
+
+	test("a date refused on an edit names the row's own window; on a create it keeps the server's words", () => {
+		const refusal = () =>
+			new ApiRequestError("http", {
+				status: 422,
+				code: "date_out_of_window",
+				message: "",
+				fields: { occurredOn: "Server words." },
+				details: { firstOn: "2026-10-06", lastOn: "2026-10-16" },
+			});
+		const edit = setup(row());
+		act(() => edit.result.current.refused(refusal()));
+		expect(edit.result.current.server.date).toBe(
+			"Choose a date from 6 Oct to 16 Oct.",
+		);
+		const create = setup();
+		act(() => create.result.current.refused(refusal()));
+		expect(create.result.current.server.date).toBe("Server words.");
+	});
+
+	test("Keep theirs puts the saved row in every list, a charge's Subscription included", async () => {
+		const { result, queryClient } = setup(row());
+		const current = row({ version: 2, source: "subscription" });
+		const names = [QUERY_ROOTS.subscriptions, "list"];
+		queryClient.setQueryData(names, { seeded: true });
+		queryClient.setQueryData(transactionKeys.facets({}), { seeded: true });
+		await act(async () => result.current.keepTheirs(current));
+		expect(queryClient.getQueryData(transactionKeys.detail(current.id))).toEqual(
+			current,
+		);
+		expect(
+			queryClient.getQueryState(transactionKeys.facets({}))?.isInvalidated,
+		).toBe(true);
+		expect(queryClient.getQueryState(names)?.isInvalidated).toBe(true);
+	});
+
+	test("a refusal about a Goal reads the Goals again", async () => {
+		const { result, queryClient } = setup();
+		const goals = [QUERY_ROOTS.goals, "list"];
+		queryClient.setQueryData(goals, { seeded: true });
+		await act(async () => result.current.refused(http(422, "goal_read_only")));
+		expect(queryClient.getQueryState(goals)?.isInvalidated).toBe(true);
 	});
 });

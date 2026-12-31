@@ -1200,3 +1200,46 @@ describe("chargeTimeline: the windows of the search (BR-F05-19)", () => {
 		expect(kinds(lines).filter((kind) => kind === "paused")).toHaveLength(10);
 	});
 });
+
+describe("the key hint with single keys turned off", () => {
+	test("names only the keys that still work", () => {
+		expect(keysHint(subscriptionItem("netflix"), F, false)).toBe(
+			"Delete to delete · Up and down arrows move · Esc to close",
+		);
+	});
+});
+
+test("an upcoming Subscription's start date is the strong part of its box", () => {
+	const box = statusBox(
+		subscriptionItem("netflix", {
+			status: "upcoming",
+			startDate: "2026-12-05",
+			nextDueOn: "2026-12-05",
+		}),
+		F,
+	);
+	expect(
+		box?.segments.filter((part) => part.strong).map((part) => part.text),
+	).toEqual(["Sat, 5 Dec"]);
+});
+
+test("today's charge, deleted, is one past line and not also one to come", () => {
+	const item = subscriptionItem("netflix", {
+		startDate: "2026-11-02",
+		chargesFrom: "2026-11-02",
+		nextDueOn: "2026-12-02",
+		skips: ["2026-11-02"],
+	});
+	const lines = chargeTimeline(item, [], F);
+	expect(lines.map((line) => line.date)).toEqual([
+		"2027-01-02",
+		"2026-12-02",
+		"2026-11-02",
+	]);
+});
+
+test("an ended one's Resume is a secondary button that resumes", () => {
+	expect(
+		panelActions(subscriptionItem("netflix", { status: "ended" }), F),
+	).toContainEqual({ action: "resume", label: "Resume", variant: "secondary" });
+});

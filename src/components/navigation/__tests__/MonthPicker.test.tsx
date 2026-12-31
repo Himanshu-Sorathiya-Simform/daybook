@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 
 import { MonthGrid } from "@/components/navigation/MonthGrid";
 import { MonthPicker } from "@/components/navigation/MonthPicker";
+import { giveBox } from "../../__tests__/box";
 
 describe("structure", () => {
 	test("shows the month between a previous and a next button", () => {
@@ -662,7 +663,8 @@ describe("stretched, as on a phone (BR-F04-14)", () => {
 			"max-md:border",
 			"max-md:border-edge",
 		);
-		expect(month).not.toHaveClass("flex-1", "border");
+		expect(month).not.toHaveClass("flex-1");
+		expect(month).not.toHaveClass("border");
 		expect(screen.getByRole("button", { name: "Previous month" })).toHaveClass(
 			"size-9",
 			"max-md:size-11",
@@ -676,7 +678,40 @@ describe("stretched, as on a phone (BR-F04-14)", () => {
 		);
 		expect(screen.getByRole("button", { name: "October 2026" })).not.toHaveClass(
 			"border",
+		);
+		expect(screen.getByRole("button", { name: "October 2026" })).not.toHaveClass(
 			"flex-1",
 		);
 	});
+});
+
+test("both arrows are the usual size unless it is stretched", () => {
+	const { rerender } = render(<MonthPicker label="October 2026" />);
+	const arrows = () =>
+		["Previous month", "Next month"].map((name) =>
+			screen.getByRole("button", { name }),
+		);
+	for (const arrow of arrows()) expect(arrow).toHaveClass("size-9");
+	rerender(
+		<MonthPicker
+			label="October 2026"
+			stretch
+		/>,
+	);
+	for (const arrow of arrows()) expect(arrow).toHaveClass("size-11");
+});
+
+test("the grid sits 6px under the month, at its middle", async () => {
+	const user = userEvent.setup();
+	render(
+		<MonthPicker
+			label="October 2026"
+			grid={<p>Months</p>}
+		/>,
+	);
+	const month = screen.getByRole("button", { name: "October 2026" });
+	giveBox(month);
+	await user.click(month);
+	const dialog = await screen.findByRole("dialog", { name: "Choose a month" });
+	expect(dialog.parentElement).toHaveStyle({ left: "550px", top: "138px" });
 });

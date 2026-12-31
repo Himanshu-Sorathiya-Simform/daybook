@@ -682,3 +682,194 @@ describe("the draft and Show (BR-F03-39, D-523)", () => {
 		expect(onApply).not.toHaveBeenCalled();
 	});
 });
+
+describe("the sheet's parts, exactly", () => {
+	const FULL: TransactionFilter = {
+		from: "2026-10-05",
+		to: "2026-10-20",
+		cat: ["food"],
+		q: "swiggy",
+	};
+
+	test("the draft settles after 300 ms", () => {
+		expect(DRAFT_COUNT_MS).toBe(300);
+	});
+
+	test("one active chip is counted, and the button is outlined", () => {
+		renderSheet({ activeCount: 1 });
+		expect(filters("Filters (1)")).toHaveClass("border-accent", "bg-page");
+	});
+
+	test("Clear all is outlined and large, as Show is", async () => {
+		const { user } = renderSheet();
+		await open(user);
+		expect(screen.getByRole("button", { name: "Clear all" })).toHaveClass(
+			"h-11",
+			"border-line-strong",
+		);
+		expect(show()).toHaveClass("h-11");
+	});
+
+	test("a press outside closes it, applying nothing", async () => {
+		const { user, onApply } = renderSheet();
+		await open(user);
+		await user.click(document.body);
+		await closed();
+		expect(onApply).not.toHaveBeenCalled();
+	});
+
+	test("each part has a heading for the eye; the control already has the name", async () => {
+		const { user } = renderSheet();
+		const sheet = await open(user);
+		expect(
+			[...sheet.querySelectorAll("p[aria-hidden='true']")].map(
+				(each) => each.textContent,
+			),
+		).toEqual(["Date", "Type", "Category", "Source"]);
+	});
+
+	test("Any source is chosen when none is", async () => {
+		const { user } = renderSheet();
+		await open(user);
+		expect(chip("Source", "Any source")).toBeChecked();
+	});
+
+	test("while the first count is on its way, Show spins", async () => {
+		const { user } = renderSheet();
+		let release: () => void = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		route(network, "get", "/api/transactions/summary", async () => {
+			await held;
+			return ok(summary(27));
+		});
+		await open(user);
+		expect(show()).toHaveAttribute("data-pending", "true");
+		release();
+		await waitFor(() =>
+			expect(show()).toHaveTextContent("Show 27 Transactions"),
+		);
+	});
+
+	test("after a failed count, a changed draft waits again, then Show stays pressable", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const { user } = renderSheet();
+		route(network, "get", "/api/transactions/summary", () =>
+			refuse(500, "internal"),
+		);
+		await open(user);
+		await waitFor(() => expect(show()).not.toHaveAttribute("data-pending"));
+		await user.click(chip("Type", "Expense"));
+		await act(() => vi.advanceTimersByTimeAsync(DRAFT_COUNT_MS));
+		await waitFor(() => expect(show()).not.toHaveAttribute("data-pending"));
+		await act(() => vi.advanceTimersByTimeAsync(2000));
+		expect(show()).not.toHaveAttribute("data-pending");
+	});
+
+	test("a preset replaces the dates and keeps the rest; All time drops only the dates", async () => {
+		const { user, onApply } = renderSheet({ filter: FULL });
+		await open(user);
+		await user.click(chip("Date", "Last month"));
+		await apply(user);
+		expect(onApply.mock.lastCall?.[0]).toStrictEqual({
+			from: "2026-10-01",
+			to: "2026-10-31",
+			cat: ["food"],
+			q: "swiggy",
+		});
+		await closed();
+		await open(user);
+		await user.click(chip("Date", "All time"));
+		await apply(user);
+		expect(onApply.mock.lastCall?.[0]).toStrictEqual({
+			cat: ["food"],
+			q: "swiggy",
+		});
+	});
+
+	test("a range chosen on the calendar keeps the rest of the draft", async () => {
+		const { user, onApply } = renderSheet({
+			filter: { ...FULL, from: "2026-10-05", to: "2026-10-20" },
+			firstDayOfWeek: "saturday",
+		});
+		await open(user);
+		expect(
+			screen
+				.getAllByRole("columnheader", { hidden: true })
+				.slice(0, 3)
+				.map((each) => each.textContent?.[0]),
+		).toEqual(["S", "S", "M"]);
+		const day = (name: string) =>
+			screen.getByRole("button", {
+				name: new RegExp(`(^|, )\\w+, ${name}\\b`),
+			});
+		await user.click(day("6 October 2026"));
+		await user.click(day("7 October 2026"));
+		await apply(user);
+		expect(onApply.mock.lastCall?.[0]).toStrictEqual({
+			from: "2026-10-06",
+			to: "2026-10-07",
+			cat: ["food"],
+			q: "swiggy",
+		});
+	});
+
+	test("the range's line and the amount both read the draft's count", async () => {
+		const { user } = renderSheet({
+			filter: { from: "2026-10-05", to: "2026-10-20" },
+		});
+		await open(user);
+		await waitFor(() =>
+			expect(screen.getByText("16 days · 27 Transactions")).toBeVisible(),
+		);
+		expect(screen.getByText("27 Transactions")).toBeVisible();
+	});
+
+	test("an amount bound keeps the rest, and holds only what is set", async () => {
+		const { user, onApply } = renderSheet({
+			filter: { cat: ["food"], minMinor: 1000 },
+		});
+		await open(user);
+		await user.clear(screen.getByRole("textbox", { name: "Min" }));
+		await user.type(screen.getByRole("textbox", { name: "Max" }), "50");
+		await user.tab();
+		await apply(user);
+		expect(onApply.mock.lastCall?.[0]).toStrictEqual({
+			cat: ["food"],
+			maxMinor: 5000,
+		});
+		await closed();
+		await open(user);
+		await user.clear(screen.getByRole("textbox", { name: "Max" }));
+		await user.type(screen.getByRole("textbox", { name: "Min" }), "5");
+		await user.tab();
+		// From Min, the first Tab goes to Max; the second leaves the pair, which commits.
+		await user.tab();
+		await apply(user);
+		expect(onApply.mock.lastCall?.[0]).toStrictEqual({
+			cat: ["food"],
+			minMinor: 500,
+		});
+	});
+
+	test("the amounts hold their place while they load, and not offline", async () => {
+		const { user } = renderSheet();
+		route(
+			network,
+			"get",
+			"/api/transactions/amount-histogram",
+			() => new Promise<Response>(() => {}),
+		);
+		await open(user);
+		expect(screen.getByTestId("amountLoading")).toBeVisible();
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+		act(() => {
+			window.dispatchEvent(new Event("offline"));
+			onlineManager.setOnline(false);
+		});
+		await waitFor(() =>
+			expect(screen.queryByTestId("amountLoading")).toBeNull(),
+		);
+	});
+});

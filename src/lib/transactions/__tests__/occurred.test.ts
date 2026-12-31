@@ -512,3 +512,17 @@ describe.each(["UTC", "America/New_York", "Asia/Kolkata"])(
 		});
 	},
 );
+
+describe("what cannot be read is named in the error", () => {
+	test("a date and time that are neither", () => {
+		expect(() => toOccurred("2026-02-30", "25:00", KOLKATA)).toThrow(
+			"Expected a YYYY-MM-DD date and an HH:mm time, got 2026-02-30 25:00.",
+		);
+	});
+
+	test("an instant that is none", () => {
+		expect(() => localTime("yesterday", KOLKATA)).toThrow(
+			"Not an instant: yesterday.",
+		);
+	});
+});

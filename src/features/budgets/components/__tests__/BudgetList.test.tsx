@@ -626,3 +626,66 @@ describe("look", () => {
 		expect(container.firstElementChild).toHaveClass("mt-3");
 	});
 });
+
+describe("small parts of the list", () => {
+	test("the arrows step through On track rows, after those needing attention", async () => {
+		const { user } = renderList({ view: SEPTEMBER, startFilter: "ok" });
+		await user.click(screen.getByRole("button", { name: "Before" }));
+		await user.keyboard("{ArrowDown}");
+		expect(rowOf("budget:entertainment")).toHaveFocus();
+	});
+
+	test("a group with no row leaves its heading out", () => {
+		renderList({ view: SEPTEMBER, startFilter: "ok" });
+		expect(screen.getByText("On track · 1")).toBeVisible();
+		expect(screen.queryByText(/^Needs attention/)).toBeNull();
+	});
+
+	test("outside the current month no On track bar marks today", () => {
+		renderList({ view: SEPTEMBER });
+		expect(
+			rowOf("budget:entertainment").querySelector('[data-part="today"]'),
+		).toBeNull();
+	});
+
+	test("the rows' buttons are small", async () => {
+		const { user } = renderList({ view: SEPTEMBER });
+		await user.click(
+			screen.getByRole("button", { name: "Not active this month · 1" }),
+		);
+		const buttons = [
+			...within(rowOf("unbudgeted:health")).getAllByRole("button"),
+			...within(rowOf("inactive:transportation")).getAllByRole("button"),
+		];
+		expect(buttons).toHaveLength(3);
+		for (const button of buttons) expect(button).toHaveClass("h-8");
+	});
+
+	test("the arrow of Not active turns as it opens", async () => {
+		const { user } = renderList({ view: SEPTEMBER });
+		const toggle = screen.getByRole("button", {
+			name: "Not active this month · 1",
+		});
+		expect(toggle.querySelector("svg")).not.toHaveClass("rotate-90");
+		await user.click(toggle);
+		expect(toggle.querySelector("svg")).toHaveClass("rotate-90");
+		expect(toggle).toHaveAttribute("aria-expanded", "true");
+	});
+
+	test("letters do not jump among Not active rows either", async () => {
+		const view = monthAnswer("2026-08");
+		const { user } = renderList({ view });
+		await user.click(
+			screen.getByRole("button", { name: /^Not active this month · / }),
+		);
+		const rows = rowNames(
+			screen.getByRole("grid", { name: "Not active this month" }),
+		) as string[];
+		expect(rows.length).toBeGreaterThan(1);
+		await user.click(rowOf(rows[0] as string));
+		const last = rows.at(-1) as string;
+		await user.keyboard(last.slice(last.indexOf(":") + 1)[0] as string);
+		expect(rowOf(last)).not.toHaveFocus();
+		expect(rowOf(rows[0] as string)).toHaveFocus();
+	});
+});

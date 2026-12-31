@@ -6,6 +6,7 @@ import {
 	DEVICE_COOKIE_MAX_AGE,
 	isShortcutsOn,
 	isWideValue,
+	SHORTCUTS_COOKIE,
 	DASHBOARD_VIEW_COOKIE,
 	WIDE_COOKIE,
 	wideValue,
@@ -129,6 +130,10 @@ describe("writeDeviceCookie", () => {
 });
 
 describe("isShortcutsOn (D-672)", () => {
+	test("the cookie is daybook_shortcuts", () => {
+		expect(SHORTCUTS_COOKIE).toBe("daybook_shortcuts");
+	});
+
 	test("single keys are on unless the device turned them off", () => {
 		expect(isShortcutsOn(undefined)).toBe(true);
 		expect(isShortcutsOn("on")).toBe(true);

@@ -49,9 +49,11 @@ function show(
 	{
 		summary = {},
 		rows = () => ok(pageOf([moved(1, "2026-10-15", 300000)])),
+		formats = GOLDEN_FORMATS,
 	}: {
 		summary?: Partial<GoalSummary>;
 		rows?: () => Response | Promise<Response>;
+		formats?: typeof GOLDEN_FORMATS;
 	} = {},
 ) {
 	const reads = route(network, "get", "/api/transactions", rows);
@@ -60,7 +62,7 @@ function show(
 			<AddMoneyDialog
 				goal={goal}
 				list={list}
-				formats={GOLDEN_FORMATS}
+				formats={formats}
 				firstDayOfWeek="monday"
 				{...on}
 			/>
@@ -217,6 +219,56 @@ describe("Add money to golden Vacation (BR-F06-24)", () => {
 });
 
 describe("the date and the note", () => {
+	test("the button that shows them is a quiet, small one", () => {
+		show();
+		expect(button(MORE)).toHaveClass("h-8", "border-transparent", "text-accent");
+	});
+
+	test("the calendar marks today, ends on it, starts on Monday and says what can be chosen", async () => {
+		const { user } = show();
+		await user.click(button(MORE));
+		await user.click(button(/^Date/));
+		expect(
+			screen.getByRole("dialog", { name: "Choose a date" }),
+		).toHaveAccessibleDescription(
+			"You can choose today or one of the 10 days before. Arrow keys move, Enter picks.",
+		);
+		expect(button(/November 2,/)).not.toHaveAttribute("aria-disabled");
+		expect(button(/November 3,/)).toHaveAttribute("aria-disabled", "true");
+		expect(button(/November 2,/)).toHaveClass("ring-accent");
+		expect(button(/November 1,/)).not.toHaveClass("ring-accent");
+		expect(
+			screen.getAllByRole("columnheader", { hidden: true })[0],
+		).toHaveTextContent(/^M/);
+	});
+
+	test("the note is optional, holds several lines and counts what is typed", async () => {
+		const { user } = show();
+		await user.click(button(MORE));
+		const note = box(/Note/);
+		expect(note.tagName).toBe("TEXTAREA");
+		expect(screen.getByText("(optional)")).toBeVisible();
+		expect(note).toHaveAccessibleDescription(
+			/Only shown in the details\. Line breaks are fine\./,
+		);
+		await user.type(note, "ab{Enter}c");
+		expect(note).toHaveValue("ab\nc");
+		expect(screen.getByText("4 / 500")).toBeVisible();
+	});
+
+	test("a note that is refused says so under its box", async () => {
+		posting(() =>
+			refuse(422, "validation_failed", {
+				fields: { note: "The server's note words." },
+			}),
+		);
+		const { user } = show();
+		await user.click(saveButton());
+		await screen.findByText("The server's note words.");
+		expect(box(/Note/)).toHaveAccessibleDescription(/The server's note words\./);
+		expect(box(/Note/)).toBeInvalid();
+	});
+
 	test("they show on request, with the date focused", async () => {
 		const { user } = show();
 		expect(screen.queryByRole("textbox", { name: /Note/ })).toBeNull();
@@ -336,6 +388,35 @@ describe("saving", () => {
 		pressEnter();
 		await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 		expect(posts).toHaveLength(1);
+	});
+
+	test("while it is sent the quick amounts and the way to the date rest", async () => {
+		let answer: (response: Response) => void = () => {};
+		posting(() => new Promise<Response>((resolve) => (answer = resolve)));
+		const { user } = show();
+		await user.click(saveButton());
+		await waitFor(() => expect(box("Amount")).toBeDisabled());
+		for (const chip of screen.getAllByRole("radio")) expect(chip).toBeDisabled();
+		expect(button(MORE)).toHaveAttribute("aria-disabled", "true");
+		answer(refuse(500, "internal"));
+		await waitFor(() => expect(box("Amount")).toBeEnabled());
+		await user.click(button(MORE));
+		await user.click(saveButton());
+		await waitFor(() => expect(box("Amount")).toBeDisabled());
+		expect(button(/^Date/)).toBeDisabled();
+		expect(box(/Note/)).toBeDisabled();
+		answer(refuse(500, "internal"));
+		await waitFor(() => expect(box("Amount")).toBeEnabled());
+	});
+
+	test("the currency's sign follows the profile's number format", () => {
+		show(VACATION, {
+			formats: { ...GOLDEN_FORMATS, currency: "USD", numberLocale: "en-CA" },
+		});
+		const group = box("Amount").parentElement!;
+		expect(group.querySelector("[aria-hidden=true]")).toHaveTextContent(
+			/^US\$$/,
+		);
 	});
 
 	test("pressed twice, it goes once, and nothing can be changed meanwhile", async () => {

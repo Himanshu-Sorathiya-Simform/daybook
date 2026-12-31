@@ -1,3 +1,4 @@
+import { getHotkeyManager } from "@tanstack/react-hotkeys";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -249,4 +250,37 @@ describe("with no connection (BR-F08-22, D-667, AC-F08-20)", () => {
 		await user.click(screen.getByRole("button", { name: "Hide Budgets" }));
 		expect(onHide).toHaveBeenCalledOnce();
 	});
+});
+
+describe("its shortcuts and the look of its buttons", () => {
+	test("the shortcuts are listed under Dashboard by what they do", () => {
+		show();
+		const listed = [...getHotkeyManager().registrations.state.values()].map(
+			(registration) => registration.options.meta,
+		);
+		expect(listed).toEqual([
+			{ name: "Move the widget earlier", group: "Dashboard" },
+			{ name: "Move the widget later", group: "Dashboard" },
+		]);
+	});
+
+	test("Move earlier and Move later tell assistive tech their keys, and Hide has none", () => {
+		show();
+		const keys = (name: string) =>
+			screen.getByRole("button", { name }).getAttribute("aria-keyshortcuts");
+		expect(keys("Move Budgets earlier")).toBe("Alt+ArrowUp");
+		expect(keys("Move Budgets later")).toBe("Alt+ArrowDown");
+		expect(keys("Hide Budgets")).toBeNull();
+	});
+
+	test.each(["Move Budgets earlier", "Move Budgets later", "Hide Budgets"])(
+		"%s is a small, plain icon button",
+		(name) => {
+			show();
+			expect(screen.getByRole("button", { name })).toHaveClass(
+				"size-8",
+				"border-transparent",
+			);
+		},
+	);
 });

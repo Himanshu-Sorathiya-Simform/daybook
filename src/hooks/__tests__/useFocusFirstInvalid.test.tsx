@@ -60,6 +60,23 @@ describe("useFocusFirstInvalid", () => {
 		expect(document.body).toHaveFocus();
 	});
 
+	test("a form that opens with a field already invalid keeps the focus where it is", () => {
+		function Opened() {
+			const ref = useRef<HTMLFormElement>(null);
+			useFocusFirstInvalid(ref);
+			return (
+				<form ref={ref}>
+					<input
+						aria-label="A"
+						aria-invalid="true"
+					/>
+				</form>
+			);
+		}
+		render(<Opened />);
+		expect(document.body).toHaveFocus();
+	});
+
 	test("asks again each time, even with the same fields invalid", () => {
 		render(<Form invalid={["a"]} />);
 		const button = screen.getByRole("button", { name: "Check" });

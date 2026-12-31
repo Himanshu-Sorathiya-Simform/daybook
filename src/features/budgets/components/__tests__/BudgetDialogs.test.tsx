@@ -1,5 +1,7 @@
 import { onlineManager } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
@@ -70,19 +72,23 @@ function setup(
 			),
 		);
 	});
-	return renderInApp(
+	const handlers = {
+		onClose: vi.fn(),
+		onDeleted: vi.fn(),
+		onSaved: vi.fn(),
+		onDeleteInstead: vi.fn(),
+	};
+	const view = renderInApp(
 		<BudgetDialogs
 			dialog={dialog}
 			isOpen
 			data={data ?? undefined}
 			locale={IN}
-			onClose={vi.fn()}
-			onDeleted={vi.fn()}
-			onSaved={vi.fn()}
-			onDeleteInstead={vi.fn()}
+			{...handlers}
 			notices={notices}
 		/>,
 	);
+	return { ...view, ...handlers, user: userEvent.setup() };
 }
 
 describe("the dialog the page has open (BR-F04-19 to BR-F04-21, BR-F04-06)", () => {
@@ -135,5 +141,117 @@ describe("the dialog the page has open (BR-F04-19 to BR-F04-21, BR-F04-06)", () 
 		expect(await screen.findByRole("dialog")).toBeVisible();
 		expect(screen.getAllByRole("dialog")).toHaveLength(1);
 		expect(screen.getByText("Keep mine puts it back.")).toBeVisible();
+	});
+});
+
+describe("what each dialog answers with", () => {
+	const button = (name: string | RegExp) => screen.getByRole("button", { name });
+
+	test("Delete: Cancel closes it, and a delete reports the Budget", async () => {
+		route(
+			network,
+			"delete",
+			"/api/budgets/:id",
+			() => new HttpResponse(null, { status: 204 }),
+		);
+		const { user, onClose, onDeleted } = setup({
+			kind: "delete",
+			record: FOOD,
+			opened: 1,
+		});
+		await user.click(button("Cancel"));
+		expect(onClose).toHaveBeenCalledOnce();
+		expect(onDeleted).not.toHaveBeenCalled();
+		await user.click(button("Delete Budget"));
+		await waitFor(() => expect(onDeleted).toHaveBeenCalledExactlyOnceWith(FOOD));
+	});
+
+	test("Change limit: on its category, Cancel closes it, and a save reports the Budget", async () => {
+		const saved = budgetAnswer("food", { version: 9 });
+		route(network, "patch", "/api/budgets/:id", () => ok(saved));
+		const { user, onClose, onSaved } = setup({
+			kind: "change",
+			category: "food",
+			opened: 1,
+		});
+		expect(screen.getByRole("dialog")).toHaveAccessibleName(
+			"Change the Food limit",
+		);
+		await user.click(button("Cancel"));
+		expect(onClose).toHaveBeenCalledOnce();
+		await user.clear(screen.getByRole("textbox"));
+		await user.type(screen.getByRole("textbox"), "7000");
+		await user.click(button("Change from November"));
+		await waitFor(() =>
+			expect(onSaved).toHaveBeenCalledExactlyOnceWith(
+				saved,
+				expect.objectContaining({ category: "food" }),
+			),
+		);
+	});
+
+	test("Stop: from the first month it hands the Budget to Delete", async () => {
+		const { user, onDeleteInstead } = setup({
+			kind: "stop",
+			category: "transportation",
+			opened: 1,
+		});
+		await user.click(screen.getByRole("radio", { name: /^Other month/ }));
+		await user.click(
+			await screen.findByRole("option", { name: /^October 2026/ }),
+		);
+		await user.click(button("Delete Budget instead"));
+		expect(onDeleteInstead).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ category: "transportation" }),
+		);
+	});
+
+	describe("a refused Undo or Remove", () => {
+		const refused = (
+			changes: Partial<BudgetDialogsProps["notices"]> = {},
+			isDelete = false,
+		) => {
+			const notices = {
+				...NO_CONFLICT,
+				closeConflict: vi.fn(),
+				keepMine: vi.fn(),
+				keepTheirs: vi.fn(),
+				conflict: {
+					current: budgetAnswer("food", { version: 3 }),
+					yours: FOOD,
+					line: null,
+					isDelete,
+				},
+				...changes,
+			};
+			return { ...setup(null, { notices }), notices };
+		};
+		const inView = (name: string) =>
+			within(screen.getByRole("dialog")).getByRole("button", { name });
+
+		test("Keep mine, Keep theirs and Close each answer", async () => {
+			const { user, notices } = refused();
+			await user.click(inView("Keep mine"));
+			expect(notices.keepMine).toHaveBeenCalledOnce();
+			await user.click(inView("Keep theirs"));
+			expect(notices.keepTheirs).toHaveBeenCalledOnce();
+			expect(notices.closeConflict).not.toHaveBeenCalled();
+			await user.click(inView("Close"));
+			expect(notices.closeConflict).toHaveBeenCalledOnce();
+		});
+
+		test("an Undo that deletes words its choices as a delete", () => {
+			refused({}, true);
+			expect(inView("Delete anyway")).toBeVisible();
+			expect(inView("Keep it")).toBeVisible();
+		});
+
+		test.each([
+			["an Undo", { isUndoing: true }],
+			["a Remove", { isRemoving: true }],
+		])("while %s is sent, the choices wait", (_name, changes) => {
+			refused(changes);
+			expect(inView("Keep theirs")).toHaveAttribute("aria-disabled", "true");
+		});
 	});
 });

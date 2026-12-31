@@ -121,6 +121,12 @@ describe("hint and error", () => {
 		expect(screen.getByRole("textbox")).not.toHaveAccessibleDescription();
 	});
 
+	test("without a hint the control points at no description", () => {
+		const { container } = renderField();
+		expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-describedby");
+		expect(container.querySelector('[slot="description"]')).toBeNull();
+	});
+
 	test("shows the error instead of the hint when the field is invalid", () => {
 		renderField({ hint: "A hint.", error: "Too long." }, true);
 
@@ -180,5 +186,32 @@ describe("className", () => {
 		expect(
 			container.querySelector("label")?.closest(".mb-4"),
 		).toBeInTheDocument();
+	});
+});
+
+describe("a hint the field links itself (hintId)", () => {
+	const withId = (error?: string) =>
+		render(
+			<AriaTextField isInvalid={error !== undefined}>
+				<Field
+					label="Description"
+					hint="Was Netflix"
+					hintId="the-hint"
+					{...(error === undefined ? {} : { error })}
+				>
+					<AriaInput />
+				</Field>
+			</AriaTextField>,
+		);
+
+	test("carries the id it was given", () => {
+		withId();
+		expect(screen.getByText("Was Netflix")).toHaveAttribute("id", "the-hint");
+	});
+
+	test("gives way to the error", () => {
+		withId("Too long.");
+		expect(screen.getByText("Too long.")).toBeVisible();
+		expect(screen.queryByText("Was Netflix")).toBeNull();
 	});
 });

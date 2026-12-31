@@ -194,6 +194,23 @@ describe("which rows a breakdown counts", () => {
 		});
 	});
 
+	test("keeps a group whose Out is one paisa", async () => {
+		const { result } = await asUser(golden.userId, async (tx) => {
+			await addExpense(tx, golden.userId, {
+				payee: "Evenco",
+				amountMinor: 1,
+				occurredOn: "2030-01-01",
+			});
+			return transactionSummary(
+				tx,
+				goldenContext(golden.userId),
+				{ from: "2030-01-01" },
+				["payee"],
+			);
+		});
+		expect(result.byPayee).toMatchObject([{ key: "evenco", outMinor: 1 }]);
+	});
+
 	// golden: Spending by category, September, has six categories with Out.
 	test("cuts at six groups", async () => {
 		const { result } = await asUser(golden.userId, async (tx) => {

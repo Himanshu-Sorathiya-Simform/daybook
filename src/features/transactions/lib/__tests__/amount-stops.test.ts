@@ -37,6 +37,11 @@ describe("thumbsOf (BR-F03-39)", () => {
 	test.each<[string, { minMinor?: number; maxMinor?: number }, number[]]>([
 		["no bounds put the thumbs at both ends", {}, [0, LAST]],
 		[
+			"a max below the min still leaves the thumbs one edge apart",
+			{ minMinor: 63000, maxMinor: 50000 },
+			[3, 4],
+		],
+		[
 			"a min on an edge puts the lower thumb on it",
 			{ minMinor: 80000 },
 			[4, LAST],

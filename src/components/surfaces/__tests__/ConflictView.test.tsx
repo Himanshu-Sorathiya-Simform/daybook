@@ -192,4 +192,55 @@ describe("ConflictView", () => {
 		renderView({ className: "custom-class" });
 		expect(dialog().parentElement).toHaveClass("custom-class");
 	});
+
+	test("is a wide dialog, with the choice that loses the user's work kept quieter", () => {
+		renderView();
+		expect(dialog().parentElement).toHaveClass("max-w-160");
+		expect(screen.getByRole("button", { name: "Keep theirs" })).toHaveClass(
+			"bg-page",
+			"border-line-strong",
+		);
+		expect(screen.getByRole("button", { name: "Keep mine" })).toHaveClass(
+			"bg-accent",
+		);
+	});
+
+	test("each of the three headings says it heads its column", () => {
+		renderView();
+		const headings = within(dialog()).getAllByRole("columnheader");
+		expect(headings.map((heading) => heading.textContent)).toEqual([
+			"Field",
+			"Yours",
+			"Saved now",
+		]);
+		for (const heading of headings)
+			expect(heading).toHaveAttribute("scope", "col");
+	});
+
+	test("the word that marks a difference is an outlined badge", () => {
+		renderView();
+		expect(within(dialog()).getByText("Differs")).toHaveClass("bg-transparent");
+	});
+
+	test("the line about keeping mine is a quiet line of its own, and only when given", () => {
+		const { unmount } = render(
+			<ConflictView
+				text={TEXT}
+				rowHeading="Field"
+				isOpen
+				rows={ROWS}
+				onOpenChange={() => {}}
+				onKeepMine={() => {}}
+				onKeepTheirs={() => {}}
+				keepMineLine="Keeping yours changes 3 months."
+			/>,
+		);
+		const line = screen.getByText("Keeping yours changes 3 months.");
+		expect(line.tagName).toBe("P");
+		expect(line).toHaveClass("text-caption", "text-ink-2");
+		unmount();
+		renderView();
+		const table = within(dialog()).getByRole("table");
+		expect(table.nextElementSibling).toBeNull();
+	});
 });

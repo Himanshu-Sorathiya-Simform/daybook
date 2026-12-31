@@ -688,7 +688,9 @@ describe("the call", () => {
 	);
 
 	test.each([0, 101, 1.5])("refuses a limit of %s", async (limit) => {
-		await expect(page({}, { limit })).rejects.toThrow(RangeError);
+		await expect(page({}, { limit })).rejects.toThrow(
+			new RangeError(`A page holds 1 to 100 rows, not ${limit}.`),
+		);
 	});
 
 	test("refuses day grouping with the amount sort", async () => {

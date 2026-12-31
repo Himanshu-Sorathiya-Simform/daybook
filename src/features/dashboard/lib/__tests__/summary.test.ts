@@ -194,3 +194,8 @@ describe("the links into Transactions (BR-F08-08, BR-F08-31)", () => {
 		);
 	});
 });
+
+test("the smallest amounts still have a share", () => {
+	expect(netSplit(1, 1)).toEqual({ kind: "split", toGoalsShare: 1 });
+	expect(netSplit(4, 1)).toEqual({ kind: "split", toGoalsShare: 0.25 });
+});

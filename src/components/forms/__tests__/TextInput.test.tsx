@@ -658,4 +658,11 @@ describe("something before the box", () => {
 		expect(mark.parentElement).toContainElement(box);
 		expect(mark.parentElement).not.toContainElement(screen.getByText("Name"));
 	});
+
+	test("with nothing before it, the box is under its label with no row around it", () => {
+		render(<TextInput label="Name" />);
+		const frame = screen.getByRole("textbox", { name: "Name" }).parentElement!;
+		expect(frame.parentElement).not.toHaveClass("gap-2.5");
+		expect(frame.parentElement).toContainElement(screen.getByText("Name"));
+	});
 });

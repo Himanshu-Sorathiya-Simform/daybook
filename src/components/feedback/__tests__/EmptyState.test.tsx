@@ -124,6 +124,9 @@ describe("two actions", () => {
 		const other = screen.getByRole("button", { name: "Load demo data" });
 		expect(main).toHaveClass("bg-accent", "text-on-accent");
 		expect(other).toHaveClass("bg-page", "text-ink");
+		// Both small, so they sit level.
+		expect(main).toHaveClass("h-8");
+		expect(other).toHaveClass("h-8");
 
 		await user.click(other);
 		expect(onSecondary).toHaveBeenCalledOnce();
@@ -206,10 +209,8 @@ describe("layout", () => {
 			"text-left",
 			"py-2",
 		);
-		expect(container.firstElementChild).not.toHaveClass(
-			"items-center",
-			"text-center",
-		);
+		expect(container.firstElementChild).not.toHaveClass("items-center");
+		expect(container.firstElementChild).not.toHaveClass("text-center");
 	});
 
 	test("takes the caller's classes after its own", () => {

@@ -119,3 +119,37 @@ describe("WhereItWent (BR-F04-30)", () => {
 		).toHaveClass("flex", "mt-2");
 	});
 });
+
+describe("small parts of the section", () => {
+	test("while the payees load, each line is as wide as what it stands for", () => {
+		const { container } = renderPayees({ payees: undefined });
+		const lines = [...container.querySelectorAll(".h-lh")];
+		expect(
+			lines.map(
+				(line) => line.firstElementChild?.className.match(/w-\d+/)?.[0],
+			),
+		).toEqual(["w-24", "w-20", "w-24", "w-20", "w-24", "w-20", "w-32"]);
+		for (const line of lines) expect(line).toHaveClass("text-body");
+	});
+
+	test("each payee has a small avatar with its initials, in the category's colour", () => {
+		const avatarOf = (container: HTMLElement) =>
+			container.querySelector<HTMLElement>("li .rounded-full")!;
+		const food = avatarOf(renderPayees().container);
+		expect(food).toHaveClass("size-7");
+		expect(food.querySelector("[data-initials]")).toHaveAttribute(
+			"data-initials",
+			"BI",
+		);
+		const health = avatarOf(renderPayees({ category: "health" }).container);
+		const other = avatarOf(renderPayees({ category: "other" }).container);
+		expect(food.getAttribute("style")).toContain("--cat-food");
+		expect(health.getAttribute("style")).not.toBe(food.getAttribute("style"));
+		expect(other.getAttribute("style")).not.toBe(food.getAttribute("style"));
+	});
+
+	test("amounts are written the profile's way", () => {
+		renderPayees({ formats: { ...IN, numberLocale: "de-DE" } });
+		expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("2.900,00");
+	});
+});

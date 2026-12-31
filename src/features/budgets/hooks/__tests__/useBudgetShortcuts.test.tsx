@@ -1,3 +1,4 @@
+import { getHotkeyManager } from "@tanstack/react-hotkeys";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -98,4 +99,27 @@ describe("useBudgetShortcuts (BR-F04-32, D-573)", () => {
 		expect(handlers.onStop).not.toHaveBeenCalled();
 		expect(handlers.onClear).not.toHaveBeenCalled();
 	});
+});
+
+test("each key is listed by what it does, under Budgets", () => {
+	setup();
+	const listed = [...getHotkeyManager().registrations.state.values()].map(
+		({ options }) => [options.meta?.name, options.meta?.group],
+	);
+	expect(listed.every(([, group]) => group === "Budgets")).toBe(true);
+	expect(listed.map(([name]) => name)).toEqual(
+		expect.arrayContaining([
+			"Change the limit",
+			"Stop budgeting",
+			"Delete the Budget",
+		]),
+	);
+});
+
+test("with nothing selected no key acts, whatever it is told it may do", async () => {
+	const { user, onChangeLimit, onStop, onDelete } = setup({ selected: null });
+	await user.keyboard("ls{Delete}");
+	expect(onChangeLimit).not.toHaveBeenCalled();
+	expect(onStop).not.toHaveBeenCalled();
+	expect(onDelete).not.toHaveBeenCalled();
 });

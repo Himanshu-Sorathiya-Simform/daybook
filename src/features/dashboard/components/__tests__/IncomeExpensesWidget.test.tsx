@@ -123,3 +123,12 @@ describe("Income vs expenses (BR-F08-12, D-654, AC-F08-33)", () => {
 		expect(screen.getByRole("table")).toBeVisible();
 	});
 });
+
+test("View as table is a small quiet button", () => {
+	show();
+	expect(screen.getByRole("button", { name: "View as table" })).toHaveClass(
+		"h-8",
+		"border-transparent",
+		"text-accent",
+	);
+});

@@ -413,3 +413,43 @@ describe("DeleteBudgetDialog (BR-F04-06)", () => {
 		expect(screen.getByRole("alertdialog").closest(".mt-2")).not.toBeNull();
 	});
 });
+
+describe("DeleteBudgetDialog: one delete at a time", () => {
+	// D-615
+	test("a second press in the same frame reports nothing: only the answer does", async () => {
+		let answer = () => {};
+		const deletes = route(
+			network,
+			"delete",
+			"/api/budgets/:id",
+			() =>
+				new Promise<Response>((resolve) => {
+					answer = () => resolve(new HttpResponse(null, { status: 204 }));
+				}),
+		);
+		const { onClose, onDeleted } = renderDelete();
+		const button = confirm();
+		act(() => {
+			fireEvent.click(button);
+			fireEvent.click(button);
+		});
+		await waitFor(() => expect(deletes).toHaveLength(1));
+		await act(() => delay(20));
+		expect(onDeleted).not.toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
+		act(() => answer());
+		await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+		expect(onDeleted).toHaveBeenCalledOnce();
+	});
+
+	test("a new press takes the last refusal's line away while it is out", async () => {
+		route(network, "delete", "/api/budgets/:id", (_, index) =>
+			index === 0 ? HttpResponse.error() : new Promise<Response>(() => {}),
+		);
+		const { user } = renderDelete();
+		await user.click(confirm());
+		expect(await screen.findByRole("alert")).toBeVisible();
+		await user.click(confirm());
+		await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+	});
+});

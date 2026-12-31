@@ -6,12 +6,16 @@ import {
 	copyOfOverview,
 	defaultWidgets,
 	isOverview,
+	MAX_MARKERS,
 	MAX_OWN_VIEWS,
+	MAX_VIEWS_PER_REQUEST,
+	MAX_WIDGET_ENTRIES,
 	normalizeWidgets,
 	OVERVIEW_ID,
 	overviewView,
 	type RawWidgetEntry,
 	VIEW_FORMAT_VERSION,
+	VIEW_NAME_MAX,
 } from "../views";
 import { WIDGETS } from "../widgets";
 import { NINE, TEN, VIEW_ID } from "./golden";
@@ -297,5 +301,21 @@ describe("clampChangedAt (BR-F08-22)", () => {
 			"2026-11-02T06:30:00.000Z",
 		);
 		expect(clampChangedAt(TEN, NOW)).toBe(TEN);
+	});
+});
+
+test("the limits are the spec's (BR-F08-23, D-635, D-636)", () => {
+	expect({
+		MAX_OWN_VIEWS,
+		VIEW_NAME_MAX,
+		MAX_VIEWS_PER_REQUEST,
+		MAX_WIDGET_ENTRIES,
+		MAX_MARKERS,
+	}).toEqual({
+		MAX_OWN_VIEWS: 5,
+		VIEW_NAME_MAX: 40,
+		MAX_VIEWS_PER_REQUEST: 10,
+		MAX_WIDGET_ENTRIES: 50,
+		MAX_MARKERS: 45,
 	});
 });

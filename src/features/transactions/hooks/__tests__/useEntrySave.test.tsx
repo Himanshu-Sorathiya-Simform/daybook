@@ -1,10 +1,12 @@
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
+import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import type { TransactionCreateInput } from "@/lib/transactions/schemas";
 import { idOf, row } from "../../lib/__tests__/fixtures";
 import type { EntryLocale } from "../../lib/entry";
+import { transactionKeys } from "../../lib/keys";
 import { useEntrySave } from "../useEntrySave";
 import { useEntryWrite } from "../useEntryWrite";
 import { ok, refuse, renderHookInApp, route } from "./helpers";
@@ -218,4 +220,105 @@ describe("useEntrySave, an edit (BR-F03-23 to BR-F03-25)", () => {
 		expect(result.current.failure).toBe("Your change wasn't saved. Try again.");
 		expect(onClose).not.toHaveBeenCalled();
 	});
+});
+
+describe("while a save is out, and after it ends", () => {
+	/** An answer held until `release`. */
+	function hold(method: "post" | "patch", path: string, answer: () => Response) {
+		let release: () => void = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const seen = route(network, method, path, async () => {
+			await held;
+			return answer();
+		});
+		return { seen, release: () => release() };
+	}
+
+	test("busy covers a create and an edit; isEditing only the edit", async () => {
+		const create = hold("post", "/api/transactions", () =>
+			ok(row({ id: BODY.id }), 201),
+		);
+		const first = setup();
+		let out: Promise<unknown> = Promise.resolve();
+		act(() => {
+			out = first.result.current.sendCreate(BODY);
+		});
+		await waitFor(() => expect(first.result.current.busy).toBe(true));
+		expect(first.result.current.isEditing).toBe(false);
+		create.release();
+		await act(async () => void (await out));
+		await waitFor(() => expect(first.result.current.busy).toBe(false));
+
+		const edit = hold("patch", PATH, () => ok({ ...EDITING, version: 2 }));
+		const second = setup(EDITING);
+		act(() => {
+			out = second.result.current.sendEdit(CHANGE, 1);
+		});
+		await waitFor(() => expect(second.result.current.busy).toBe(true));
+		expect(second.result.current.isEditing).toBe(true);
+		edit.release();
+		await act(async () => void (await out));
+	});
+
+	test("a second press of an edit sends nothing and closes nothing", async () => {
+		const edit = hold("patch", PATH, () => ok({ ...EDITING, version: 2 }));
+		const { result, onEdited, onClose } = setup(EDITING);
+		let first: Promise<unknown> = Promise.resolve();
+		await act(async () => {
+			first = result.current.sendEdit(CHANGE, 1);
+			await result.current.sendEdit(CHANGE, 1);
+		});
+		expect(onEdited).not.toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
+		edit.release();
+		await act(async () => void (await first));
+		expect(edit.seen).toHaveLength(1);
+		expect(onEdited).toHaveBeenCalledOnce();
+		expect(onClose).toHaveBeenCalledOnce();
+	});
+
+	test.each([
+		["a save that works", () => ok({ ...EDITING, version: 3 }), true],
+		["a save that fails", () => refuse(500, "internal_error"), false],
+	])(
+		"%s after a conflict closes the conflict view",
+		async (_what, answer, closes) => {
+			route(network, "patch", PATH, (_request, index) =>
+				index === 0 ?
+					refuse(409, "version_conflict", {
+						details: { current: { ...EDITING, version: 2 } },
+					})
+				:	answer(),
+			);
+			const { result, onClose } = setup(EDITING);
+			await act(async () => void (await result.current.sendEdit(CHANGE, 1)));
+			expect(result.current.conflict).not.toBeNull();
+			await act(async () => void (await result.current.sendEdit(CHANGE, 2)));
+			expect(result.current.conflict).toBeNull();
+			expect(onClose).toHaveBeenCalledTimes(closes ? 1 : 0);
+		},
+	);
+
+	test.each([
+		["subscription", true],
+		["manual", false],
+	] as const)(
+		"a %s row found deleted leaves every list, and Subscriptions refresh: %s",
+		async (source, refreshes) => {
+			const gone = { ...EDITING, source };
+			route(network, "patch", PATH, () => refuse(404, "not_found"));
+			const { result, queryClient } = setup(gone);
+			const names = [QUERY_ROOTS.subscriptions, "list"];
+			queryClient.setQueryData(names, { seeded: true });
+			queryClient.setQueryData(transactionKeys.facets({}), { seeded: true });
+			await act(async () => void (await result.current.sendEdit(CHANGE, 1)));
+			expect(
+				queryClient.getQueryState(transactionKeys.facets({}))?.isInvalidated,
+			).toBe(true);
+			expect(queryClient.getQueryState(names)?.isInvalidated).toBe(refreshes);
+			expect(result.current.failure).toBeNull();
+		},
+	);
 });

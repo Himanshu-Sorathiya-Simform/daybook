@@ -358,3 +358,9 @@ describe("other words", () => {
 		});
 	});
 });
+
+test("one paisa over a limit is over in total", () => {
+	expect(attentionFigure([{ remainingMinor: -1 }], IN)).toBe(
+		"₹0.01 over in total",
+	);
+});

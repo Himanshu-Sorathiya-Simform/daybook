@@ -108,3 +108,11 @@ describe("Recent Transactions (BR-F08-16, AC-F08-32)", () => {
 		).toBeVisible();
 	});
 });
+
+test("with no Transactions the line starts at the left", () => {
+	show(dashboardAnswer({ recent: { ...goldenRecent(), items: [], groups: [] } }));
+	expect(screen.getByText(/^No Transactions in/).parentElement).toHaveClass(
+		"items-start",
+		"text-left",
+	);
+});

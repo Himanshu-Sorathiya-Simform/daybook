@@ -187,3 +187,19 @@ describe("viewKeys", () => {
 		expect(isUnder(viewKeys.list(), "transactions")).toBe(false);
 	});
 });
+
+test("the counts, the chart, the totals and the rows of one filter never share a key", () => {
+	const keys = [
+		transactionKeys.facets(OCTOBER),
+		transactionKeys.histogram(OCTOBER),
+		transactionKeys.summary(OCTOBER, []),
+		transactionKeys.list(OCTOBER, DEFAULT_LIST),
+	];
+	expect(keys.map((key) => key.find((part) => part === "facets"))).toEqual([
+		"facets",
+		undefined,
+		undefined,
+		undefined,
+	]);
+	expect(new Set(keys.map((key) => hashKey(key))).size).toBe(4);
+});

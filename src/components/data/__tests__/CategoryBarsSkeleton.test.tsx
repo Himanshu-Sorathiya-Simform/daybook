@@ -62,12 +62,36 @@ describe("CategoryBarsSkeleton (section 6)", () => {
 		const widths = [...container.querySelectorAll("li > div")].map((row) =>
 			[...row.children[1]!.classList].find((name) => /^w-/.test(name)),
 		);
-		expect(new Set(widths).size).toBeGreaterThan(3);
+		expect(widths).toEqual(["w-full", "w-1/3", "w-1/6", "w-[12%]", "w-[10%]"]);
 	});
 
 	test("takes a className", () => {
 		const { container } = render(<CategoryBarsSkeleton className="probe" />);
 		expect(container.firstElementChild).toHaveClass("probe");
+	});
+});
+
+describe("the lines of CategoryBarsSkeleton", () => {
+	/** A line's text size and its bar's width. */
+	const line = (node: Element) => [
+		[...node.classList].find((name) => /^text-/.test(name)),
+		[...node.firstElementChild!.classList].find((name) => /^w-/.test(name)),
+	];
+
+	test("a row's amount and share stand in their own text sizes", () => {
+		const { container } = render(<CategoryBarsSkeleton rows={1} />);
+		const [, , amount, share] = container.querySelector("li > div")!.children;
+		expect(line(amount!)).toEqual(["text-body", "w-20"]);
+		expect(line(share!)).toEqual(["text-caption", "w-8"]);
+	});
+
+	test("the total's name, amount and share do too", () => {
+		const { container } = render(<CategoryBarsSkeleton />);
+		const total = container.querySelector("ul")!.nextElementSibling!;
+		const [name, , amount, share] = total.children;
+		expect(line(name!)).toEqual(["text-body", "w-12"]);
+		expect(line(amount!)).toEqual(["text-body", "w-20"]);
+		expect(line(share!)).toEqual(["text-caption", "w-8"]);
 	});
 });
 
@@ -79,6 +103,7 @@ describe("CategoryTagSkeleton", () => {
 		expect(tag).toHaveClass("text-body", "h-lh", "items-center");
 		expect(tag.children).toHaveLength(2);
 		expect(tag.children[0]).toHaveClass("size-4.5");
+		expect(tag.children[1]).toHaveClass("w-24");
 	});
 
 	test("takes a width for the name and a className", () => {

@@ -91,7 +91,8 @@ describe("FormPage", () => {
 		);
 		const column = screen.getByText("form").parentElement!;
 		expect(column).toHaveClass("max-w-240");
-		expect(column).not.toHaveClass("border", "max-w-105");
+		expect(column).not.toHaveClass("border");
+		expect(column).not.toHaveClass("max-w-105");
 		expect(column).toContainElement(
 			screen.getByRole("heading", { level: 1, name: "Set up Daybook" }),
 		);
@@ -135,4 +136,23 @@ describe("FormPage", () => {
 		render(<FormPage title="Log in">x</FormPage>);
 		expect(screen.getByRole("banner").children).toHaveLength(1);
 	});
+
+	test.each([true, false])(
+		"the name in the top bar is bold, as a link (%s) or as text",
+		(homeLink) => {
+			render(
+				<FormPage
+					title="Log in"
+					homeLink={homeLink}
+				>
+					x
+				</FormPage>,
+			);
+			expect(screen.getByText("Daybook")).toHaveClass(
+				"text-heading",
+				"text-ink",
+				"font-bold",
+			);
+		},
+	);
 });

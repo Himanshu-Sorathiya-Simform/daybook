@@ -79,6 +79,20 @@ describe("default", () => {
 });
 
 describe("variants", () => {
+	test("is one line, with its icon and label in the middle and its corners rounded", () => {
+		render(<Button>Save</Button>);
+		expect(screen.getByRole("button")).toHaveClass(
+			"inline-flex",
+			"items-center",
+			"gap-2",
+			"border",
+			"rounded-control",
+			"font-semibold",
+			"whitespace-nowrap",
+			"cursor-pointer",
+		);
+	});
+
 	test("on hover, a row button takes the page colour and an edge, apart from its row's tint", () => {
 		render(<Button variant="row">Change limit</Button>);
 		expect(screen.getByRole("button", { name: "Change limit" })).toHaveClass(
@@ -758,5 +772,22 @@ describe("onDisabledPress", () => {
 		await user.click(screen.getByRole("button", { name: "Start" }));
 		expect(onPress).toHaveBeenCalledOnce();
 		expect(onDisabledPress).not.toHaveBeenCalled();
+	});
+});
+
+describe("keyShortcuts (D-674)", () => {
+	test("announces the key it is given", () => {
+		render(<Button keyShortcuts="N">Add</Button>);
+		expect(screen.getByRole("button", { name: "Add" })).toHaveAttribute(
+			"aria-keyshortcuts",
+			"N",
+		);
+	});
+
+	test("announces none while the key rests", () => {
+		render(<Button keyShortcuts={undefined}>Add</Button>);
+		expect(screen.getByRole("button", { name: "Add" })).not.toHaveAttribute(
+			"aria-keyshortcuts",
+		);
 	});
 });

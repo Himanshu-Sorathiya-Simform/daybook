@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
@@ -479,5 +479,55 @@ describe("edges", () => {
 		await screen.findByText(AUTH_MESSAGES.name);
 		await user.type(email(), "x");
 		expect(screen.getByText(AUTH_MESSAGES.name)).toBeInTheDocument();
+	});
+});
+
+describe("what the browser and its password manager rely on", () => {
+	test("each box has its name, and the browser's own checks stay off", () => {
+		const { container } = setup();
+		expect(name()).toHaveAttribute("name", "name");
+		expect(email()).toHaveAttribute("name", "email");
+		expect(password()).toHaveAttribute("name", "password");
+		expect(container.querySelector("form")).toHaveProperty("noValidate", true);
+	});
+
+	test("a submit never loads the page again", () => {
+		const { container } = setup();
+		expect(fireEvent.submit(container.querySelector("form")!)).toBe(false);
+	});
+
+	test("a filled form sends nothing when the connection goes before the submit", async () => {
+		const calls = route("post", SIGN_UP, signedUp);
+		const { user, container } = setup();
+		await fill(user);
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+		act(() => {
+			window.dispatchEvent(new Event("offline"));
+		});
+		act(() => container.querySelector("form")!.requestSubmit());
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(calls).toHaveLength(0);
+	});
+
+	test("the button that sends the form is the large one", () => {
+		setup();
+		expect(submit()).toHaveClass("h-11", "bg-accent");
+	});
+
+	test("the line under it reads with its spaces", () => {
+		setup();
+		expect(screen.getByText(/Already have an account/)).toHaveTextContent(
+			"Already have an account? Log in",
+		);
+	});
+
+	test("a server message under the name goes as it is typed again", async () => {
+		route("post", SIGN_UP, () => refusal("INVALID_NAME", 400));
+		const { user } = setup();
+		await fill(user);
+		await user.click(submit());
+		await screen.findByText(AUTH_MESSAGES.name);
+		await user.type(name(), "x");
+		expect(screen.queryByText(AUTH_MESSAGES.name)).not.toBeInTheDocument();
 	});
 });

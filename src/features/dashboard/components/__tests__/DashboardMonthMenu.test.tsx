@@ -274,3 +274,11 @@ describe("the note under the grid (BR-F08-32)", () => {
 		expect(screen.getByRole("button", { name: "This month" })).toBeVisible();
 	});
 });
+
+test("This month is a small outlined button", () => {
+	renderMenu();
+	expect(screen.getByRole("button", { name: "This month" })).toHaveClass(
+		"h-8",
+		"border-line-strong",
+	);
+});

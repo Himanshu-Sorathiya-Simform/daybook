@@ -1,3 +1,4 @@
+import { getHotkeyManager } from "@tanstack/react-hotkeys";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -90,4 +91,21 @@ describe("useTransactionShortcuts (BR-F03-73)", () => {
 		expect(onDuplicate).not.toHaveBeenCalled();
 		expect(onClear).not.toHaveBeenCalled();
 	});
+});
+
+test("each key is listed by what it does, under Transactions", () => {
+	setup();
+	expect(
+		[...getHotkeyManager().registrations.state.values()].map(({ options }) => [
+			options.meta?.name,
+			options.meta?.group,
+		]),
+	).toEqual([
+		["Edit the selected Transaction", "Transactions"],
+		["Duplicate it", "Transactions"],
+		// Delete and Backspace, one entry each.
+		["Delete it", "Transactions"],
+		["Delete it", "Transactions"],
+		[expect.any(String), "Transactions"],
+	]);
 });

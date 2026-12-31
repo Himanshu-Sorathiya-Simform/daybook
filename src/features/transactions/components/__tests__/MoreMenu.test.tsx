@@ -164,3 +164,33 @@ describe("className", () => {
 		expect(trigger()).toHaveClass("inline-flex", "ms-auto");
 	});
 });
+
+describe("its looks", () => {
+	test("the popover is narrow and lined up with the trigger's right edge", async () => {
+		const { user } = renderMenu();
+		trigger().getBoundingClientRect = () =>
+			({
+				x: 500,
+				y: 100,
+				left: 500,
+				top: 100,
+				right: 600,
+				bottom: 138,
+				width: 100,
+				height: 38,
+			}) as DOMRect;
+
+		const dialog = await open(user);
+		expect(dialog.parentElement).toHaveClass("w-60");
+		expect(dialog.parentElement).toHaveStyle({ left: "600px" });
+		expect(
+			within(dialog).getByRole("radiogroup", { name: "Source" }),
+		).toBeVisible();
+	});
+
+	test("with no counts asked for, no place is held for them", async () => {
+		const { user } = renderMenu();
+		const dialog = await open(user);
+		expect(dialog.querySelector(".bg-track")).toBeNull();
+	});
+});

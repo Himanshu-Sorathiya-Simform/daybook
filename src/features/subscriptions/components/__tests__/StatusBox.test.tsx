@@ -74,3 +74,18 @@ describe("StatusBox (BR-F05-40)", () => {
 		]);
 	});
 });
+
+describe("its look", () => {
+	test("only the date is bold", () => {
+		setup(subscriptionItem("netflix"), []);
+		expect(document.querySelectorAll("strong")).toHaveLength(1);
+		expect(screen.getByText(/^Next charge/).tagName).toBe("SPAN");
+	});
+
+	test("its buttons are small and quiet", () => {
+		setup(subscriptionItem("netflix"), ["skip"]);
+		const button = screen.getByRole("button", { name: "Skip this one" });
+		expect(button).toHaveClass("h-8");
+		expect(button).toHaveClass("not-aria-disabled:hover:border-line-strong");
+	});
+});

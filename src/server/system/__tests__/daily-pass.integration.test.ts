@@ -1,11 +1,13 @@
 import { randomUUIDv7 } from "node:crypto";
-import { Client } from "pg";
+import { Client, type PoolClient } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import {
 	createUser,
 	insertRow,
 	PRIVATE_ROWS,
 } from "../../db/__tests__/private-rows";
+import { Timing } from "../../api/timing";
+import { systemPool } from "../../db/pools";
 import { parseOwnerEnv } from "../../env";
 import {
 	DAILY_PASS_STEPS,
@@ -139,7 +141,9 @@ describe("a failure", () => {
 			error.mockRestore();
 		}
 		behaviour = "count";
-		await runDailyPassIfDue(new Date(DAY_1.getTime() + 59 * 1000));
+		expect(
+			await runDailyPassIfDue(new Date(DAY_1.getTime() + 59 * 1000)),
+		).toEqual({ pricesUpdated: false });
 		expect(calls).toHaveLength(0);
 		expect(await markers()).toEqual([]);
 		await runDailyPassIfDue(new Date(DAY_1.getTime() + MINUTE));
@@ -167,8 +171,96 @@ describe("a failure", () => {
 	});
 });
 
+describe("its connection (BR-P2-08)", () => {
+	/** The connection the pool hands out next. */
+	async function nextConnection(): Promise<PoolClient> {
+		const client = await systemPool().connect();
+		client.release();
+		return client;
+	}
+	/** The next connection, whose `statement` fails as on a dropped line. Only the driver's edge
+	 * is faked: every other statement reaches Postgres. */
+	async function failingAt(statement: string): Promise<PoolClient> {
+		const client = await nextConnection();
+		const real = client.query as (...args: unknown[]) => Promise<unknown>;
+		client.query = ((...args: unknown[]) =>
+			typeof args[0] === "string" && args[0].startsWith(statement) ?
+				Promise.reject(new Error("Connection terminated unexpectedly"))
+			:	real.apply(client, args)) as typeof client.query;
+		return client;
+	}
+	/** Runs the pass on 1 January, and answers what it logged. */
+	async function logged(): Promise<unknown[][]> {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			expect(await runDailyPassIfDue(DAY_1)).toEqual({ pricesUpdated: false });
+			return error.mock.calls;
+		} finally {
+			error.mockRestore();
+		}
+	}
+
+	test("is handed out again after a pass, and after one that failed and rolled back", async () => {
+		const client = await nextConnection();
+		await runDailyPassIfDue(DAY_1);
+		expect(await nextConnection()).toBe(client);
+		resetDailyPassNote();
+		await owner.query(
+			"DELETE FROM app.daily_pass_markers WHERE day = '2099-01-01'",
+		);
+		behaviour = "fail";
+		expect(await logged()).toHaveLength(1);
+		expect(await nextConnection()).toBe(client);
+	});
+
+	test("is dropped when it cannot begin: no step runs, and the failure is logged", async () => {
+		const client = await failingAt("BEGIN");
+		expect(await logged()).toEqual([["[daily-pass] Failed", { name: "Error" }]]);
+		expect(calls).toHaveLength(0);
+		expect(await markers()).toEqual([]);
+		expect(await nextConnection()).not.toBe(client);
+	});
+
+	test("is dropped when it cannot roll back", async () => {
+		const client = await failingAt("ROLLBACK");
+		behaviour = "fail";
+		expect(await logged()).toHaveLength(1);
+		expect(await nextConnection()).not.toBe(client);
+		expect(await markers()).toEqual([]);
+	});
+
+	test("limits each statement of a step to 15 seconds", async () => {
+		let limit: unknown;
+		const reads: DailyPassStep = async (client) => {
+			const { rows } = await client.query("SHOW statement_timeout");
+			limit = rows[0]?.statement_timeout;
+		};
+		DAILY_PASS_STEPS.push(reads);
+		try {
+			await runDailyPassIfDue(DAY_1);
+			expect(limit).toBe("15s");
+		} finally {
+			DAILY_PASS_STEPS.splice(DAILY_PASS_STEPS.indexOf(reads), 1);
+		}
+	});
+
+	test("counts toward the request's database time, and later use of it does not", async () => {
+		const timing = new Timing();
+		await runDailyPassIfDue(DAY_1, { timing });
+		const counted = timing.db;
+		expect(counted).toBeGreaterThan(0);
+		const client = await systemPool().connect();
+		try {
+			await client.query("SELECT 1");
+		} finally {
+			client.release();
+		}
+		expect(timing.db).toBe(counted);
+	});
+});
+
 describe("the idempotency purge", () => {
-	test("deletes records older than 90 days and keeps the rest", async () => {
+	test("deletes records older than 90 days, by a second too, and keeps the rest", async () => {
 		const userId = await createUser(owner, "daily-pass");
 		users.push(userId);
 		const at = (days: number) =>
@@ -180,9 +272,10 @@ describe("the idempotency purge", () => {
 			updated_at: createdAt,
 		});
 		const old = record(at(91));
+		const justOver = record(at(90 + 1 / (24 * 60 * 60)));
 		const edge = record(at(90));
 		const recent = record(at(89));
-		for (const row of [old, edge, recent])
+		for (const row of [old, justOver, edge, recent])
 			await insertRow(owner, "idempotency_records", row);
 		await runDailyPassIfDue(DAY_1);
 		const { rows } = await owner.query(

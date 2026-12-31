@@ -217,3 +217,10 @@ describe("className", () => {
 		expect(trigger()).toHaveClass("inline-flex", "ms-auto");
 	});
 });
+
+test("the popover is narrow, and holds no place for counts not asked for", async () => {
+	const { user } = renderMenu();
+	const dialog = await open(user);
+	expect(dialog.parentElement).toHaveClass("w-60");
+	expect(dialog.querySelector(".bg-track")).toBeNull();
+});

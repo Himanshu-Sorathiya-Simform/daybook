@@ -1483,3 +1483,22 @@ describe("the windows that need the clock (D-257, D-267, BR-P2-43)", () => {
 		});
 	});
 });
+
+test("an id made a moment past five minutes ahead is refused", () => {
+	const idAt = (ms: number) =>
+		createWindowIssues(
+			{
+				id: uuidV7(NOW.getTime() + ms),
+				createdAt: NOW_TEXT,
+				startDate: "2026-09-05",
+			},
+			{ now: NOW, timezone: "Asia/Kolkata" },
+		);
+	expect(idAt(300_000)).toEqual([]);
+	expect(idAt(300_001)).toEqual([{ path: ["id"], message: M.idInFuture }]);
+});
+
+test("an edit that changes nothing is refused as a whole, on no field", () => {
+	const result = subscriptionEditSchema.safeParse({ changedAt: NOW_TEXT });
+	expect(result.error?.issues.map((issue) => issue.path)).toEqual([[]]);
+});

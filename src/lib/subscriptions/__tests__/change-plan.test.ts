@@ -587,3 +587,101 @@ describe("doomedCharges (BR-F05-11, BR-F05-12, BR-F05-29, BR-F05-31)", () => {
 		]);
 	});
 });
+
+describe("the Subscription a change leaves", () => {
+	const stored = dated("netflix", { note: "Family plan" });
+
+	test("a field the change does not carry stays as stored", () => {
+		expect(planChange(body({ note: "x" }), stored, C).next).toEqual({
+			...stored,
+			note: "x",
+		});
+		expect(planChange(body({ name: "Netflix HD" }), stored, C).next).toEqual({
+			...stored,
+			name: "Netflix HD",
+		});
+	});
+
+	test("an amount and a category are the new ones", () => {
+		const { next } = planChange(
+			body({ amountMinor: 79900, category: "shopping" }),
+			stored,
+			C,
+		);
+		expect(next).toEqual({
+			...stored,
+			amountMinor: 79900,
+			category: "shopping",
+		});
+	});
+
+	test.each<[string, Partial<SubscriptionEditBody>]>([
+		["an end date", { endDate: "2026-12-31" }],
+		["a pause", { pause: { from: "2026-11-05", until: "2026-12-05" } }],
+		["a start date", { startDate: "2026-09-06" }],
+		["a cadence", { cadence: { unit: "month", every: 2 } }],
+		["a skip", { skipDueOn: "2026-11-05" }],
+	])("%s alone is a change, and more than a note", (_name, edit) => {
+		const plan = planChange(body(edit), dated(), C);
+		expect(plan.isChange).toBe(true);
+		expect(plan.noteOnly).toBe(false);
+	});
+
+	test("only a schedule change takes tombstones off the schedule", () => {
+		const odd = dated("netflix", { skipped: ["2026-11-20"] });
+		const plan = planChange(body({ name: "Netflix HD" }), odd, C);
+		expect([...plan.gone]).toEqual([]);
+		expect(plan.skippedAfter).toEqual(["2026-11-20"]);
+	});
+});
+
+describe("dates that are stored already are not judged again", () => {
+	test.each(["2037-01-01", "2026-08-01"])(
+		"a stored end date of %s refuses no other change",
+		(endDate) => {
+			expect(
+				changeIssues(
+					check(
+						body({ name: "Netflix HD" }),
+						dated("netflix", { endDate }),
+					),
+				),
+			).toEqual([]);
+		},
+	);
+});
+
+describe("the charges a change deletes, at the edges", () => {
+	const at = (dueOn: string): LaterCharge[] => [
+		{ id: "one", dueOn, edited: false },
+	];
+
+	test("a charge on the new end date stays", () => {
+		const plan = check(
+			body({ endDate: "2026-11-05" }),
+			dated(),
+			at("2026-11-05"),
+		);
+		expect(doomedCharges(plan.later, plan)).toEqual([]);
+	});
+
+	test("a charge on the change date goes when the new pause starts that day", () => {
+		const paused = dated("netflix", {
+			pause: { from: C, until: "2026-11-20" },
+		});
+		const plan = check(
+			body({ pause: { from: C, until: "2026-12-20" } }),
+			paused,
+			at(C),
+		);
+		expect(doomedCharges(plan.later, plan)).toEqual(["one"]);
+	});
+
+	test("a value change deletes nothing, even a charge inside the stored pause", () => {
+		const paused = dated("netflix", {
+			pause: { from: "2026-11-05", until: "2026-12-05" },
+		});
+		const plan = check(body({ name: "Netflix HD" }), paused, at("2026-11-05"));
+		expect(doomedCharges(plan.later, plan)).toEqual([]);
+	});
+});

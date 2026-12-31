@@ -83,3 +83,29 @@ describe("the list key is shared with the Transactions page (D-541)", () => {
 		expect([...subscriptionKeys.list()]).toEqual(["subscriptions", "list"]);
 	});
 });
+
+test("each kind of read is named in its key", () => {
+	expect(subscriptionKeys.months("2026-10", "2026-12")).toEqual([
+		"subscriptions",
+		"months",
+		"2026-10",
+		"2026-12",
+	]);
+	expect(subscriptionKeys.monthCharges("2026-11")).toEqual([
+		"subscriptions",
+		"month-charges",
+		"2026-11",
+	]);
+	expect(subscriptionKeys.charges("abc")).toEqual([
+		"subscriptions",
+		"charges",
+		"abc",
+	]);
+	expect(subscriptionKeys.duplicates("Netflix", "a", "b")).toEqual([
+		"subscriptions",
+		"duplicates",
+		"Netflix",
+		"a",
+		"b",
+	]);
+});

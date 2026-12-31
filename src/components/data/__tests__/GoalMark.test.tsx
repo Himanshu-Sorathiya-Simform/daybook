@@ -63,4 +63,19 @@ describe("GoalMark", () => {
 		);
 		expect(node).toHaveClass(expected, "mt-1", "shrink-0");
 	});
+
+	test.each([
+		["sm", "size-3.5"],
+		["md", "size-5"],
+		["lg", "size-6"],
+	] as const)("the icon grows with it: %s holds one of %s", (size, expected) => {
+		const node = mark(
+			<GoalMark
+				icon="plane"
+				color="teal"
+				size={size}
+			/>,
+		);
+		expect(node.querySelector("svg")).toHaveClass(expected);
+	});
 });

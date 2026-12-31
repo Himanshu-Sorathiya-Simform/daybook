@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, delay } from "msw";
 import { describe, expect, test, vi } from "vitest";
@@ -163,7 +163,8 @@ describe("the dialog (BR-F08-31, AC-F08-16)", () => {
 			"z-20",
 			"shadow-popover",
 		);
-		expect(dialog()).not.toHaveClass("static", "relative");
+		expect(dialog()).not.toHaveClass("static");
+		expect(dialog()).not.toHaveClass("relative");
 	});
 
 	test("never takes focus from the day's bar", async () => {
@@ -434,5 +435,35 @@ describe("moving to another day", () => {
 		expect(reads.at(-1)?.path).toBe(
 			"/api/transactions?from=2026-10-13&to=2026-10-13&limit=4",
 		);
+	});
+});
+
+describe("its keys and its look", () => {
+	test.each(["ArrowLeft", "ArrowRight"])(
+		"%s moves the day and does not scroll the page",
+		(key) => {
+			renderPopover();
+			// False: the browser's own answer to the key was stopped.
+			expect(fireEvent.keyDown(screen.getByRole("dialog"), { key })).toBe(
+				false,
+			);
+		},
+	);
+
+	test.each(["Previous day", "Next day", "Close"])(
+		"%s is a small button with no frame",
+		(name) => {
+			renderPopover();
+			expect(
+				screen.getByRole("button", { name: new RegExp(`^${name}`) }),
+			).toHaveClass("size-8", "border-transparent");
+		},
+	);
+
+	test("a failed day's line starts at the left", async () => {
+		renderPopover({}, () => refuse(500, "internal_error"));
+		expect(
+			(await screen.findByText("This could not be loaded.")).parentElement,
+		).toHaveClass("items-start", "text-left");
 	});
 });

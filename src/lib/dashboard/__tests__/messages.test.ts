@@ -78,3 +78,19 @@ describe("Delete a view (BR-F08-28)", () => {
 		expect(DELETE_VIEW_TEXT).toBe("This view is removed on every device.");
 	});
 });
+
+describe("the page's refusals, and what only an API client reads", () => {
+	test.each([
+		["offlineSave", "You are offline. Connect to save."],
+		["deletedElsewhere", "This view was deleted on another device."],
+		["discarded", "Changes discarded."],
+		["copyDiscarded", "New view discarded."],
+		["formatVersion", "Send the layout format as a whole number."],
+		[
+			"widget",
+			"Send each widget as an id, a whole size, and true or false for hidden.",
+		],
+	] as const)("%s", (key, text) => {
+		expect(M[key]).toBe(text);
+	});
+});

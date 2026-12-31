@@ -120,6 +120,15 @@ describe("useStoredChoice", () => {
 		expect(remove).toHaveBeenCalledWith("storage", expect.any(Function));
 	});
 
+	test("an unmounted use no longer reads when another makes a choice", () => {
+		const first = renderChoice();
+		renderChoice("daybook.other.view").unmount();
+		const read = vi.spyOn(Storage.prototype, "getItem");
+		act(() => first.result.current[1]("table"));
+		expect(read).toHaveBeenCalledWith(KEY);
+		expect(read).not.toHaveBeenCalledWith("daybook.other.view");
+	});
+
 	test("storage that cannot be read leaves the fallback", () => {
 		vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
 			throw new DOMException("denied", "SecurityError");
@@ -135,6 +144,17 @@ describe("useStoredChoice", () => {
 		act(() => result.current[1]("table"));
 		expect(result.current[0]).toBe("table");
 		expect(window.localStorage.getItem(KEY)).toBeNull();
+	});
+
+	test("resetUnsavedChoices forgets what storage refused, as a reload does", () => {
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("full", "QuotaExceededError");
+		});
+		const { result, unmount } = renderChoice();
+		act(() => result.current[1]("table"));
+		unmount();
+		resetUnsavedChoices();
+		expect(renderChoice().result.current[0]).toBe("list");
 	});
 
 	test("an unsaved choice of one key does not leak into another", () => {

@@ -7,6 +7,7 @@ import { describe, expect, test, vi } from "vitest";
 import { AppProviders } from "@/components/app/AppProviders";
 import { isUuidV7 } from "@/lib/ids";
 import {
+	changedAnswer,
 	subscriptionAnswer,
 	subscriptionItem,
 	IN_LOCALE as IN,
@@ -55,6 +56,7 @@ function Harness({ item }: { item: SubscriptionItem }) {
 				resume now
 			</button>
 			<output>{last}</output>
+			<p data-testid="pending">{String(quick.isPending)}</p>
 			<p data-testid="notice">
 				{notice ? (notice.failure ?? notice.text) : ""}
 			</p>
@@ -398,5 +400,89 @@ describe("offline, before M5", () => {
 		);
 		expect(result()).toBe("false");
 		expect(posts).toHaveLength(0);
+	});
+});
+
+const SKIPS = `/api/subscriptions/${NETFLIX.id}/skips`;
+const ONE = `/api/subscriptions/${NETFLIX.id}`;
+const conflict = (over = {}) =>
+	refuse(409, "version_conflict", {
+		message: "m",
+		details: { current: subscriptionAnswer("netflix", { version: 9, ...over }) },
+	});
+
+describe("while a write is out", () => {
+	test.each([
+		["skip", "post", SKIPS, NETFLIX],
+		["unskip", "delete", `${SKIPS}/2026-11-05`, NETFLIX],
+		["resume now", "patch", ONE, PAUSED_IN_FORCE],
+	] as const)(
+		"%s is pending, and a second press is not confirmed",
+		async (name, method, path, item) => {
+			let release = () => {};
+			const gate = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			const sent = route(network, method, path, async () => {
+				await gate;
+				return ok(subscriptionAnswer("netflix", { version: 2 }));
+			});
+			const user = setup(item);
+			expect(screen.getByTestId("pending")).toHaveTextContent("false");
+			await press(user, name);
+			await waitFor(() =>
+				expect(screen.getByTestId("pending")).toHaveTextContent("true"),
+			);
+			await press(user, name);
+			await waitFor(() => expect(result()).toBe("false"));
+			release();
+			await waitFor(() => expect(result()).toBe("true"));
+			expect(screen.getByTestId("pending")).toHaveTextContent("false");
+			expect(sent).toHaveLength(1);
+		},
+	);
+});
+
+describe("Keep mine after a conflict sends the write that was pressed", () => {
+	test("an Undo skip", async () => {
+		let at = 0;
+		const sent = route(network, "delete", `${SKIPS}/2026-11-05`, () =>
+			++at === 1 ? conflict() : (
+				ok(subscriptionAnswer("netflix", { version: 10 }))
+			),
+		);
+		const user = setup();
+		await press(user, "unskip");
+		await waitFor(() =>
+			expect(screen.getByTestId("conflict")).not.toBeEmptyDOMElement(),
+		);
+		await press(user, "keep mine");
+		await waitFor(() =>
+			expect(noticeText()).toBe("The 5 Nov Netflix charge is back."),
+		);
+		expect(sent).toHaveLength(2);
+		expect(sent[1]?.headers.get("if-match")).toBe('"9"');
+	});
+
+	test("Resume now", async () => {
+		let at = 0;
+		const sent = route(network, "patch", ONE, () =>
+			++at === 1 ?
+				conflict({ pause: PAUSED_IN_FORCE.pause })
+			:	ok(
+					changedAnswer(
+						subscriptionAnswer("netflix", { version: 10, pause: null }),
+					),
+				),
+		);
+		const user = setup(PAUSED_IN_FORCE);
+		await press(user, "resume now");
+		await waitFor(() =>
+			expect(screen.getByTestId("conflict")).not.toBeEmptyDOMElement(),
+		);
+		await press(user, "keep mine");
+		await waitFor(() => expect(noticeText()).toMatch(/^Netflix resumed\./));
+		expect(sent).toHaveLength(2);
+		expect(sent[1]?.body).toEqual(sent[0]?.body);
 	});
 });

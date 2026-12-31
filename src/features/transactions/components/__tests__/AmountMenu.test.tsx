@@ -177,3 +177,29 @@ describe("className", () => {
 		expect(trigger()).toHaveClass("inline-flex", "ms-auto");
 	});
 });
+
+describe("its looks", () => {
+	test("the popover is wide, lined up with the trigger's right edge, and Clear is a quiet button", async () => {
+		const { user } = renderMenu({ bounds: { minMinor: 100000 } });
+		trigger().getBoundingClientRect = () =>
+			({
+				x: 500,
+				y: 100,
+				left: 500,
+				top: 100,
+				right: 600,
+				bottom: 138,
+				width: 100,
+				height: 38,
+			}) as DOMRect;
+
+		const dialog = await open(user);
+		expect(dialog.parentElement).toHaveClass("w-90");
+		expect(dialog.parentElement).toHaveStyle({ left: "600px" });
+		expect(screen.getByRole("button", { name: "Clear" })).toHaveClass(
+			"h-8",
+			"text-accent",
+			"bg-transparent",
+		);
+	});
+});

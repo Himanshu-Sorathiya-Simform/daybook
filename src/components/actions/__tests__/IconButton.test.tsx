@@ -487,3 +487,31 @@ describe("pending", () => {
 		expect(onPress).not.toHaveBeenCalled();
 	});
 });
+
+describe("keyShortcuts (D-674)", () => {
+	test("announces the key it is given", () => {
+		render(
+			<IconButton
+				icon={X}
+				label="Previous month"
+				keyShortcuts="ArrowLeft"
+			/>,
+		);
+		expect(
+			screen.getByRole("button", { name: "Previous month" }),
+		).toHaveAttribute("aria-keyshortcuts", "ArrowLeft");
+	});
+
+	test("announces none while the key rests", () => {
+		render(
+			<IconButton
+				icon={X}
+				label="Previous month"
+				keyShortcuts={undefined}
+			/>,
+		);
+		expect(
+			screen.getByRole("button", { name: "Previous month" }),
+		).not.toHaveAttribute("aria-keyshortcuts");
+	});
+});

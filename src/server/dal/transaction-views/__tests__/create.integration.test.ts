@@ -94,6 +94,14 @@ const invalid = (fields: Record<string, string>) => ({
 
 const TAKEN = "You already have a view with this name.";
 
+test.each(["abc", "", "0199a000-0000-7000-8002-00000000000"])(
+	"an id that is no UUID, %j, is refused on id by the body's own check",
+	async (id) => {
+		const refused = await refusal(create(viewBody({ id })));
+		expect(refused).toEqual(invalid({ id: "Use a UUIDv7 id." }));
+	},
+);
+
 describe("a create", () => {
 	test("stores the view at version 1, recorded at the request clock, and answers it", async () => {
 		const input = viewBody();

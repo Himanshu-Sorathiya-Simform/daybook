@@ -45,6 +45,11 @@ describe("the fill and the limit (BR-F04-16)", () => {
 	});
 
 	// F04 section 5: November food, 8.4%.
+	test("the first tenth of a percent is already drawn", () => {
+		const { container } = render(<BudgetBar utilizationTenths={1} />);
+		expect(parts(container).fill).not.toBeNull();
+	});
+
 	test("8.4% fills 8.4% of the way to the tick", () => {
 		const { container } = render(<BudgetBar utilizationTenths={84} />);
 		expect(percent(parts(container).fill?.style.width)).toBeCloseTo(5.25, 10);

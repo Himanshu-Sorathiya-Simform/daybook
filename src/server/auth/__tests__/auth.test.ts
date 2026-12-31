@@ -31,6 +31,18 @@ describe("settings", async () => {
 		);
 	});
 
+	test("is named Daybook", () => {
+		expect(context.appName).toBe("Daybook");
+	});
+
+	test("talks to Postgres, with its own ids, JSON and arrays", () => {
+		expect(context.adapter.options?.adapterConfig).toMatchObject({
+			supportsUUIDs: true,
+			supportsJSON: true,
+			supportsArrays: true,
+		});
+	});
+
 	test("uses the secret it is given", () => {
 		expect(context.secret).toBe(SECRET);
 	});

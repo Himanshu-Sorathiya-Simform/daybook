@@ -2,7 +2,15 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
-import { GOAL_COLORS, GOAL_ICONS, GOAL_STATES } from "../model";
+import {
+	AVERAGE_MONTHS,
+	GOAL_COLORS,
+	GOAL_ICONS,
+	GOAL_STATES,
+	MAX_ITEMS,
+	PROJECTION_MONTHS,
+	TARGET_MONTHS_AHEAD,
+} from "../model";
 
 const sql = readFileSync("drizzle/0010_goals.sql", "utf8");
 
@@ -26,4 +34,12 @@ test("piggy-bank and blue come first, as the defaults, and nothing repeats", () 
 	expect(GOAL_COLORS[0]).toBe("blue");
 	expect(new Set(GOAL_ICONS).size).toBe(13);
 	expect(new Set(GOAL_COLORS).size).toBe(8);
+});
+
+// BR-F06-05, BR-F06-33, BR-F06-26, BR-F06-32
+test("30 years to a date, 50 to a projection, 3 months averaged, 50 rows at once", () => {
+	expect(TARGET_MONTHS_AHEAD).toBe(30 * 12);
+	expect(PROJECTION_MONTHS).toBe(50 * 12);
+	expect(AVERAGE_MONTHS).toBe(3);
+	expect(MAX_ITEMS).toBe(50);
 });

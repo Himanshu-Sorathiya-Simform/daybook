@@ -787,3 +787,23 @@ describe("a failed send (BR-F08-22, AC-F08-20)", () => {
 		});
 	});
 });
+
+describe("what the page knows of the server's views stays with every way out", () => {
+	const synced = { [A]: T1 };
+
+	test("Cancel on a new view", () => {
+		const state = run(
+			initViews([own()], null),
+			{ type: "newView", id: B, now: T1 },
+			{ type: "cancel", now: T2 },
+		);
+		expect(state.synced).toMatchObject(synced);
+		expect(state.barFocus).toEqual(expect.any(Number));
+	});
+
+	test("Delete", () => {
+		const state = run(editing(), { type: "remove", now: T2 });
+		expect(state.synced).toMatchObject(synced);
+		expect(state.barFocus).toEqual(expect.any(Number));
+	});
+});

@@ -16,3 +16,11 @@ describe("Investments until F07 is built (BR-F08-15, D-640)", () => {
 		expect(screen.queryByRole("link")).toBeNull();
 	});
 });
+
+test("its line starts at the left", () => {
+	render(<InvestmentsWidget />);
+	expect(screen.getByText("No investments yet.").parentElement).toHaveClass(
+		"items-start",
+		"text-left",
+	);
+});

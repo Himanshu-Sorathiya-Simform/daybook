@@ -321,3 +321,45 @@ describe("what the user is told (D-663)", () => {
 		).toBeNull();
 	});
 });
+
+describe("one message at a time, in its own tone", () => {
+	const only = defaultWidgets().map((entry) => ({
+		...entry,
+		hidden: entry.id !== "goals",
+	}));
+
+	test("a new message takes the place of the one on the screen", async () => {
+		const dismiss = vi.spyOn(toast, "dismiss");
+		const { result } = renderHook(() =>
+			useDashboardViews({ views: [], viewId: null }),
+		);
+		render(<Toaster />);
+		act(() => result.current.newView());
+		await screen.findByText(/^Overview is ours/);
+		expect(dismiss).not.toHaveBeenCalled();
+		act(() => result.current.cancel());
+		await screen.findByText("New view discarded.");
+		expect(dismiss).toHaveBeenCalledExactlyOnceWith(expect.anything());
+		dismiss.mockRestore();
+	});
+
+	test("a refusal looks like an error and a notice does not", async () => {
+		const { result } = renderHook(() =>
+			useDashboardViews({
+				views: [{ ...VIEW, widgets: only }],
+				viewId: VIEW.id,
+			}),
+		);
+		render(<Toaster />);
+		act(() => result.current.customize());
+		act(() => result.current.hide("goals"));
+		const refusal = await screen.findByText(/^Keep at least one widget/);
+		const tone = (element: HTMLElement) =>
+			element.parentElement!.querySelector("svg.text-neg-soft");
+		expect(tone(refusal)).not.toBeNull();
+		act(() => result.current.rename("Other"));
+		act(() => result.current.cancel());
+		const notice = await screen.findByText("Changes discarded.");
+		expect(tone(notice)).toBeNull();
+	});
+});

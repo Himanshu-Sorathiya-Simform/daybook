@@ -211,3 +211,26 @@ describe("loginSchema", () => {
 		});
 	});
 });
+
+describe("one message at a time", () => {
+	const count = (values: object) =>
+		signUpSchema.safeParse({ ...VALID, ...values }).error?.issues.length;
+
+	test("one letter is an email that is not valid, and a password that is too short", () => {
+		expect(
+			messages(signUpSchema, { ...VALID, email: "a", password: "x" }),
+		).toEqual({
+			email: AUTH_MESSAGES.emailInvalid,
+			password: AUTH_MESSAGES.passwordTooShort,
+		});
+	});
+
+	test.each([
+		["no email", { email: "" }],
+		["an email that is too long", { email: "a".repeat(255) }],
+		["no password", { password: "" }],
+		["a password that is too short", { password: "x" }],
+	])("%s has one message, not every one that follows", (_name, values) => {
+		expect(count(values)).toBe(1);
+	});
+});

@@ -76,3 +76,11 @@ describe("Calendar heat map for a Free user (BR-F08-34, D-634, D-642, D-652, AC-
 		expect(fetch).not.toHaveBeenCalled();
 	});
 });
+
+test("the sample picture is five weeks of days", () => {
+	show();
+	const sample = screen.getByRole("img", {
+		name: "Sample picture, not your data",
+	});
+	expect(sample.querySelectorAll(".grid-cols-7 > div")).toHaveLength(35);
+});

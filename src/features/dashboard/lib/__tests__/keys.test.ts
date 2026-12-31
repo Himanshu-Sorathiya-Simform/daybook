@@ -84,3 +84,16 @@ describe("layoutKeys (STATE-5)", () => {
 		expect(isUnder(layoutKeys.views(), dashboardKeys.all[0])).toBe(false);
 	});
 });
+
+test("each key says which kind of read it is", () => {
+	expect(dashboardKeys.month("2026-10")).toEqual([
+		QUERY_ROOTS.dashboard,
+		"month",
+		"2026-10",
+	]);
+	expect(dashboardKeys.day("2026-10-12")).toEqual([
+		QUERY_ROOTS.dashboard,
+		"day",
+		"2026-10-12",
+	]);
+});

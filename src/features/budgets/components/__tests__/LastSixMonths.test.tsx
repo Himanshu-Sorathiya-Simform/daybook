@@ -279,3 +279,94 @@ describe("LastSixMonths (BR-F04-30)", () => {
 		);
 	});
 });
+
+describe("small parts of the chart and the table", () => {
+	const months = (
+		...values: [spentMinor: number, limitMinor: number | null][]
+	): LastSixMonthsProps["months"] =>
+		values.map(([spentMinor, limitMinor], at) => ({
+			month: `2026-0${at + 1}`,
+			spentMinor,
+			limitMinor,
+		}));
+
+	test("a single month has the whole width as its slot", () => {
+		renderChart({ months: months([5000, null]), month: "2026-01" });
+		const [bar] = partsOf("2026-01", "spent");
+		expect(share(bar as Element, "x")).toBeCloseTo(20);
+		expect(share(bar as Element, "width")).toBeCloseTo(60);
+	});
+
+	test("the smallest amount there is still reaches the chart's top", () => {
+		renderChart({ months: months([1, null]), month: "2026-01" });
+		expect(
+			share(partsOf("2026-01", "spent")[0] as Element, "height"),
+		).toBeCloseTo(100 / 1.12);
+	});
+
+	test("a limit above every amount sets the chart's top", () => {
+		renderChart({ months: months([1000, 100000]), month: "2026-01" });
+		expect(share(partsOf("2026-01", "limit")[0] as Element, "y1")).toBeCloseTo(
+			(1 - 1 / 1.12) * 100,
+		);
+	});
+
+	test("spending in a month with no limit is one bar, all of it", () => {
+		renderChart({ months: months([5000, null]), month: "2026-01" });
+		expect(
+			share(partsOf("2026-01", "spent")[0] as Element, "height"),
+		).toBeCloseTo(100 / 1.12);
+		expect(partsOf("2026-01", "over")).toHaveLength(0);
+	});
+
+	test("spending exactly the limit is not over it", () => {
+		renderChart({ months: months([5000, 5000]), month: "2026-01" });
+		expect(partsOf("2026-01", "over")).toHaveLength(0);
+	});
+
+	test("the part over the limit sits on its bar, and the limit's line is 2 wide", () => {
+		renderChart();
+		const [bar] = partsOf("2026-10", "spent");
+		const [over] = partsOf("2026-10", "over");
+		const [line] = partsOf("2026-10", "limit");
+		expect(share(over as Element, "x")).toBeCloseTo((4.2 / 6) * 100);
+		expect(share(over as Element, "width")).toBeCloseTo(
+			share(bar as Element, "width"),
+		);
+		expect(line).toHaveAttribute("stroke-width", "2");
+	});
+
+	test("the skeleton is for the eye only, its bars of different heights", () => {
+		const { container } = renderChart({ months: undefined });
+		expect(
+			container.querySelector('[data-part="skeleton-chart"]'),
+		).toHaveAttribute("aria-hidden", "true");
+		expect(
+			[
+				...container.querySelectorAll<HTMLElement>(
+					'[data-part="skeleton-bar"]',
+				),
+			].map((bar) => Math.round(Number.parseFloat(bar.style.height))),
+		).toEqual([35, 50, 42, 62, 55, 75]);
+	});
+
+	test("the skeleton cells are as wide as the figures they stand for", async () => {
+		const { user } = renderChart({ months: undefined });
+		await user.click(screen.getByRole("button", { name: "View as table" }));
+		const [first] = within(screen.getByRole("table"))
+			.getAllByRole("row")
+			.slice(1);
+		const lines = [...(first as HTMLElement).querySelectorAll(".h-lh")];
+		expect(lines).toHaveLength(3);
+		for (const line of lines) expect(line).toHaveClass("text-body");
+		for (const [i, width] of ["w-18", "w-18", "w-11"].entries())
+			expect(lines[i]?.firstElementChild).toHaveClass(width);
+	});
+
+	test("the switch is a small quiet button", () => {
+		renderChart();
+		const button = screen.getByRole("button", { name: "View as table" });
+		expect(button).toHaveClass("h-8");
+		expect(button).toHaveClass("text-accent");
+	});
+});

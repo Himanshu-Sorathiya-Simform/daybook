@@ -227,3 +227,22 @@ describe("a widget that fails while drawing (BR-F08-33, D-644, AC-F08-22)", () =
 		).toBeVisible();
 	});
 });
+
+test("Retry on a widget that could not be drawn draws it again", async () => {
+	vi.spyOn(console, "error").mockImplementation(() => {});
+	let broken = true;
+	const data = dashboardAnswer();
+	Object.defineProperty(data, "recent", {
+		get: () => {
+			if (broken) throw new Error("cannot be drawn");
+			return goldenRecent();
+		},
+	});
+	const { user } = show("recent", { data });
+	expect(screen.getByText("This could not be loaded.")).toBeVisible();
+	broken = false;
+	await user.click(screen.getByRole("button", { name: "Retry" }));
+	expect(screen.getByText("Sat, 31 Oct")).toBeVisible();
+	expect(screen.queryByText("This could not be loaded.")).toBeNull();
+	vi.restoreAllMocks();
+});

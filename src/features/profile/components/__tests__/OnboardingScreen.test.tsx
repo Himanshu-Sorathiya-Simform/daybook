@@ -176,3 +176,16 @@ describe("OnboardingScreen (F02 section 6)", () => {
 		expect(await screen.findByText(SESSION_EXPIRED_MESSAGE)).toBeInTheDocument();
 	});
 });
+
+test("Log out is a quiet button", () => {
+	routes();
+	setup();
+	expect(logOut()).toHaveClass("border-transparent", "text-accent");
+	expect(logOut()).not.toHaveClass("bg-accent");
+});
+
+test("the page is the wide one, for the form and its Preview side by side", () => {
+	routes();
+	setup();
+	expect(screen.getByRole("main").outerHTML).toContain("max-w-240");
+});

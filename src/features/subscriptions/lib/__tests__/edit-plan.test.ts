@@ -508,3 +508,141 @@ test("the golden Subscriptions are the ones these tests read", () => {
 	expect(GOLDEN_SUBSCRIPTIONS.netflix.startDate).toBe("2026-09-05");
 	expect(GOLDEN_SUBSCRIPTIONS.sunrise.amountMinor).toBe(1800000);
 });
+
+describe("a field with a message stands in as the Subscription's own value", () => {
+	const DATES = ["2026-11-05", "2026-12-05", "2027-01-05"];
+
+	test("a start out of range leaves the next dates as they were", () => {
+		const found = view(NETFLIX, { startDate: "2010-01-01" });
+		expect(found?.nextDates).toEqual(DATES);
+		expect(found?.body).toBeNull();
+	});
+
+	test("no category leaves the schedule line its dates", () => {
+		const found = view(NETFLIX, { category: null });
+		expect(found?.nextDates).toEqual(DATES);
+		expect(found?.body).toBeNull();
+	});
+
+	test("a note that is too long leaves the dates, and is not a change to save", () => {
+		const noted = subscriptionItem("netflix", { note: "Family plan" });
+		const found = view(noted, { note: "x".repeat(501) });
+		expect(found?.nextDates).toEqual(DATES);
+		expect(found?.noteOnly).toBe(false);
+		expect(found?.body).toBeNull();
+	});
+
+	test("there is no view for values the schema refuses", () => {
+		expect(
+			editView({
+				item: NETFLIX,
+				items: ITEMS,
+				values: { ...startValues(NETFLIX, IN), name: "" },
+				messages: {},
+				charges: NETFLIX_CHARGES,
+				locale: IN,
+				changedAt: NOW,
+			}),
+		).toBeNull();
+	});
+});
+
+describe("dates at the edge of today", () => {
+	const onThe3rd = subscriptionItem("netflix", {
+		startDate: "2026-09-03",
+		chargesFrom: "2026-09-03",
+		nextDueOn: "2026-11-03",
+	});
+
+	test("with nothing changed, a charge due tomorrow is the first next date", () => {
+		const found = view(onThe3rd, {}, []);
+		expect(found?.nextDates[0]).toBe("2026-11-03");
+		expect(found?.scheduleChanged).toBe(false);
+	});
+
+	test("after a change too", () => {
+		expect(view(onThe3rd, { amount: "799" }, [])?.nextDates[0]).toBe(
+			"2026-11-03",
+		);
+	});
+
+	test("the two charges that stay are the last two through today", () => {
+		const found = view(SUNRISE, { amount: "19,500" }, [
+			...SUNRISE_CHARGES,
+			paid(SUNRISE, "2026-11-02"),
+			paid(SUNRISE, "2026-12-01"),
+		]);
+		expect(
+			found?.strip
+				.filter((cell) => cell.kind === "kept")
+				.map((cell) => cell.label),
+		).toEqual(["1 Nov", "2 Nov"]);
+	});
+});
+
+describe("the double charge at its edges (BR-F05-31)", () => {
+	test("is judged from the last of several charges", () => {
+		const found = view(SUNRISE, { startDate: "2026-08-20" });
+		expect(found?.doubleCharge?.description).toMatch(
+			/^1 Nov was already charged/,
+		);
+	});
+
+	test("with no charge after the skipped one, it names no first charge", () => {
+		const ending = subscriptionItem("netflix", {
+			status: "ending",
+			endDate: "2026-11-30",
+		});
+		expect(
+			view(ending, { startDate: "2026-09-04" })?.doubleCharge?.description,
+		).toBe("5 Oct was already charged, less than one month before it.");
+	});
+
+	test("a date already skipped on the new schedule is not offered again", () => {
+		const skipped = subscriptionItem("netflix", { skips: ["2026-11-04"] });
+		const found = view(skipped, { startDate: "2026-09-04" });
+		expect(found?.doubleCharge).toBeNull();
+		expect(found?.nextDates[0]).toBe("2026-12-04");
+	});
+});
+
+test("one past charge can be renamed too", () => {
+	const found = view(NETFLIX, { name: "Netflix HD", alsoPast: true }, [
+		paid(NETFLIX, "2026-10-05"),
+	]);
+	expect(found?.alsoPast).toBe(1);
+	expect(found?.body).toMatchObject({ alsoPastCharges: true });
+});
+
+test("the cost line leaves out a Subscription with nothing more to charge", () => {
+	const costLine = (items: SubscriptionItem[]) => {
+		const values = { ...startValues(NETFLIX, IN), amount: "799" };
+		return editView({
+			item: NETFLIX,
+			items,
+			values,
+			messages: {},
+			charges: NETFLIX_CHARGES,
+			locale: IN,
+			changedAt: NOW,
+		})?.costLine;
+	};
+	const over = subscriptionItem("cultGym", {
+		id: "01930000-0000-7000-8000-0000000000aa",
+		status: "ended",
+		nextDueOn: null,
+	});
+	expect(costLine([...ITEMS, over])).toBe(costLine(ITEMS));
+	expect(costLine(ITEMS)).toMatch(/^Monthly cost ₹20,273\.92 → /);
+});
+
+test("an Edit that changes nothing has nothing to say about charges or cost", () => {
+	expect(view(NETFLIX, {})).toMatchObject({
+		scheduleChanged: false,
+		values: null,
+		doubleCharge: null,
+		passed: null,
+		alsoPast: 0,
+		costLine: null,
+	});
+});

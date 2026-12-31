@@ -220,3 +220,49 @@ describe("the notice slot (BR-F05-33)", () => {
 		expect(screen.queryByText("Netflix saved.")).toBeNull();
 	});
 });
+
+describe("what it passes on", () => {
+	test("the details' buttons act on the selected Subscription", async () => {
+		const skipped = {
+			...LIST,
+			items: [NETFLIX!, { ...CULT!, skips: ["2026-11-10"] }],
+		};
+		const { user, onAction, onStatusAction, onUndoSkip } = setup({
+			list: skipped,
+			selected: CULT!.id,
+		});
+		await user.click(screen.getByRole("button", { name: "Edit" }));
+		expect(onAction).toHaveBeenCalledExactlyOnceWith("edit", CULT!.id);
+		await user.click(screen.getByRole("button", { name: "Skip this one" }));
+		expect(onStatusAction).toHaveBeenCalledExactlyOnceWith("skip", CULT!.id);
+		await user.click(await screen.findByRole("button", { name: "Undo skip" }));
+		expect(onUndoSkip).toHaveBeenCalledExactlyOnceWith("2026-11-10", CULT!.id);
+	});
+
+	test("docked, it takes the caller's classes", () => {
+		setup({ className: "mt-9" });
+		expect(screen.getByRole("complementary")).toHaveClass("mt-9");
+	});
+
+	test("the summary marks the category the list is filtered to and reports a press", async () => {
+		const onCategory = vi.fn();
+		const { user } = setup({ activeCategory: "housing", onCategory });
+		expect(screen.getByRole("button", { name: "Housing" })).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+		expect(
+			screen.getByRole("button", { name: "Entertainment" }),
+		).toHaveAttribute("aria-pressed", "false");
+		await user.click(screen.getByRole("button", { name: "Entertainment" }));
+		expect(onCategory).toHaveBeenCalledExactlyOnceWith("entertainment");
+	});
+
+	test("with no filter no category is marked, and a press does no harm", async () => {
+		const { user } = setup();
+		const housing = screen.getByRole("button", { name: "Housing" });
+		expect(housing).toHaveAttribute("aria-pressed", "false");
+		await user.click(housing);
+		expect(housing).toBeVisible();
+	});
+});

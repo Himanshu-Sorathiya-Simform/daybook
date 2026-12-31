@@ -561,3 +561,123 @@ describe("quick ranges (BR-F03-74)", () => {
 		).toBeNull();
 	});
 });
+
+describe("what the block hands on, exactly", () => {
+	test("typing waits 300 ms", () => {
+		expect(AMOUNT_COMMIT_MS).toBe(300);
+	});
+
+	test("while it loads, twelve uneven bars stand for the histogram", () => {
+		renderBlock({ histogram: undefined, isLoading: true });
+		const heights = [
+			...screen
+				.getByTestId("amountLoading")
+				.querySelectorAll(".rounded-b-none"),
+		].map((bar) => /(?:^| )(h-\S+)/.exec(bar.className)?.[1]);
+		expect(heights).toEqual([
+			"h-5",
+			"h-9",
+			"h-4",
+			"h-12",
+			"h-7",
+			"h-3",
+			"h-10",
+			"h-6",
+			"h-11",
+			"h-8",
+			"h-4",
+			"h-6",
+		]);
+	});
+
+	test("one bound alone is sent without the other", async () => {
+		const { user, onChange } = renderBlock();
+		await user.type(min(), "10");
+		await pause();
+		expect(onChange.mock.lastCall?.[0]).toStrictEqual({ minMinor: 1000 });
+		await user.clear(min());
+		await user.type(max(), "20");
+		await pause();
+		expect(onChange.mock.lastCall?.[0]).toStrictEqual({ maxMinor: 2000 });
+	});
+
+	test("the first and last quick ranges are open at their end", async () => {
+		const { user, onChange } = renderBlock();
+		const chips = () =>
+			within(
+				screen.getByRole("radiogroup", { name: "Quick ranges" }),
+			).getAllByRole("radio");
+		await user.click(chips()[0]!);
+		expect(onChange.mock.lastCall?.[0]).toStrictEqual({ maxMinor: 39999 });
+		await user.click(chips().at(-1)!);
+		expect(onChange.mock.lastCall?.[0]).toStrictEqual({ minMinor: 250000 });
+	});
+
+	test("the second quick range is marked when the bounds equal it", () => {
+		renderBlock({ bounds: { minMinor: 40000, maxMinor: 79999 } });
+		expect(
+			within(screen.getByRole("radiogroup", { name: "Quick ranges" }))
+				.getAllByRole("radio")
+				.map((chip) => chip.getAttribute("aria-checked")),
+		).toEqual(["false", "true", "false", "false"]);
+	});
+
+	test("a Min refused for being above Max is kept, so a higher Max commits both", async () => {
+		const { user, onChange } = renderBlock({ bounds: { maxMinor: 10000 } });
+		await user.type(min(), "500");
+		await pause();
+		expect(onChange).not.toHaveBeenCalled();
+		expect(min()).toHaveValue("500");
+		await user.clear(max());
+		await user.type(max(), "900");
+		await pause();
+		expect(onChange.mock.lastCall?.[0]).toStrictEqual({
+			minMinor: 50000,
+			maxMinor: 90000,
+		});
+	});
+
+	test("one box that does not read holds the other back", async () => {
+		const { user, onChange } = renderBlock();
+		await user.type(min(), "1.234");
+		await user.type(max(), "50");
+		await pause();
+		expect(onChange).not.toHaveBeenCalled();
+		await user.clear(min());
+		await user.type(min(), "5");
+		await user.clear(max());
+		await user.type(max(), "1.234");
+		await pause();
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	test("spaces alone are an empty box, not a wrong amount", async () => {
+		const { user, onChange } = renderBlock();
+		await user.type(min(), "  ");
+		await pause();
+		expect(min()).not.toHaveAttribute("aria-invalid");
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	test("a histogram of one bar still has its slider, named Amount", () => {
+		renderBlock({ histogram: { edges: [31500, 40000], counts: [1] } });
+		expect(bars()).toHaveLength(1);
+		expect(screen.getByRole("group", { name: "Amount" })).toContainElement(
+			low(),
+		);
+	});
+
+	test("where every bar holds one row, each is full height", () => {
+		renderBlock({ histogram: { edges: [100, 200, 300], counts: [1, 1] } });
+		expect(bars().map((bar) => bar.style.height)).toEqual(["100%", "100%"]);
+	});
+
+	test("Min and Max are the smaller size, read Any when open, and show the locale's own sign", () => {
+		renderBlock({ locale: { ...IN, currency: "USD", numberLocale: "en-CA" } });
+		for (const box of [min(), max()]) {
+			expect(box).toHaveAttribute("placeholder", "Any");
+			expect(box.parentElement).toHaveClass("h-9.5");
+			expect(box.parentElement).toHaveTextContent("US$");
+		}
+	});
+});

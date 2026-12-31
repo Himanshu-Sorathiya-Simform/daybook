@@ -330,6 +330,37 @@ describe("the plan", () => {
 });
 
 describe("the icon and color (BR-F06-48)", () => {
+	test("the calendar marks today", async () => {
+		const { user } = show({
+			goal: goalItem("vacation", { record: { targetDate: "2026-11-20" } }),
+		});
+		await user.click(dateButton());
+		expect(screen.getByRole("button", { name: /November 2, 2026/ })).toHaveClass(
+			"ring-accent",
+		);
+		await user.keyboard("{Escape}");
+	});
+
+	test("on the last month of the 30 years there is no next one", async () => {
+		const { user } = show({
+			goal: goalItem("vacation", { record: { targetDate: "2056-11-30" } }),
+		});
+		await user.click(dateButton());
+		const next = screen.getByRole("button", { name: "Next month" });
+		expect(
+			next.hasAttribute("disabled")
+				|| next.getAttribute("aria-disabled") === "true",
+		).toBe(true);
+	});
+
+	test("the name has its icon before it, and the opening amount is a small, optional box", () => {
+		show();
+		const named = box(NAME).parentElement!.parentElement!;
+		expect(named.querySelector(".size-10 svg")).not.toBeNull();
+		expect(screen.getByText("(optional)")).toBeVisible();
+		expect(box(OPENING).parentElement).toHaveClass("h-9.5");
+	});
+
 	test("the lists open on the chosen icon, and a pick stays when the name changes", async () => {
 		const posts = route(network, "post", "/api/goals", () => ok(written(), 201));
 		const { user, onClose } = show();
@@ -728,6 +759,7 @@ describe("a write that is refused (F06 sections 7 and 8)", () => {
 		expect(onClose).not.toHaveBeenCalled();
 		expect(box("Name")).toBeDisabled();
 		expect(box("Target")).toBeDisabled();
+		expect(dateButton()).toBeDisabled();
 		await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
 		expect(patches).toHaveLength(1);
 	});
@@ -813,6 +845,23 @@ describe("a conflict (BR-F06-29)", () => {
 		expect(patches[1]?.headers.get("if-match")).toContain("9");
 		// Undo then puts back what was saved, not what this form opened with.
 		expect(onSaved.mock.calls[0]?.[0]).toMatchObject({ before: { version: 9 } });
+	});
+
+	test("while Keep mine is sent its button waits", async () => {
+		let answer: (response: Response) => void = () => {};
+		const { user, table } = await meet((_request, index) =>
+			index === 0 ? conflict() : (
+				new Promise<Response>((resolve) => (answer = resolve))
+			),
+		);
+		await user.click(table.getByRole("button", { name: "Keep mine" }));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("button", { name: /Keep mine/ }),
+			).toHaveAttribute("data-pending", "true"),
+		);
+		answer(refuse(500, "internal"));
+		expect(await screen.findByRole("alert")).toBeVisible();
 	});
 
 	test("Keep mine that meets a third change shows that one", async () => {

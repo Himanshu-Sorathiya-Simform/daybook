@@ -427,3 +427,12 @@ describe("buildDashboard, the edges", () => {
 		expect(input).toEqual(copy);
 	});
 });
+
+test("a month with no Transactions has no income and no spending", () => {
+	const answer = buildDashboard(october());
+	expect(answer.incomeExpenses[0]).toEqual({
+		month: "2025-11",
+		incomeMinor: 0,
+		outMinor: 0,
+	});
+});

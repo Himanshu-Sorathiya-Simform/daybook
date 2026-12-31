@@ -16,6 +16,7 @@ import {
 
 import { Avatar } from "@/components/data/Avatar";
 import { Field } from "@/components/forms/Field";
+import { useFieldHint } from "@/hooks/useFieldHint";
 import { type CategoryKey, categoryLabel } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { lowercase } from "@/lib/text";
@@ -91,6 +92,7 @@ export function PayeeComboBox({
 	isDisabled = false,
 	className,
 }: Readonly<PayeeComboBoxProps>) {
+	const { hintId, hintProps } = useFieldHint({ hint, error });
 	// The list is given as data, so React Aria shows it as it is: the choices are already the
 	// matches (D-497), and React Aria's own filtering breaks on a list with a heading.
 	const entries: Entry[] = [];
@@ -123,6 +125,7 @@ export function PayeeComboBox({
 
 	return (
 		<AriaComboBox
+			{...hintProps}
 			allowsCustomValue
 			menuTrigger="focus"
 			inputValue={value}
@@ -138,6 +141,7 @@ export function PayeeComboBox({
 				label={label}
 				error={error}
 				hint={hint}
+				hintId={hintId}
 				counter={counter}
 			>
 				<AriaGroup

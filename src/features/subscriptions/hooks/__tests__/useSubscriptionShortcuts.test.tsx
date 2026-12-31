@@ -1,3 +1,4 @@
+import { getHotkeyManager } from "@tanstack/react-hotkeys";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -132,4 +133,24 @@ describe("useSubscriptionShortcuts (BR-F05-45, D-630)", () => {
 		expect(onAction).not.toHaveBeenCalled();
 		expect(onClear).not.toHaveBeenCalled();
 	});
+});
+
+test("each key is listed by what it does, under Subscriptions", () => {
+	setup(subscriptionItem("netflix", { status: "ending" }));
+	expect(
+		[...getHotkeyManager().registrations.state.values()].map(({ options }) => [
+			options.meta?.name,
+			options.meta?.group,
+		]),
+	).toEqual([
+		["Edit the selected Subscription", "Subscriptions"],
+		["Skip the next charge", "Subscriptions"],
+		["Pause or change the pause", "Subscriptions"],
+		["Resume or keep it going", "Subscriptions"],
+		["Cancel or change the end date", "Subscriptions"],
+		// Delete and Backspace, one entry each.
+		["Delete it", "Subscriptions"],
+		["Delete it", "Subscriptions"],
+		[expect.any(String), "Subscriptions"],
+	]);
 });

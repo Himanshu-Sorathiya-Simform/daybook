@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type { StripItem } from "../../lib/edit-plan";
 import { ChargesStrip } from "../ChargesStrip";
@@ -65,5 +65,36 @@ describe("the strip of charges around today (BR-F05-24)", () => {
 	test("an empty strip is an empty list", () => {
 		render(<ChargesStrip items={[]} />);
 		expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+	});
+});
+
+describe("its cells", () => {
+	test("a charge as it stays or goes has a dashed edge, a new one a solid edge", () => {
+		render(<ChargesStrip items={ITEMS} />);
+		const [kept, off, added] = screen.getAllByRole("listitem");
+		for (const cell of [kept, off])
+			expect(cell).toHaveClass(
+				"border-dashed",
+				"border-line-strong",
+				"text-ink-2",
+			);
+		expect(added).toHaveClass("border-line-strong", "text-ink");
+		expect(added).not.toHaveClass("border-dashed");
+	});
+
+	test("one date can hold two kinds, and one kind two dates", () => {
+		const complaints = vi.spyOn(console, "error").mockImplementation(() => {});
+		render(
+			<ChargesStrip
+				items={[
+					{ kind: "off", label: "5 Nov", amount: "₹649.00" },
+					{ kind: "new", label: "5 Nov", amount: "₹799.00" },
+					{ kind: "new", label: "5 Dec", amount: "₹799.00" },
+				]}
+			/>,
+		);
+		expect(screen.getAllByRole("listitem")).toHaveLength(3);
+		expect(complaints).not.toHaveBeenCalled();
+		complaints.mockRestore();
 	});
 });

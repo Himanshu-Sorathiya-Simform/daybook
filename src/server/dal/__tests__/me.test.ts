@@ -71,6 +71,24 @@ describe("readMe (BR-F02-25, BR-P4-11)", () => {
 		expect(readMe(golden, env, UNLOCKED).plan).toBe(NO_PLAN);
 	});
 
+	test("no plan is not Premium, has no billing and nothing ahead of it", () => {
+		expect(NO_PLAN).toEqual({
+			premium: false,
+			status: "none",
+			source: null,
+			hasBillingAccount: false,
+			interval: null,
+			price: null,
+			currentPeriodEnd: null,
+			endsAt: null,
+			scheduledInterval: null,
+			scheduledAt: null,
+			endedAt: null,
+			lapseSeenAt: null,
+			duplicate: false,
+		});
+	});
+
 	test("copies only id, email and name from the user", () => {
 		const extra = {
 			...golden,

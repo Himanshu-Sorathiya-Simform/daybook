@@ -264,7 +264,11 @@ describe("refused paths", () => {
 		["a relative path", "api/me"],
 		["the bare prefix", "/api"],
 	])("refuses %s without a request", async (_name, path) => {
-		await expect(apiFetch(path)).rejects.toThrow(TypeError);
+		await expect(apiFetch(path)).rejects.toThrow(
+			new TypeError(
+				`apiFetch calls Daybook's own /api routes only, not ${path}`,
+			),
+		);
 	});
 });
 
@@ -348,7 +352,25 @@ describe("errors (API-9)", () => {
 				envelope("validation_failed", 422, { fields: ["a"], details: "d" }),
 			),
 		);
-		expect(await failure("/api/x")).toMatchObject({ fields: {}, details: {} });
+		const error = await failure("/api/x");
+		expect(error.fields).toEqual({});
+		expect(error.details).toEqual({});
+	});
+
+	test("a message that is not text is dropped", async () => {
+		network.use(
+			http.get(url("/api/x"), () =>
+				envelope("internal", 500, { message: 12 }),
+			),
+		);
+		expect((await failure("/api/x")).message).toBe("");
+	});
+
+	test("an answered request leaves no timer behind", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		network.use(http.get(url("/api/x"), () => HttpResponse.json({ data: 1 })));
+		await apiFetch("/api/x");
+		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	test("no answer at all is a network error, with the cause kept", async () => {

@@ -12,7 +12,7 @@ import {
 } from "../../transactions/__tests__/helpers";
 import { withUser } from "../../with-user";
 import { goalLimit } from "../limit";
-import { lockGoals } from "../lock";
+import { lockGoalItem, lockGoals } from "../lock";
 import {
 	addGoal,
 	addMoney,
@@ -20,6 +20,7 @@ import {
 	COMPLETED,
 	contextWithLimit,
 	holdingGoal,
+	refusalOf,
 } from "./helpers";
 
 /** `lockGoals` (F06 section 11, BR-F06-12, BR-F03-14) through the runtime role and RLS. */
@@ -198,6 +199,53 @@ describe("the locks of a lapse (BR-F06-12, AC-F06-06)", () => {
 			state: "archived",
 			progressMinor: 0,
 		});
+	});
+});
+
+describe("lockGoalItem", () => {
+	const item = (id: string, others?: string[]) =>
+		asUser(lapsed, (tx) =>
+			lockGoalItem(tx, contextWithLimit(lapsed, null), id, others),
+		);
+
+	test("answers the Goal, and beside it only the others the request names", async () => {
+		const [m1, m14, gone] = [goals["m1"]!, goals["m14"]!, uuidV7At(new Date())];
+		const { result: alone } = await item(m14);
+		expect(alone.goal).toMatchObject({ id: m14, name: "Month 14" });
+		expect([...alone.goals.keys()]).toEqual([m14]);
+		// One that is missing is left out, for the caller to judge.
+		const { result: both } = await item(m14, [m1, gone]);
+		expect(both.goal.id).toBe(m14);
+		expect([...both.goals.keys()].sort()).toEqual([m1, m14].sort());
+		expect(both.goals.get(m1)).toMatchObject({ id: m1, name: "Month 1" });
+	});
+
+	test("is 404 for a Goal the user does not have, whatever the others are", async () => {
+		for (const id of [uuidV7At(new Date()), golden.goal("vacation")]) {
+			expect(await refusalOf(item(id, [goals["m1"]!]))).toMatchObject({
+				code: "not_found",
+				message: "This Goal was deleted on another device.",
+			});
+		}
+	});
+
+	test("waits for a writer of any Goal it names, and shows what that one left", async () => {
+		const user = await createUser(owner, "goal-lock-item");
+		users.push(user);
+		const { id } = await addGoal(owner, user);
+		const { id: other } = await addGoal(owner, user);
+		const ctx = contextWithLimit(user, null);
+		const { goals: read } = await holdingGoal(
+			owner,
+			user,
+			other,
+			(holder) =>
+				holder.query("UPDATE app.goals SET name = 'Renamed' WHERE id = $1", [
+					other,
+				]),
+			() => withUser(ctx, "write", (tx) => lockGoalItem(tx, ctx, id, [other])),
+		);
+		expect(read.get(other)?.name).toBe("Renamed");
 	});
 });
 

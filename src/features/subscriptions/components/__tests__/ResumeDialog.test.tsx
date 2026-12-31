@@ -4,7 +4,13 @@ import { delay } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/components/app/__tests__/helpers";
-import { ok, refuse, route, testNetwork } from "../../hooks/__tests__/helpers";
+import {
+	offline,
+	ok,
+	refuse,
+	route,
+	testNetwork,
+} from "../../hooks/__tests__/helpers";
 import {
 	charge,
 	listPage,
@@ -17,6 +23,7 @@ import type { SubscriptionItem } from "../../lib/types";
 import { ResumeDialog, type ResumeDialogProps } from "../ResumeDialog";
 import {
 	conflictTests,
+	heldSave,
 	offlineAndClosingTests,
 	type WriteDialogHarness,
 } from "./writeDialogSuites";
@@ -418,3 +425,152 @@ describe("a refused Resume keeps the dialog open (section 8)", () => {
 });
 
 offlineAndClosingTests(HARNESS);
+
+describe("small parts of Resume", () => {
+	const openPrice = async (user: ReturnType<typeof userEvent.setup>) => {
+		await user.click(button("Change the price too"));
+		return screen.getByRole("textbox", { name: "New amount" });
+	};
+
+	test("Change the price too is a small quiet button", async () => {
+		setup();
+		expect(button("Change the price too")).toHaveClass("h-8");
+		expect(button("Change the price too")).toHaveClass(
+			"not-aria-disabled:hover:border-line-strong",
+		);
+		await ready();
+	});
+
+	test("leaving an amount that cannot be read keeps what was typed", async () => {
+		const { user } = setup();
+		const box = await openPrice(user);
+		await user.clear(box);
+		await user.type(box, "abc");
+		await user.tab();
+		expect(box).toHaveValue("abc");
+	});
+
+	test("no message shows before the first press, and it goes once the amount is right", async () => {
+		const { user } = setup();
+		await ready();
+		const box = await openPrice(user);
+		await user.clear(box);
+		await user.tab();
+		expect(screen.queryByText("Enter an amount.")).toBeNull();
+		await user.click(button("Resume Netflix"));
+		await screen.findByText("Enter an amount.");
+		await user.type(box, "799");
+		await waitFor(() =>
+			expect(screen.queryByText("Enter an amount.")).toBeNull(),
+		);
+	});
+
+	test("a refused amount gets the focus, and typing clears its message", async () => {
+		route(network, "patch", PATCH, () =>
+			refuse(422, "validation_failed", {
+				message: "m",
+				fields: { amountMinor: "Too large." },
+			}),
+		);
+		const { user } = setup();
+		await ready();
+		const box = await openPrice(user);
+		await user.click(button("Resume Netflix"));
+		await screen.findByText("Too large.");
+		await waitFor(() => expect(box).toHaveFocus());
+		await user.type(box, "1");
+		expect(screen.queryByText("Too large.")).toBeNull();
+	});
+
+	test("the choices, the price button and the amount rest while it saves", async () => {
+		const { held, release } = heldSave();
+		route(network, "patch", PATCH, async () => {
+			await held;
+			return ok(SAVED());
+		});
+		const first = setup();
+		await ready();
+		await first.user.click(button("Resume Netflix"));
+		await waitFor(() =>
+			expect(button("Change the price too")).toHaveAttribute(
+				"aria-disabled",
+				"true",
+			),
+		);
+		for (const each of screen.getAllByRole("radio")) expect(each).toBeDisabled();
+		release();
+		await waitFor(() => expect(first.onClose).toHaveBeenCalled());
+	});
+
+	test("New amount rests while it saves", async () => {
+		const { held, release } = heldSave();
+		route(network, "patch", PATCH, async () => {
+			await held;
+			return ok(SAVED());
+		});
+		const { user, onClose } = setup();
+		await ready();
+		const box = await openPrice(user);
+		await user.click(button("Resume Netflix"));
+		await waitFor(() => expect(box).toBeDisabled());
+		release();
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+	});
+
+	test("charges that wait for a connection say they could not be loaded", async () => {
+		const online = offline();
+		setup();
+		expect(
+			await screen.findByText("Charges could not be loaded."),
+		).toBeVisible();
+		online();
+	});
+
+	test("Retry reads the charges again", async () => {
+		const { user } = setup(ENDED, "fail");
+		await screen.findByText("Charges could not be loaded.");
+		route(network, "get", "/api/transactions", () => ok(listPage(SEPT)));
+		await user.click(button("Retry"));
+		await ready();
+		expect(screen.queryByText("Charges could not be loaded.")).toBeNull();
+	});
+
+	test("a closed dialog shows nothing", () => {
+		setup(ENDED, SEPT, { isOpen: false });
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("while its charges are out, and while it saves", () => {
+	test("charges still on their way do not read as failed", async () => {
+		setup();
+		expect(screen.queryByText("Charges could not be loaded.")).toBeNull();
+		await ready();
+	});
+
+	test("Not now rests while it saves", async () => {
+		const { held, release } = heldSave();
+		route(network, "patch", PATCH, async () => {
+			await held;
+			return ok(SAVED());
+		});
+		const { user, onClose } = setup();
+		await ready();
+		await user.click(button("Resume Netflix"));
+		await waitFor(() =>
+			expect(button("Not now")).toHaveAttribute("aria-disabled", "true"),
+		);
+		release();
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+	});
+
+	test("the new amount is the field amount, with the sign of the user's format", async () => {
+		const { user } = setup(ENDED, SEPT, {
+			locale: { ...IN, currency: "USD", numberLocale: "en-CA" },
+		});
+		await user.click(button("Change the price too"));
+		const box = screen.getByRole("textbox", { name: "New amount" });
+		expect(box).toHaveAttribute("name", "amount");
+		expect(screen.getByText("US$")).toBeVisible();
+	});
+});

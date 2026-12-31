@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
 import type { BudgetMonthAnswer } from "../../lib/types";
@@ -81,5 +82,109 @@ describe("the month's view (BR-F04-14, BR-F04-18, D-570)", () => {
 		expect(list()).toBeNull();
 		expect(table()).toBeNull();
 		expect(view.container).toBeEmptyDOMElement();
+	});
+});
+
+describe("what it hands to the list and the table", () => {
+	const row = (key: string) =>
+		document.querySelector<HTMLElement>(
+			`[role="row"][data-key="${key}"]`,
+		) as HTMLElement;
+	const ONE_BUDGET: BudgetMonthAnswer = {
+		...NOTHING,
+		budgets: OCTOBER.budgets.slice(0, 1),
+	};
+	const views = [["list"], ["table"]] as const;
+
+	test("one Budget is enough for the table", () => {
+		setup({ view: "table", shown: ONE_BUDGET });
+		expect(table()).toBeVisible();
+	});
+
+	test("one Not budgeted category, or one Not active, is enough for the list", () => {
+		const { unmount } = setup({
+			shown: { ...NOTHING, unbudgeted: OCTOBER.unbudgeted.slice(0, 1) },
+		});
+		expect(list()).toBeVisible();
+		unmount();
+		setup({
+			shown: {
+				...NOTHING,
+				inactive: monthAnswer("2026-09").inactive.slice(0, 1),
+			},
+		});
+		expect(screen.getByText("Not active this month · 1")).toBeVisible();
+	});
+
+	test.each(views)(
+		"the %s shows the selection, and a press selects",
+		async (view) => {
+			const onSelect = vi.fn();
+			setup({ view, selected: "food", onSelect });
+			expect(row("budget:food")).toHaveAttribute("aria-selected", "true");
+			await userEvent.click(row("budget:shopping"));
+			expect(onSelect).toHaveBeenCalledExactlyOnceWith("shopping");
+		},
+	);
+
+	test.each(views)(
+		"the %s filters by state, and Show all clears it",
+		async (view) => {
+			const onFilterChange = vi.fn();
+			setup({ view, filter: "over", onFilterChange });
+			expect(row("budget:shopping")).toBeNull();
+			await userEvent.click(screen.getByRole("button", { name: "Show all" }));
+			expect(onFilterChange).toHaveBeenCalledExactlyOnceWith(null);
+		},
+	);
+
+	test.each(views)("the %s moves focus only, in the focus mode", async (view) => {
+		const onSelect = vi.fn();
+		setup({ view, arrows: "focus", onSelect });
+		await userEvent.keyboard("{ArrowDown}");
+		expect(row("budget:entertainment")).toHaveFocus();
+		expect(onSelect).not.toHaveBeenCalled();
+	});
+
+	test("the table shows the page's sort and reports a new one", async () => {
+		const onSortingChange = vi.fn();
+		setup({
+			view: "table",
+			sorting: [{ id: "spentMinor", desc: true }],
+			onSortingChange,
+		});
+		expect(screen.getByRole("columnheader", { name: "Spent" })).toHaveAttribute(
+			"aria-sort",
+			"descending",
+		);
+		await userEvent.click(screen.getByRole("columnheader", { name: "Limit" }));
+		expect(onSortingChange).toHaveBeenCalledOnce();
+	});
+
+	test("the list marks today, and its buttons answer with their category", async () => {
+		const onAdd = vi.fn();
+		const onChangeLimit = vi.fn();
+		const onDelete = vi.fn();
+		setup({
+			shown: monthAnswer("2026-09"),
+			todayShare: 0.5,
+			onAdd,
+			onChangeLimit,
+			onDelete,
+		});
+		expect(
+			row("budget:food").querySelector('[data-part="today"]'),
+		).not.toBeNull();
+		const press = (key: string, name: string) =>
+			userEvent.click(within(row(key)).getByRole("button", { name }));
+		await press("unbudgeted:health", "Add a Budget");
+		expect(onAdd).toHaveBeenCalledExactlyOnceWith("health");
+		await press("unbudgeted:transportation", "Change limit");
+		expect(onChangeLimit).toHaveBeenCalledExactlyOnceWith("transportation");
+		await userEvent.click(
+			screen.getByRole("button", { name: "Not active this month · 1" }),
+		);
+		await press("inactive:transportation", "Delete");
+		expect(onDelete).toHaveBeenCalledExactlyOnceWith("transportation");
 	});
 });

@@ -185,7 +185,9 @@ describe("fetchEveryPage (BR-F05-48, D-617)", () => {
 				return ok(listPage([charge()], "same"));
 			}),
 		);
-		await expect(run()).rejects.toThrow(RangeError);
+		await expect(run()).rejects.toThrow(
+			new RangeError("A list's cursors went in a circle."),
+		);
 		// The first page, then the page "same" led to, whose own next cursor repeated it.
 		expect(cursors).toEqual([null, "same"]);
 	});
@@ -198,8 +200,14 @@ describe("fetchEveryPage (BR-F05-48, D-617)", () => {
 				ok(listPage([charge()], answers[at++]!)),
 			),
 		);
-		await expect(run()).rejects.toThrow(RangeError);
+		await expect(run()).rejects.toThrow(
+			new RangeError("A list's cursors went in a circle."),
+		);
 		expect(at).toBe(3);
+	});
+
+	test("a walk follows at most 50 pages", () => {
+		expect(MAX_PAGES).toBe(50);
 	});
 
 	test("a walk longer than the page limit throws", async () => {
@@ -207,7 +215,9 @@ describe("fetchEveryPage (BR-F05-48, D-617)", () => {
 		network.use(
 			http.get(url("/api/pages"), () => ok(listPage([], `cursor-${n++}`))),
 		);
-		await expect(run()).rejects.toThrow(RangeError);
+		await expect(run()).rejects.toThrow(
+			new RangeError("A list ran past 50 pages."),
+		);
 		expect(n).toBe(MAX_PAGES);
 	});
 

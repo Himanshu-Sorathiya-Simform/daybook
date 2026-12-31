@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
+import { giveBox } from "../../__tests__/box";
 import { UserMenu, type UserMenuProps } from "../UserMenu";
 
 function renderMenu(props: Partial<UserMenuProps> = {}) {
@@ -188,5 +189,47 @@ describe("UserMenu (D-504)", () => {
 		await user.click(item);
 		await user.keyboard("{Enter}");
 		expect(onLogout).not.toHaveBeenCalled();
+	});
+
+	test("sits 6px under the button and lines up with its right edge", async () => {
+		const user = userEvent.setup();
+		const { trigger } = renderMenu();
+		giveBox(trigger);
+		await user.click(trigger);
+		const menu = await screen.findByRole("menu");
+		expect(menu.parentElement).toHaveStyle({ left: "600px", top: "138px" });
+	});
+
+	test("has Keyboard shortcuts before Log out when it can open them (D-676)", async () => {
+		const onShortcuts = vi.fn();
+		const { user, menu, onLogout } = await open({ onShortcuts });
+		expect(
+			within(menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["Keyboard shortcuts", "Log out"]);
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Keyboard shortcuts" }),
+		);
+		expect(onShortcuts).toHaveBeenCalledOnce();
+		expect(onLogout).not.toHaveBeenCalled();
+		expect(screen.queryByRole("menu")).toBeNull();
+	});
+
+	test("typing a letter jumps to the item that starts with it", async () => {
+		const { user, menu, trigger } = await open({ onShortcuts: vi.fn() });
+		await user.keyboard("l");
+		expect(
+			within(menu).getByRole("menuitem", { name: "Log out" }),
+		).toHaveFocus();
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(trigger).toHaveFocus());
+		// Up opens the menu on its last item.
+		await user.keyboard("{ArrowUp}");
+		await screen.findByRole("menu");
+		await user.keyboard("k");
+		expect(
+			screen.getByRole("menuitem", { name: "Keyboard shortcuts" }),
+		).toHaveFocus();
 	});
 });

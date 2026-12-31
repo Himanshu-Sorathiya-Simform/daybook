@@ -128,9 +128,9 @@ describe("Complete (BR-F06-28)", () => {
 		expect(dialog()).toHaveTextContent(
 			"₹30,000.00 of ₹30,000.00 Started 1 Sept 2026",
 		);
-		expect(
-			dialog().querySelector<HTMLElement>('[data-part="fill"]')!.style.width,
-		).toBe("100%");
+		const fill = dialog().querySelector<HTMLElement>('[data-part="fill"]')!;
+		expect(fill.style.width).toBe("100%");
+		expect(fill.style.background).toBe("var(--goal-teal)");
 		expect(
 			screen.getByRole("radiogroup", {
 				name: "What happens to the ₹30,000.00?",
@@ -451,9 +451,13 @@ describe("Archive (BR-F06-28)", () => {
 			await asked;
 			return refuse(500, "internal");
 		});
-		const { user } = show("archived");
+		const { user, onClose } = show("archived");
 		await user.click(saveButton());
 		await waitFor(() => expect(choice(LEAVE)).toBeDisabled());
+		expect(saveButton()).toHaveAttribute("data-pending", "true");
+		expect(button("Keep Vacation")).toHaveAttribute("aria-disabled", "true");
+		await user.keyboard("{Escape}");
+		expect(onClose).not.toHaveBeenCalled();
 		answer();
 		await screen.findByRole("alert");
 		expect(choice(LEAVE)).toBeEnabled();
@@ -628,6 +632,26 @@ describe("when the page or the server moved on", () => {
 		expect(onSaved.mock.calls[0]?.[0]).toMatchObject({
 			before: { name: "Japan" },
 		});
+	});
+
+	test("while Keep mine is sent its button waits", async () => {
+		let answer: (response: Response) => void = () => {};
+		const renamed = goalItem("vacation", {
+			record: { name: "Japan", version: 9 },
+		});
+		patching((_seen, index) =>
+			index === 0 ?
+				stale(renamed)()
+			:	new Promise<Response>((resolve) => (answer = resolve)),
+		);
+		const { user } = show("archived");
+		await user.click(saveButton());
+		await user.click(await screen.findByRole("button", { name: "Keep mine" }));
+		await waitFor(() =>
+			expect(button(/Keep mine/)).toHaveAttribute("data-pending", "true"),
+		);
+		answer(refuse(500, "internal"));
+		expect(await screen.findByRole("alert")).toBeVisible();
 	});
 
 	test("Keep theirs closes both and saves nothing", async () => {

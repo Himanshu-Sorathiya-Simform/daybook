@@ -200,6 +200,10 @@ describe("the message under each box", () => {
 		expect(addMessages(values(), NOW, f)).toEqual({});
 	});
 
+	test("a box that is fine has no message at all, not an empty one", () => {
+		expect(addMessages(values(), NOW, f)).toStrictEqual({});
+	});
+
 	test("the amount, in F03's words", () => {
 		expect(addMessages(values({ amount: "" }), NOW, f)).toEqual({
 			amount: "Enter an amount.",

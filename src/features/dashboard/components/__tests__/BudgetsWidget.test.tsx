@@ -199,3 +199,20 @@ describe("a month without Budgets (BR-F08-09, AC-F08-32)", () => {
 		expect(screen.getByText("No Budgets for October 2026.")).toBeVisible();
 	});
 });
+
+test("with no Budgets the line starts at the left, as the rows do", () => {
+	show(noBudgets());
+	expect(screen.getByText(/^No Budgets/i).parentElement).toHaveClass(
+		"items-start",
+		"text-left",
+	);
+});
+
+test("each bar is filled to its own share of the limit", () => {
+	const { container } = show();
+	const widths = [
+		...container.querySelectorAll<HTMLElement>("[data-part='fill']"),
+	].map((fill) => fill.style.width);
+	expect(widths).toHaveLength(4);
+	expect(new Set(widths).size).toBeGreaterThan(1);
+});

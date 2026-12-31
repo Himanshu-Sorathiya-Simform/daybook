@@ -58,6 +58,55 @@ describe("API events (STATE-4)", () => {
 		expect(await screen.findByText("expired")).toBeInTheDocument();
 	});
 
+	test("unauthenticated only shows the banner: it opens no page and asks for no user", async () => {
+		const calls = meAnswers("u1");
+		window.history.replaceState(null, "", "/transactions");
+		const { navigate } = renderInApp(
+			<>
+				<MeUser />
+				<SessionState />
+			</>,
+		);
+		await screen.findByText("user u1");
+		act(() => emitApiEvent({ type: "unauthenticated" }));
+		await screen.findByText("expired");
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(navigate).not.toHaveBeenCalled();
+		expect(calls()).toBe(1);
+	});
+
+	test("profile_required asks for no user again", async () => {
+		const calls = meAnswers("u1");
+		renderInApp(<MeUser />);
+		await screen.findByText("user u1");
+		act(() => emitApiEvent({ type: "profile_required" }));
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(calls()).toBe(1);
+	});
+
+	test("a part that finds the session gone itself marks it expired", async () => {
+		function Finder() {
+			const { markExpired } = useAppSession();
+			return (
+				<button
+					type="button"
+					onClick={markExpired}
+				>
+					Find
+				</button>
+			);
+		}
+		renderInApp(
+			<>
+				<Finder />
+				<SessionState />
+			</>,
+		);
+		expect(screen.getByText("live")).toBeInTheDocument();
+		act(() => screen.getByRole("button", { name: "Find" }).click());
+		expect(screen.getByText("expired")).toBeInTheDocument();
+	});
+
 	// BR-F02-01
 	test("profile_required opens /onboarding", () => {
 		window.history.replaceState(null, "", "/transactions");

@@ -245,3 +245,19 @@ describe("layout", () => {
 		).toBeVisible();
 	});
 });
+
+describe("its looks", () => {
+	test("Retry is a small outlined button", () => {
+		renderTotals({ summary: undefined, isError: true });
+		expect(screen.getByRole("button", { name: "Retry" })).toHaveClass(
+			"h-8",
+			"border-line-strong",
+		);
+	});
+
+	test("every figure is in the figure size", () => {
+		renderTotals();
+		for (const term of screen.getAllByRole("term"))
+			expect(term.nextElementSibling).toHaveClass("text-figure", "text-ink");
+	});
+});

@@ -83,6 +83,15 @@ describe("numberSigns (BR-F03-04)", () => {
 		});
 	});
 
+	test("asks Intl once for a locale and a currency, however often it is read", () => {
+		const parts = vi.spyOn(Intl.NumberFormat.prototype, "formatToParts");
+		const first = numberSigns("en-NZ-u-nu-latn", "GBP");
+		const asked = parts.mock.calls.length;
+		expect(asked).toBeGreaterThan(0);
+		expect(numberSigns("en-NZ-u-nu-latn", "GBP")).toEqual(first);
+		expect(parts).toHaveBeenCalledTimes(asked);
+	});
+
 	test("depends on the locale, not the currency", () => {
 		expect(numberSigns(DE, "INR")).toEqual(numberSigns(DE, "EUR"));
 		expect(numberSigns(IN, "EUR").indian).toBe(true);
@@ -155,6 +164,16 @@ describe("parseAmount", () => {
 				expect(ok(`1${apostrophe}234.50`, CH, "EUR")).toEqual({
 					ok: true,
 					minor: 123450,
+				});
+			},
+		);
+
+		test.each(["1'2", "1’2", "1’23.50"])(
+			"refuses a Swiss group of the wrong size, %j",
+			(typed) => {
+				expect(ok(typed, CH, "EUR")).toEqual({
+					ok: false,
+					error: "not_a_number",
 				});
 			},
 		);
@@ -310,6 +329,11 @@ describe("parseAmount", () => {
 				error: "not_a_number",
 			});
 		});
+	});
+
+	test("the first character that does not belong decides the message", () => {
+		expect(ok("1.2x", FR, "EUR")).toEqual({ ok: false, error: "wrong_decimal" });
+		expect(ok("1x2.5", FR, "EUR")).toEqual({ ok: false, error: "not_a_number" });
 	});
 
 	describe("empty, zero and the largest amount", () => {

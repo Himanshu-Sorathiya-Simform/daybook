@@ -108,3 +108,11 @@ describe("ChargeChip (BR-F05-38)", () => {
 		expect(screen.getByRole("button")).toHaveClass("mt-3");
 	});
 });
+
+test("what it shows is not read beside its name", () => {
+	setup();
+	expect(screen.getByText("Netflix").parentElement).toHaveAttribute(
+		"aria-hidden",
+		"true",
+	);
+});

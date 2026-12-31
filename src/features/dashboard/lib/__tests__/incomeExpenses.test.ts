@@ -207,3 +207,38 @@ describe("other formats", () => {
 		expect(view.rows.at(-1)?.cells[0]).toBe("￥8,500,000");
 	});
 });
+
+describe("how the chart is drawn", () => {
+	const option = incomeExpensesView(dashboardAnswer(), IN).option;
+
+	test("close to its edges, over the months, with no value axis", () => {
+		expect(option).toMatchObject({
+			grid: { left: 4, right: 4, top: 8, bottom: 24 },
+			xAxis: [
+				{ type: "category", axisLabel: { show: false } },
+				{
+					type: "category",
+					position: "bottom",
+					axisLine: { show: false },
+					axisLabel: { interval: 0 },
+				},
+			],
+			yAxis: { type: "value", show: false, splitLine: { show: false } },
+		});
+	});
+
+	test("the tooltip is for a month, shaded behind both of its bars", () => {
+		expect(option).toMatchObject({
+			tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+		});
+	});
+
+	test("both bars stand on zero, rounded on top, and can be pressed", () => {
+		const bar = {
+			xAxisIndex: 0,
+			itemStyle: { borderRadius: [3, 3, 0, 0] },
+			cursor: "pointer",
+		};
+		expect(option).toMatchObject({ series: [bar, bar] });
+	});
+});
