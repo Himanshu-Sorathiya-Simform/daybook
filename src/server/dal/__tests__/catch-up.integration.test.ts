@@ -17,6 +17,7 @@ import {
 	PRIVATE_ROWS,
 } from "../../db/__tests__/private-rows";
 import { parseOwnerEnv, serverEnv } from "../../env";
+import { Timing } from "../../api/timing";
 import { DAILY_PASS_STEPS, runDailyPassIfDue } from "../../system/daily-pass";
 import {
 	CATCH_UP_STEPS,
@@ -269,6 +270,38 @@ describe("runCatchUpIfDue", () => {
 		await runCatchUpIfDue({ id: user.id, email: "x", name: "x" }, now);
 		expect(runsFor(user.id)).toHaveLength(0);
 		expect(catchUpDone(user.id, now)).toBe(false);
+	});
+
+	test("with nothing due, or no profile, nothing fails and nothing is logged", async () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			for (const lastCatchUpOn of ["2026-11-02", null]) {
+				const { id } = await newUser(lastCatchUpOn);
+				await runCatchUpIfDue({ id, email: "x", name: "x" }, new Date());
+				expect(runsFor(id)).toHaveLength(0);
+			}
+			expect(error).not.toHaveBeenCalled();
+		} finally {
+			error.mockRestore();
+		}
+	});
+
+	test("its queries count toward the request's database time", async () => {
+		const { id } = await newUser();
+		const timing = new Timing();
+		await runCatchUpIfDue({ id, email: "x", name: "x" }, new Date(), { timing });
+		expect(runsFor(id)).toHaveLength(1);
+		expect(timing.db).toBeGreaterThan(0);
+	});
+
+	test("clearCatchUpNote forgets that user alone", async () => {
+		const [first, second] = [await newUser(), await newUser()];
+		const now = new Date(GOLDEN_NOW);
+		for (const { id } of [first, second])
+			await runCatchUpIfDue({ id, email: "x", name: "x" }, now);
+		clearCatchUpNote(first.id);
+		expect(catchUpDone(first.id, now)).toBe(false);
+		expect(catchUpDone(second.id, now)).toBe(true);
 	});
 
 	test("notes the database's answer after a run", async () => {

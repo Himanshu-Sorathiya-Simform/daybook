@@ -522,6 +522,30 @@ describe("the profile lock (BR-F04-22, D-213)", () => {
 		}
 	});
 
+	test("a repeated create answers its Budget at once while a change holds it", async () => {
+		const holder = new Client({
+			connectionString: parseOwnerEnv(process.env).DATABASE_URL_OWNER,
+		});
+		await holder.connect();
+		try {
+			await holder.query("BEGIN");
+			await holder.query(
+				"SELECT 1 FROM app.budgets WHERE id = $1 FOR UPDATE",
+				[ids["food"]],
+			);
+			const { result } = await create(budgetBody({ id: ids["food"] }), {
+				before: (tx) => tx.execute(sql`SET LOCAL lock_timeout = '2s'`),
+			});
+			expect(result).toMatchObject({
+				created: false,
+				budget: { id: ids["food"], category: "food" },
+			});
+		} finally {
+			await holder.query("ROLLBACK").catch(() => {});
+			await holder.end();
+		}
+	});
+
 	test("without a profile, the create is 403 profile_required", async () => {
 		expect(
 			await refusal(create(budgetBody(), { ctx: goldenContext(noProfile) })),

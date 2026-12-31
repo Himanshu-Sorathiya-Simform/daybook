@@ -271,6 +271,13 @@ describe("when the breach check cannot answer (D-188)", () => {
 		},
 	);
 
+	test("a check with no answer has no status to log", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		network.use(failingRange);
+		await applyRules("/sign-up/email", SIGN_UP);
+		expect(warn.mock.calls[0]?.[1]).toStrictEqual({ reason: "network" });
+	});
+
 	test("a clean or breached answer logs nothing", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		await applyRules("/sign-up/email", SIGN_UP);
@@ -281,6 +288,12 @@ describe("when the breach check cannot answer (D-188)", () => {
 });
 
 describe("sign-in (BR-F01-01)", () => {
+	test("a body without an email gets none", async () => {
+		expect(
+			await bodyAfter("/sign-in/email", { password: PASSWORD }),
+		).toStrictEqual({ password: PASSWORD });
+	});
+
 	test("trims and lowercases the email", async () => {
 		const body = await bodyAfter("/sign-in/email", {
 			email: "\tAsha@Example.COM ",

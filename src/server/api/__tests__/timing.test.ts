@@ -5,7 +5,14 @@ import { Timing, timeQueries } from "../timing";
 
 afterEach(() => {
 	vi.useRealTimers();
+	vi.restoreAllMocks();
 });
+
+/** `performance.now()` answers `times` in turn. */
+function clock(...times: number[]) {
+	const now = vi.spyOn(performance, "now");
+	for (const time of times) now.mockReturnValueOnce(time);
+}
 
 describe("Timing", () => {
 	test("starts with no database time", () => {
@@ -18,6 +25,11 @@ describe("Timing", () => {
 		timing.addDb(2.4);
 		expect(timing.db).toBeCloseTo(3.8);
 		expect(timing.header()).toMatch(/^db;dur=4, /);
+	});
+
+	test("app time is the whole milliseconds since creation, rounded", () => {
+		clock(1000, 1010.6);
+		expect(new Timing().header()).toBe("db;dur=0, app;dur=11");
 	});
 
 	test("measures app time from creation", async () => {
@@ -84,7 +96,19 @@ describe("timeQueries", () => {
 		const client = { query: () => "sync" } as unknown as PoolClient;
 		const timing = new Timing();
 		timeQueries(client, timing);
+		clock(500, 507);
 		expect(client.query("x")).toBe("sync");
-		expect(timing.db).toBeGreaterThanOrEqual(0);
+		expect(timing.db).toBe(7);
+	});
+
+	test("a query's time is from its start to its answer", async () => {
+		const client = {
+			query: () => Promise.resolve({ rows: [] }),
+		} as unknown as PoolClient;
+		const timing = new Timing();
+		timeQueries(client, timing);
+		clock(500, 509);
+		await client.query("SELECT 1");
+		expect(timing.db).toBe(9);
 	});
 });

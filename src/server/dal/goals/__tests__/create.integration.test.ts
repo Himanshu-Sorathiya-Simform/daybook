@@ -415,6 +415,22 @@ describe("the same id again", () => {
 		});
 	});
 
+	test("without an opening amount answers the Goal and no Transaction, both times", async () => {
+		const input = body();
+		const ctx = contextWithLimit(golden.userId, 3);
+		const { result } = await asUser(golden.userId, async (tx) => [
+			await createGoal(tx, ctx, input),
+			await createGoal(tx, ctx, input),
+		]);
+		expect(result).toMatchObject([
+			{ created: true, written: { goal: { id: input.id }, transactions: [] } },
+			{
+				created: false,
+				written: { goal: { id: input.id }, transactions: [] },
+			},
+		]);
+	});
+
 	test("answers the Goal as it is, whatever the body, the limit and the currency now say", async () => {
 		const id = golden.goal("vacation");
 		const { created, written } = await create(

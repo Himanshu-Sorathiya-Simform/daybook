@@ -1,13 +1,16 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
+import type { ApiError } from "../../../api/errors";
 import {
 	CLOCK_SLACK_MS,
 	entryWindow,
 	inWindow,
 	pastSlack,
+	requireEntryDates,
 	WINDOW_DAYS,
 } from "../dates";
+import { goldenContext, uuidV7At } from "./helpers";
 
 describe("pastSlack (TIME-7, BR-F03-09, BR-P2-20)", () => {
 	const now = "2026-11-02T06:30:00.000Z";
@@ -206,5 +209,53 @@ describe("pastSlack, on input that is not an instant", () => {
 	test("takes a Date and a string alike", () => {
 		expect(pastSlack(new Date("2026-11-02T06:35:00.001Z"), now)).toBe(true);
 		expect(pastSlack("2026-11-02T06:35:00.001Z", new Date(now))).toBe(true);
+	});
+});
+
+describe("requireEntryDates names each field where it sits in the body", () => {
+	const NOW = "2026-11-02T06:30:00.000Z";
+	const AHEAD = "2026-11-02T06:36:00.000Z";
+	/** What is refused, with one entry changed. */
+	const refused = (
+		changed: Partial<Parameters<typeof requireEntryDates>[1]>,
+		at?: string,
+	) => {
+		try {
+			requireEntryDates(
+				goldenContext("u"),
+				{
+					ids: { id: uuidV7At(NOW) },
+					occurredAt: NOW,
+					occurredOn: "2026-11-02",
+					createdAt: NOW,
+					...changed,
+				},
+				at,
+			);
+		} catch (error) {
+			const { code, fields } = error as ApiError;
+			return [code, Object.keys(fields ?? {})];
+		}
+		return null;
+	};
+
+	test("nothing is refused at the request clock", () => {
+		expect(refused({})).toBeNull();
+		expect(refused({}, "opening.")).toBeNull();
+	});
+
+	test.each([
+		["an id", { ids: { id: uuidV7At(AHEAD) } }, "validation_failed", "id"],
+		["occurredAt", { occurredAt: AHEAD }, "validation_failed", "occurredAt"],
+		["createdAt", { createdAt: AHEAD }, "date_out_of_window", "createdAt"],
+		[
+			"occurredOn",
+			{ occurredOn: "2026-11-03" },
+			"date_out_of_window",
+			"occurredOn",
+		],
+	])("%s too late, alone and under opening.", (_name, changed, code, field) => {
+		expect(refused(changed)).toEqual([code, [field]]);
+		expect(refused(changed, "opening.")).toEqual([code, [`opening.${field}`]]);
 	});
 });

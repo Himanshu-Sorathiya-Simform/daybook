@@ -265,7 +265,39 @@ describe("databaseErrorOf", () => {
 	});
 });
 
+describe("how deep databaseErrorOf looks", () => {
+	/** `db` as the cause of `depth` errors, one inside the next. */
+	const wrapped = (db: Error, depth: number) =>
+		Array.from({ length: depth }).reduce<Error>(
+			(cause) => new Error("wrapper", { cause }),
+			db,
+		);
+
+	test("a Postgres error under four others is found, and under five it is not", () => {
+		const db = dbError({ code: "23505" });
+		expect(databaseErrorOf(wrapped(db, 4))).toBe(db);
+		expect(databaseErrorOf(wrapped(db, 5))).toBeNull();
+	});
+});
+
 describe("describeDatabaseError", () => {
+	test("says unknown without a SQLSTATE, and leaves out what the error does not name", () => {
+		expect(describeDatabaseError(dbError({}))).toStrictEqual({
+			sqlstate: "unknown",
+		});
+		expect(describeDatabaseError(dbError({ code: "23502" }))).toStrictEqual({
+			sqlstate: "23502",
+		});
+	});
+
+	test("names a column for a NOT NULL violation only", () => {
+		expect(
+			describeDatabaseError(
+				dbError({ code: "22001", table: "profile", column: "country" }),
+			),
+		).toStrictEqual({ sqlstate: "22001", table: "profile" });
+	});
+
 	test("names the SQLSTATE, table and constraint, and nothing that holds data", () => {
 		const described = describeDatabaseError(
 			dbError({
@@ -406,6 +438,19 @@ describe("toApiError (BR-P2-24)", () => {
 				dbError({ code: "23505", schema: "app", constraint: "mystery_key" }),
 			).fields,
 		).toEqual({});
+	});
+
+	test("maps a unique violation that names no constraint to no fields", () => {
+		for (const constraint of [undefined, "undefined", "null"])
+			expect(
+				toApiError(
+					dbError({
+						code: "23505",
+						schema: "app",
+						...(constraint === undefined ? {} : { constraint }),
+					}),
+				).fields,
+			).toEqual({});
 	});
 
 	test("matches a constraint within its own schema only", () => {

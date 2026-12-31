@@ -659,6 +659,38 @@ describe("versions and refusals (BR-F04-23, BR-P2-21)", () => {
 			await holder.end();
 		}
 	});
+
+	// BR-P2-21: the row is locked before its version is read, so a change in flight is waited
+	// for and then answered as a conflict.
+	test("waits for another change of the same Budget, then is 409 with it", async () => {
+		const id = ids["food"] as string;
+		const holder = new Client({
+			connectionString: parseOwnerEnv(process.env).DATABASE_URL_OWNER,
+		});
+		await holder.connect();
+		try {
+			await holder.query("BEGIN");
+			await holder.query(
+				"UPDATE app.budgets SET version = version + 1 WHERE id = $1",
+				[id],
+			);
+			const answer = refusal(
+				edit("food", { from: "2026-12", limitMinor: 1, currency: "INR" }),
+			);
+			await waitForWaiterOn(owner, await transactionIdOf(holder));
+			await holder.query("COMMIT");
+			expect(await answer).toMatchObject({
+				code: "version_conflict",
+				details: { current: { id, version: 3, schedule: FOOD } },
+			});
+		} finally {
+			await holder.query("ROLLBACK").catch(() => {});
+			await holder.end();
+			await owner.query("UPDATE app.budgets SET version = 2 WHERE id = $1", [
+				id,
+			]);
+		}
+	});
 });
 
 describe("removeMonthLimit (BR-F04-25)", () => {

@@ -81,6 +81,32 @@ describe("readBody", () => {
 		expect(await readBody(post(null))).toBe("");
 	});
 
+	test("the limit is 64 KB (BR-P2-17)", () => {
+		expect(BODY_LIMIT).toBe(65_536);
+	});
+
+	test("puts a body that arrives in pieces together in order", async () => {
+		const encoder = new TextEncoder();
+		const stream = new ReadableStream<Uint8Array>({
+			start(controller) {
+				for (const piece of ['{"a":', '"one"', ',"b":2}'])
+					controller.enqueue(encoder.encode(piece));
+				controller.close();
+			},
+		});
+		const request = new Request("http://localhost:3000/api/x", {
+			method: "POST",
+			body: stream,
+			duplex: "half",
+		} as RequestInit);
+		expect(await readBody(request)).toBe('{"a":"one","b":2}');
+	});
+
+	test("a declared Content-Length of exactly the limit is accepted", async () => {
+		const request = post("abc", { "content-length": "3" });
+		expect(await readBody(request, 3)).toBe("abc");
+	});
+
 	test("accepts exactly the limit", async () => {
 		expect(await readBody(post("a".repeat(BODY_LIMIT)))).toHaveLength(
 			BODY_LIMIT,
@@ -108,7 +134,11 @@ describe("readBody", () => {
 	test("refuses a stream that passes the limit without a Content-Length", async () => {
 		const chunk = new Uint8Array(16 * 1024).fill(97);
 		let sent = 0;
+		let cancelled = false;
 		const stream = new ReadableStream<Uint8Array>({
+			cancel() {
+				cancelled = true;
+			},
 			pull(controller) {
 				sent += 1;
 				controller.enqueue(chunk);
@@ -122,6 +152,8 @@ describe("readBody", () => {
 		} as RequestInit);
 		expect(await codeOf(() => readBody(request))).toBe("payload_too_large");
 		expect(sent).toBeLessThan(10);
+		// The client is told to stop sending.
+		expect(cancelled).toBe(true);
 	});
 
 	test("refuses invalid UTF-8 with 400", async () => {

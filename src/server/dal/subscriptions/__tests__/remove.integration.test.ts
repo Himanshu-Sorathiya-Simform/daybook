@@ -409,6 +409,19 @@ describe("a delete (BR-F05-14)", () => {
 		expect(result.months).toEqual(["2026-12", "2027-01"]);
 	});
 
+	test("the months are in order even when the database deletes the later charge first", async () => {
+		const ctx = on(golden.userId, "2026-12-20");
+		const { result } = await asUser(golden.userId, async (tx) => {
+			// Without an index the rows are read as they were stored, January first.
+			await tx.execute(sql`SET LOCAL enable_indexscan = off`);
+			await tx.execute(sql`SET LOCAL enable_bitmapscan = off`);
+			await laterCharge(tx, golden.userId, netflix(), "2027-01-05");
+			await laterCharge(tx, golden.userId, netflix(), "2026-12-05");
+			return remove(tx, ctx, netflix(), 1, { changedAt: when("2026-11-02") });
+		});
+		expect(result.months).toEqual(["2026-12", "2027-01"]);
+	});
+
 	test("a profile of another zone gets its own C: 00:30 in India is already the next day", async () => {
 		const ctx = on(golden.userId, "2026-11-03");
 		const { result } = await asUser(golden.userId, (tx) =>

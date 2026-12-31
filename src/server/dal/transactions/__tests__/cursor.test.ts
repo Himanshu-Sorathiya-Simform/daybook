@@ -220,6 +220,28 @@ describe("readCursor", () => {
 		);
 	});
 
+	test("takes 2,048 characters and not one more", () => {
+		// 1,536 bytes of JSON, spaces at the end included, are 2,048 characters.
+		const text = Buffer.from(JSON.stringify(DATE_DAY).padEnd(1536)).toString(
+			"base64url",
+		);
+		expect(text).toHaveLength(2048);
+		expect(readCursor(text)).toEqual(DATE_DAY);
+		expect(readCursor(`${text}A`)).toBeNull();
+	});
+
+	test("refuses a good cursor with a character base64url does not have", () => {
+		const text = encodeCursor(DATE_DAY);
+		expect(readCursor(text)).toEqual(DATE_DAY);
+		for (const extra of ["=", "+", " ", "\n"])
+			expect(readCursor(text + extra)).toBeNull();
+	});
+
+	test("takes a group key of one character", () => {
+		const cursor = { ...DATE_CATEGORY, group: "payee", groupKey: "x" } as Cursor;
+		expect(readCursor(encodeCursor(cursor))).toEqual(cursor);
+	});
+
 	test("answers null instead of throwing for contents that fail", () => {
 		expect(readCursor("junk!", listOf(DATE_DAY))).toBeNull();
 		expect(readCursor(forge({ ...DATE_DAY, on: "0000-12-31" }))).toBeNull();

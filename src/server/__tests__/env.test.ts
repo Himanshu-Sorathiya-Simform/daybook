@@ -120,6 +120,21 @@ describe("parseServerEnv", () => {
 		);
 	});
 
+	test("each problem is a line of its own under the first", () => {
+		expect(new EnvError(["A is required", "B is required"]).message).toBe(
+			"Environment variables are missing or invalid:\n  - A is required\n  - B is required",
+		);
+	});
+
+	test("a value of one character is there, and wrong for another reason", () => {
+		const problems = problemsOf(() =>
+			parseServerEnv({ ...validServer, DATABASE_URL_AUTH: "x" }),
+		);
+		expect(problems).toEqual([
+			"DATABASE_URL_AUTH must be a postgres:// URL for the daybook_auth role",
+		]);
+	});
+
 	test("names the error EnvError", () => {
 		try {
 			parseServerEnv({});
@@ -433,6 +448,17 @@ describe("parseServerEnv", () => {
 });
 
 describe("parseOwnerEnv", () => {
+	test("accepts an owner URL spelled postgres://", () => {
+		const url = validOwner.DATABASE_URL_OWNER.replace(
+			"postgresql:",
+			"postgres:",
+		);
+		expect(
+			parseOwnerEnv({ ...validOwner, DATABASE_URL_OWNER: url })
+				.DATABASE_URL_OWNER,
+		).toBe(url);
+	});
+
 	test("returns the owner URL and the three passwords from a valid source", () => {
 		expect(parseOwnerEnv(validOwner)).toEqual(validOwner);
 	});

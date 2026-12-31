@@ -219,6 +219,17 @@ describe("an edit", () => {
 	});
 
 	// AC-F06-08
+	test("a body that is no edit is refused on its fields", async () => {
+		expect(
+			await refusalOf(
+				change(golden.userId, golden.goal("vacation"), { name: "" }),
+			),
+		).toMatchObject({
+			code: "validation_failed",
+			fields: { name: expect.any(String) },
+		});
+	});
+
 	test("a new target date must be after today and within 30 years", async () => {
 		for (const [targetDate, message] of [
 			["2026-11-02", "Choose a date after today."],

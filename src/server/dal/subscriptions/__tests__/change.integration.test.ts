@@ -885,6 +885,24 @@ describe("also the past charges (BR-F05-30, AC-F05-21)", () => {
 		});
 	});
 
+	test("those that already have the name and category are left as they are", async () => {
+		const ctx = goldenContext(golden.userId);
+		const { result } = await asUser(golden.userId, async (tx) => {
+			const renamed = await change(tx, ctx, netflix(), 1, { name: "Other" });
+			// Back again: the past charges never lost the name.
+			const answer = await change(tx, ctx, netflix(), renamed.version, {
+				name: "Netflix",
+				alsoPastCharges: true,
+			});
+			return { answer, rows: await charges(tx, netflix()) };
+		});
+		expect(result.answer).toMatchObject({ chargesUpdated: 0, months: [] });
+		expect(result.rows.map((r) => [r.payee, r.version])).toEqual([
+			["Netflix", 1],
+			["Netflix", 1],
+		]);
+	});
+
 	test("without it they keep their payee", async () => {
 		const { result } = await asUser(golden.userId, async (tx) => {
 			await change(tx, goldenContext(golden.userId), netflix(), 1, {
@@ -1589,6 +1607,20 @@ describe("end dates, cancel and resume (BR-F05-12, BR-F05-13, BR-F05-32)", () =>
 		});
 	});
 
+	test("the months are in order even when the database deletes the later charge first", async () => {
+		const { result } = await asUser(golden.userId, async (tx) => {
+			// Without an index the rows are read as they were stored, January first.
+			await tx.execute(sql`SET LOCAL enable_indexscan = off`);
+			await tx.execute(sql`SET LOCAL enable_bitmapscan = off`);
+			await laterCharge(tx, golden.userId, netflix(), "2027-01-05");
+			await laterCharge(tx, golden.userId, netflix(), "2026-12-05");
+			return change(tx, goldenContext(golden.userId), netflix(), 1, {
+				endDate: "2026-11-30",
+			});
+		});
+		expect(result.months).toEqual(["2026-12", "2027-01"]);
+	});
+
 	test("moving the end date earlier, but still after the charges, deletes nothing", async () => {
 		const ctx = goldenContext(golden.userId);
 		const { result } = await asUser(golden.userId, async (tx) => {
@@ -1876,6 +1908,37 @@ describe("pause (BR-F05-28, BR-F05-29, AC-F05-19, AC-F05-28)", () => {
 			return dueOns(tx, netflix());
 		});
 		expect(result).toEqual(["2026-09-05", "2026-10-05"]);
+	});
+
+	test("a pause made longer on the day it ends makes no charge for that day", async () => {
+		const { result } = await asUser(golden.userId, async (tx) => {
+			const paused = await change(
+				tx,
+				goldenContext(golden.userId),
+				netflix(),
+				1,
+				{
+					pause: { from: "2026-11-05", until: "2026-12-05" },
+				},
+			);
+			const answer = await change(
+				tx,
+				on(golden.userId, "2026-12-05"),
+				netflix(),
+				paused.version,
+				{
+					changedAt: when("2026-12-05"),
+					pause: { from: "2026-11-05", until: "2027-01-05" },
+				},
+			);
+			return { answer, dues: await dueOns(tx, netflix()) };
+		});
+		expect(result.answer).toMatchObject({
+			status: "paused",
+			chargesCreated: 0,
+			nextDueOn: "2027-01-05",
+		});
+		expect(result.dues).toEqual(["2026-09-05", "2026-10-05"]);
 	});
 
 	test("a pause that is not from the next due date is 422 on pause.from", async () => {

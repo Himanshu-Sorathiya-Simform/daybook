@@ -71,6 +71,16 @@ describe("findAnswer", () => {
 		expect((error as ApiError).code).toBe("idempotency_key_reused");
 	});
 
+	test("a record that has no answer yet is internal, never an empty answer", async () => {
+		const key = randomUUIDv7();
+		await withUser(as(userId), "write", (tx) =>
+			claimKey(tx, { userId, key, hash: HASH, now: NOW }),
+		);
+		await expect(
+			withUser(as(userId), "write", (tx) => findAnswer(tx, key, HASH)),
+		).rejects.toMatchObject({ name: "ApiError", code: "internal" });
+	});
+
 	test("never sees another user's record (RLS)", async () => {
 		const key = randomUUIDv7();
 		await stored(key);

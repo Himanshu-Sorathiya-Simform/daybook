@@ -93,6 +93,15 @@ const body = (views: unknown[], formatVersion = 1) => ({ formatVersion, views })
 const read = (cookie: string | null) =>
 	call(GET, "/api/layout", cookie === null ? {} : { cookie });
 
+/** The last day the catch-up check ran for the user. */
+const caughtUpOn = async (user: SignedIn) =>
+	(
+		await owner.query<{ day: string }>(
+			`SELECT last_catch_up_on::text AS day FROM app.profile WHERE user_id = $1`,
+			[user.id],
+		)
+	).rows[0]?.day;
+
 type Layout = {
 	views: { id: string; name: string; widgets: unknown[]; changedAt: string }[];
 };
@@ -326,6 +335,22 @@ describe("PUT /api/layout", () => {
 		);
 		expect((await read(user.cookie)).status).toBe(200);
 	});
+});
+
+// F08 section 11: a view is a preference, not finance data.
+test("neither reading nor writing views runs the catch-up check", async () => {
+	const user = await freshUser("layout-route-no-catch-up");
+	await owner.query(
+		`UPDATE app.profile SET last_catch_up_on = '2026-10-30' WHERE user_id = $1`,
+		[user.id],
+	);
+	expect((await read(user.cookie)).status).toBe(200);
+	expect(await caughtUpOn(user)).toBe("2026-10-30");
+	const { status } = await put(body([view(nextId(), "Quiet", NINE)]), {
+		cookie: user.cookie,
+	});
+	expect(status).toBe(200);
+	expect(await caughtUpOn(user)).toBe("2026-10-30");
 });
 
 describe("PUT /api/layout, a body that breaks a rule is 422 validation_failed with fields", () => {

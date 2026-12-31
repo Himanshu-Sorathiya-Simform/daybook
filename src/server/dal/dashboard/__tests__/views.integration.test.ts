@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { sql } from "drizzle-orm";
 import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -7,7 +8,7 @@ import type { ViewWrite } from "@/lib/dashboard/schemas";
 
 import { GOLDEN_NOW } from "../../../../../seed/golden";
 import { insertProfile } from "../../../../../seed/load-golden";
-import { ApiError } from "../../../api/errors";
+import { ApiError, databaseErrorOf } from "../../../api/errors";
 import { connectOwner } from "../../../db/__tests__/owner";
 import { createUser } from "../../../db/__tests__/private-rows";
 import {
@@ -456,7 +457,10 @@ describe("deletion markers (D-636)", () => {
 		const id = nextId();
 		await commit(who, live(id, "Doomed", NINE));
 		await withUser(goldenContext(who), "write", (tx) =>
-			writeViews(tx, goldenContext(who), [marker(id, TEN)]),
+			writeViews(tx, goldenContext(who), [
+				// Whatever the deletion still carries is left out.
+				{ ...live(id, "Doomed", TEN), deleted: true },
+			]),
 		);
 		const { rows } = await owner.query<{
 			name: string;
@@ -537,6 +541,47 @@ describe("the limit of 5 live views (D-635)", () => {
 		expect(result.results).toEqual([
 			{ id: ids[0], applied: false, reason: "limit" },
 		]);
+	});
+
+	test("an edit in the same request makes no room for a new one", async () => {
+		const { who, ids } = await five("views-limit-edit-and-new");
+		const extra = nextId();
+		const { result } = await put(
+			who,
+			live(ids[0] as string, "Renamed", TEN),
+			live(extra, "Sixth", TEN),
+		);
+		expect(result.results).toEqual([
+			{ id: ids[0], applied: true },
+			{ id: extra, applied: false, reason: "limit" },
+		]);
+	});
+
+	test("an edit older than the deletion is late, not over the limit", async () => {
+		const { who, ids } = await five("views-limit-late");
+		await commit(who, marker(ids[0] as string, TEN));
+		await commit(who, live(nextId(), "Replacement", TEN));
+		const { result } = await put(who, live(ids[0] as string, "Late", NINE));
+		expect(result.results).toEqual([{ id: ids[0], applied: false }]);
+	});
+
+	test("one user's writes never wait for another's", async () => {
+		const first = await newUser("views-lock-first");
+		const second = await newUser("views-lock-second");
+		const id = nextId();
+		const { result } = await asUser(first, async (tx) => {
+			await writeViews(tx, goldenContext(first), [
+				live(nextId(), "Mine", NINE),
+			]);
+			// The first user's lock is held until this transaction ends.
+			return asUser(second, async (other) => {
+				await other.execute(sql`SET LOCAL lock_timeout = '3s'`);
+				return writeViews(other, goldenContext(second), [
+					live(id, "Theirs", NINE),
+				]);
+			});
+		});
+		expect(result.result.results).toEqual([{ id, applied: true }]);
 	});
 
 	test("markers do not count toward the five", async () => {
@@ -636,6 +681,22 @@ describe("the deletion markers are bounded (D-636)", () => {
 		expect(rows.filter((row) => row.deleted)).toHaveLength(45);
 	});
 
+	test("exactly 45 markers beside five live views cost no extra statement", async () => {
+		const who = await newUser("views-marker-cap-exact");
+		const { statements } = await asUser(who, async (tx) => {
+			await tx.execute(
+				sql`INSERT INTO app.dashboard_views (id, user_id, created_at, updated_at, name,
+						widgets, format_version, changed_at, deleted, version)
+					SELECT gen_random_uuid(), ${who}, ${NINE}, ${NINE},
+						CASE WHEN n > 5 THEN '' ELSE 'Live ' || n END, '[]'::jsonb, 1, ${NINE}, n > 5, 1
+					FROM generate_series(1, 49) AS n`,
+			);
+			await writeViews(tx, goldenContext(who), [marker(nextId(), TEN)]);
+		});
+		// The insert above, then the lock, the read, the marker and the answer's read.
+		expect(statements).toBe(5);
+	});
+
 	test("up to 45 markers cost no extra statement", async () => {
 		const who = await newUser("views-marker-cap-cheap");
 		await commit(who, ...markers(0));
@@ -677,6 +738,15 @@ describe("another user's id", () => {
 		expect(result.map((view) => view.name)).toEqual(["Theirs"]);
 		const { result: mineAfter } = await asUser(mine, (tx) => readViews(tx));
 		expect(mineAfter).toEqual([]);
+	});
+
+	test("a row the database refuses for another reason is no id conflict", async () => {
+		const who = await newUser("views-refused");
+		const error = await put(who, live(nextId(), "x".repeat(41), NINE)).catch(
+			(caught: unknown) => caught,
+		);
+		expect(error).not.toBeInstanceOf(ApiError);
+		expect(databaseErrorOf(error)?.constraint).toBe("dashboard_views_name_text");
 	});
 
 	test("the refusal is an ApiError", async () => {

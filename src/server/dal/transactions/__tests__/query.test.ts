@@ -208,6 +208,10 @@ describe("readFilterQuery (D-478)", () => {
 		expect(facets(query)).toEqual({});
 	});
 
+	test("the histogram ignores the list parameters and the amount bounds", () => {
+		expect(HISTOGRAM_IGNORES).toEqual(["sort", "dir", "group", "min", "max"]);
+	});
+
 	test("still refuses every invalid filter parameter, naming them", () => {
 		expect(refused("cat=pizza&q=ab&sort=price", facets)).toEqual(["cat", "q"]);
 	});
@@ -283,7 +287,7 @@ describe("readPayeesQuery (BR-F03-61)", () => {
 
 	test("no q is the full list", () => {
 		expect(payees("")).toEqual({});
-		expect(payees("limit=5&page=2")).toEqual({});
+		expect(payees("limit=5&page=2")).toStrictEqual({});
 	});
 
 	test("q is trimmed and put in NFC", () => {

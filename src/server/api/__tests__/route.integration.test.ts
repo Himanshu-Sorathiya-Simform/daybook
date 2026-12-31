@@ -1,5 +1,5 @@
 import { randomUUIDv7 } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Client } from "pg";
 import {
 	afterAll,
@@ -13,6 +13,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 import { sessionFor, signedInUser } from "../../auth/__tests__/sessions";
+import { waitForWaiterOn } from "../../dal/budgets/__tests__/helpers";
 import { resetCatchUpNote } from "../../dal/catch-up";
 import { versionedUpdate } from "../../dal/versions";
 import { profile } from "../../db/schema";
@@ -486,6 +487,27 @@ describe("refusals, in step order (BR-P2-17)", () => {
 		expect(rows).toHaveLength(0);
 	});
 
+	test("malformed JSON with a key already used is still 400, not a reused key", async () => {
+		const user = await newUser(false);
+		const key = randomUUIDv7();
+		const send = (body: { body: unknown } | { rawBody: string }) =>
+			createProfile(
+				request("/api/test", {
+					method: "POST",
+					cookie: user.cookie,
+					headers: { "idempotency-key": key },
+					...body,
+				}),
+			);
+		expect(
+			(await send({ body: { country: "IN", timezone: "Asia/Kolkata" } }))
+				.status,
+		).toBe(201);
+		const refused = await send({ rawBody: "{not json" });
+		expect(refused.status).toBe(400);
+		expect((await refused.json()).error.code).toBe("bad_request");
+	});
+
 	// D-491: 30,000 levels fit in 64 KB; the canonical hash recursed through them and threw.
 	test("JSON nested more than 32 levels deep gives 400 and stores nothing", async () => {
 		const user = await newUser(false);
@@ -566,6 +588,52 @@ describe("idempotency (BR-P2-18, BR-P2-19)", () => {
 		expect([a.status, b.status]).toEqual([201, 201]);
 		expect(await a.text()).toBe(await b.text());
 		expect(createRuns).toBe(1);
+	});
+
+	// BR-P2-19
+	test("one sent while the first still runs waits, never runs, and answers the same", async () => {
+		const user = await newUser(false);
+		let runs = 0;
+		let finish = () => {};
+		const held = new Promise<void>((resolve) => {
+			finish = resolve;
+		});
+		let entered: (xid: string) => void = () => {};
+		const running = new Promise<string>((resolve) => {
+			entered = resolve;
+		});
+		const slow = route({ profile: false }, async (_ctx, tx) => {
+			runs += 1;
+			const { rows } = await tx.execute<{ xid: string }>(
+				sql`SELECT pg_current_xact_id()::text AS xid`,
+			);
+			entered((rows[0] as { xid: string }).xid);
+			await held;
+			return reply({ run: runs }, { status: 201 });
+		});
+		const key = randomUUIDv7();
+		const send = () =>
+			slow(
+				request("/api/test", {
+					method: "POST",
+					cookie: user.cookie,
+					body: {},
+					headers: { "idempotency-key": key },
+				}),
+			);
+		const first = send();
+		const xid = await running;
+		const second = send();
+		try {
+			await waitForWaiterOn(owner, xid);
+		} finally {
+			finish();
+		}
+		const [a, b] = await Promise.all([first, second]);
+		expect([a.status, b.status]).toEqual([201, 201]);
+		expect(await a.json()).toEqual({ data: { run: 1 } });
+		expect(await b.json()).toEqual({ data: { run: 1 } });
+		expect(runs).toBe(1);
 	});
 
 	// AC-P2-08
@@ -776,6 +844,24 @@ describe("errors", () => {
 					},
 				],
 			]);
+		} finally {
+			error.mockRestore();
+		}
+	});
+
+	test("a refusal the client caused is not logged", async () => {
+		const user = await newUser(false);
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const response = await createProfile(
+				request("/api/test", {
+					method: "POST",
+					cookie: user.cookie,
+					rawBody: "{not json",
+				}),
+			);
+			expect(response.status).toBe(400);
+			expect(error).not.toHaveBeenCalled();
 		} finally {
 			error.mockRestore();
 		}

@@ -292,6 +292,43 @@ describe("listSubscriptions with nothing", () => {
 	});
 });
 
+test("the list runs by when each was created, then by id, however they were stored", async () => {
+	const userId = await createUser(owner, "sub-reads-order");
+	users.push(userId);
+	await insertProfile(owner, userId);
+	const stored = async (name: string, id: string, createdAt: string) =>
+		addSubscription(owner, userId, { id, name, createdAt });
+	await stored(
+		"Newest",
+		"0199a000-0000-7000-8002-00000000a001",
+		"2026-10-03T00:00:00Z",
+	);
+	await stored(
+		"Same time, later id",
+		"0199a000-0000-7000-8002-00000000a003",
+		"2026-10-02T00:00:00Z",
+	);
+	await stored(
+		"Same time, earlier id",
+		"0199a000-0000-7000-8002-00000000a002",
+		"2026-10-02T00:00:00Z",
+	);
+	await stored(
+		"Oldest",
+		"0199a000-0000-7000-8002-00000000a004",
+		"2026-10-01T00:00:00Z",
+	);
+	const { result } = await asUser(userId, (tx) =>
+		listSubscriptions(tx, goldenContext(userId)),
+	);
+	expect(result.items.map(({ name }) => name)).toEqual([
+		"Oldest",
+		"Same time, earlier id",
+		"Same time, later id",
+		"Newest",
+	]);
+});
+
 describe("listSubscriptions around catch-up (AC-F05-03)", () => {
 	test("before #27 exists, Sunrise Apartments has two charges, November is uncharged, and its next due is 1 December", async () => {
 		const loaded = variants["before-catch-up"] as LoadedGolden;
