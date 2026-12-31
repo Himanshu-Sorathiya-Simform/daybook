@@ -20,6 +20,7 @@ import {
 	isChanged,
 	modeValues,
 	nextValues,
+	rowTime,
 	rowValues,
 	rowWindow,
 	SERVER_FIELDS,
@@ -662,6 +663,16 @@ describe("hasFixedDate (BR-F03-11)", () => {
 		expect(hasFixedDate({ source: "subscription", demo: false })).toBe(true);
 		expect(hasFixedDate({ source: "manual", demo: true })).toBe(true);
 		expect(hasFixedDate({ source: "manual", demo: false })).toBe(false);
+	});
+});
+
+describe("rowTime (BR-F03-75)", () => {
+	const occurredAt = "2026-10-19T16:45:00.000Z";
+
+	test("a charge says Auto, and any other row its time in the profile zone", () => {
+		expect(rowTime({ source: "subscription", occurredAt }, IN)).toBe("Auto");
+		expect(rowTime({ source: "manual", occurredAt }, IN)).toBe("10:15 pm");
+		expect(rowTime({ source: "manual", occurredAt }, DE)).toBe("18:45");
 	});
 });
 

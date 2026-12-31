@@ -250,9 +250,7 @@ export function GoalsPage({
 	const noticeAbove = isInPanel ? null : noticeNode;
 	// With no Goal of its own, Share out and Delete leave the focus to New Goal.
 	const about =
-		notice && notice.goalId === null ?
-			""
-		:	(notice?.goalId ?? dialog?.goal?.id ?? null);
+		notice?.goalId === null ? "" : (notice?.goalId ?? dialog?.goal?.id ?? null);
 	const lostRow = about === null ? null : rowSelector(about);
 	useLostFocus(
 		column,

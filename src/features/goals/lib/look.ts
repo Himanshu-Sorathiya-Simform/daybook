@@ -1,9 +1,9 @@
-import type { GoalRecord } from "@/lib/goals/model";
 import {
 	GOAL_COLORS,
 	GOAL_ICONS,
 	type GoalColor,
 	type GoalIcon,
+	type GoalRecord,
 } from "@/lib/goals/model";
 
 /** A Goal's icon and color, which the form suggests and picks together (BR-F06-27). */

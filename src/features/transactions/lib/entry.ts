@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { amountMessage, formatAmountInput, parseAmount } from "@/lib/amount";
 import type { CategoryKey } from "@/lib/categories";
 import type { CurrencyCode } from "@/lib/currency";
-import { formatShortDate } from "@/lib/date-format";
+import { formatShortDate, formatTime } from "@/lib/date-format";
 import { uuidV7 } from "@/lib/ids";
 import { optionalTextSchema, textSchema } from "@/lib/text";
 import { todayIn } from "@/lib/time";
@@ -235,6 +235,17 @@ export function hasFixedDate(
 	row: Pick<TransactionAnswer, "source" | "demo">,
 ): boolean {
 	return row.source === "subscription" || row.demo;
+}
+
+/** A row's time as text, in the profile zone: "Auto" on a charge a Subscription added, which has
+ * none of its own (BR-F03-75). */
+export function rowTime(
+	row: Pick<TransactionAnswer, "source" | "occurredAt">,
+	locale: Parameters<typeof formatTime>[1],
+): string {
+	return row.source === "subscription" ?
+			ENTRY_TEXT.auto
+		:	formatTime(row.occurredAt, locale);
 }
 
 /** A row's entry window (TIME-7, BR-F03-11): its recording date, `createdAt` in the current

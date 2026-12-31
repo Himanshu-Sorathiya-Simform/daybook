@@ -50,16 +50,25 @@ export const GOAL_MESSAGES = {
 	systemField: TRANSACTION_MESSAGES.systemField,
 } as const;
 
-const goals = (count: number) => (count === 1 ? "1 Goal" : `${count} Goals`);
+/** "1 Goal", "3 Goals". */
+export const goalsText = (count: number) =>
+	count === 1 ? "1 Goal" : `${count} Goals`;
+
 /** "1 Transaction", "3 Transactions". */
 export const transactionsText = (count: number) =>
 	count === 1 ? "1 Transaction" : `${count} Transactions`;
 
+/** What a locked Goal can be chosen as, by how many may stay editable: "your editable Goal", "one
+ * of your 3 editable Goals", or "one of your editable Goals" without a limit. */
+export function editableChoice(limit: number | null): string {
+	if (limit === null) return "one of your editable Goals";
+	if (limit === 1) return "your editable Goal";
+	return `one of your ${limit} editable Goals`;
+}
+
 /** "Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals." (BR-F06-14) */
 export function lockedMessage(name: string, limit: number): string {
-	const choice =
-		limit === 1 ? "your editable Goal" : `one of your ${limit} editable Goals`;
-	return `${name} is locked. Upgrade, or choose it as ${choice}.`;
+	return `${name} is locked. Upgrade, or choose it as ${editableChoice(limit)}.`;
 }
 
 /** "Vacation is completed. Reopen it to add money." */
@@ -120,12 +129,12 @@ export function goalLimitMessage(limit: number): string {
 
 /** "Choose exactly 3 Goals." (BR-F06-13) */
 export function chooseExactlyMessage(limit: number): string {
-	return `Choose exactly ${goals(limit)}.`;
+	return `Choose exactly ${goalsText(limit)}.`;
 }
 
 /** "2 Goals are locked.", the notice after a choice (BR-F06-15). */
 export function goalsLockedText(count: number): string {
-	return `${goals(count)} ${count === 1 ? "is" : "are"} locked.`;
+	return `${goalsText(count)} ${count === 1 ? "is" : "are"} locked.`;
 }
 
 /** "Premium ended, so 2 Goals are locked. Choose which 3 stay editable." (BR-F06-15) */

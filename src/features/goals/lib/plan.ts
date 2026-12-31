@@ -4,6 +4,7 @@ import { formatMonth } from "@/lib/date-format";
 import type { GoalItem } from "@/lib/goals/answers";
 import { goalAccepts } from "@/lib/goals/changes";
 import { type GoalFormats, requiredLine, targetMonthName } from "@/lib/goals/labels";
+import { editableChoice } from "@/lib/goals/messages";
 import type { PaceStatus } from "@/lib/goals/model";
 import type { PLAN_ACTIONS } from "./messages";
 import { canAddMoney, canTakeOut } from "./money";
@@ -79,13 +80,9 @@ function endedPlan(goal: GoalItem, f: GoalFormats): GoalPlan {
 
 /** A locked Goal (BR-F06-14), naming how many may stay editable. */
 function lockedPlan({ name }: GoalItem, limit: number | null): GoalPlan {
-	const choice =
-		limit === null ? "one of your editable Goals"
-		: limit === 1 ? "your editable Goal"
-		: `one of your ${limit} editable Goals`;
 	return {
 		lead: `${name} is locked.`,
-		rest: `Upgrade, or choose it as ${choice}. You can still archive it and get its money back.`,
+		rest: `Upgrade, or choose it as ${editableChoice(limit)}. You can still archive it and get its money back.`,
 		action: "chooseGoals",
 	};
 }

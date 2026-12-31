@@ -27,10 +27,9 @@ import { useFocusFirstInvalid } from "@/hooks/useFocusFirstInvalid";
 import { useGoals } from "@/hooks/useGoals";
 import { useOnline } from "@/hooks/useOnline";
 import { shortcutLabel } from "@/lib/shortcut-label";
-import { formatDayHeader, formatTime } from "@/lib/date-format";
-import { parseAmount, tidyAmount } from "@/lib/amount";
+import { formatDayHeader } from "@/lib/date-format";
+import { tidyAmount } from "@/lib/amount";
 import type { WeekStart } from "@/lib/geo";
-import { overSavingText } from "@/lib/goals/labels";
 import { todayIn } from "@/lib/time";
 import { categoryTiles } from "@/lib/transactions/category-tiles";
 import { counterOf, entryDateLabel } from "@/lib/transactions/entry-fields";
@@ -57,13 +56,14 @@ import {
 	isChanged,
 	modeValues,
 	nextValues,
+	rowTime,
 	rowWindow,
 	showsField,
 	typeCaption,
 	typeOptions,
 } from "../lib/entry";
 import {
-	addedToGoals,
+	entryOverSaving,
 	goalChoice,
 	offeredGoals,
 	readOnlyReason,
@@ -256,15 +256,12 @@ export function EntryDialog({
 	const formats = { ...locale, today };
 	const readOnly = editing ? readOnlyReason(editing, goals.data) : null;
 	const isFixed = busy || readOnly !== null;
-	const amountNow = parseAmount(amountText, locale);
-	const overSaving =
-		goals.data && amountNow.ok ?
-			overSavingText(
-				addedToGoals({ type, amountMinor: amountNow.minor }, editing),
-				goals.data.summary.unallocatedAllTimeMinor,
-				locale,
-			)
-		:	null;
+	const overSaving = entryOverSaving(
+		{ type, amount: amountText },
+		editing,
+		goals.data,
+		locale,
+	);
 
 	// After "Save and add another", Amount takes focus again (BR-F03-21).
 	useEffect(() => {
@@ -530,11 +527,7 @@ export function EntryDialog({
 								today,
 								dateLocale: locale.dateLocale,
 							})}
-							time={
-								charge ?
-									ENTRY_TEXT.auto
-								:	formatTime(editing.occurredAt, locale)
-							}
+							time={rowTime(editing, locale)}
 						/>
 					:	<div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2.5">
 							<form.Field name="date">

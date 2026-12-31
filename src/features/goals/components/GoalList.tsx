@@ -104,6 +104,7 @@ export function GoalList({
 		(state) => groups[state].length > 0,
 	);
 	const toGo = toGoText(active, formats);
+	const figures = toGo === null ? {} : { figures: toGo };
 	const shown = [
 		...active,
 		...ended.filter((state) => open[state]).flatMap((state) => groups[state]),
@@ -124,7 +125,7 @@ export function GoalList({
 				<Section className="px-5 pt-1 pb-3 max-md:px-4">
 					<GroupHeader
 						label={`${LIST_TEXT.active} · ${active.length}`}
-						{...(toGo === null ? {} : { figures: toGo })}
+						{...figures}
 					/>
 					{view === "timeline" ?
 						<GoalTimeline

@@ -8,11 +8,11 @@ import type { GoalItem } from "@/lib/goals/answers";
  * follows what was read.
  */
 export function useGoalSelection(items: readonly GoalItem[] | undefined) {
-	const [picked, choose] = useState<string | null>(null);
+	const [picked, setPicked] = useState<string | null>(null);
 	const gone =
 		items !== undefined
 		&& picked !== null
 		&& !items.some((goal) => goal.id === picked);
-	if (gone) choose(null);
-	return { selected: gone ? null : picked, choose };
+	if (gone) setPicked(null);
+	return { selected: gone ? null : picked, choose: setPicked };
 }

@@ -6,7 +6,13 @@ import {
 	goalItem,
 } from "@/lib/goals/__tests__/fixtures";
 import type { GoalItem, GoalList } from "@/lib/goals/answers";
-import { addedToGoals, goalChoice, offeredGoals, readOnlyReason } from "../goals";
+import {
+	addedToGoals,
+	entryOverSaving,
+	goalChoice,
+	offeredGoals,
+	readOnlyReason,
+} from "../goals";
 import { goalRow, row } from "./fixtures";
 
 /** The golden Goals with Vacation changed, and the limit of editable Goals. */
@@ -239,5 +245,48 @@ describe("addedToGoals (BR-F03-15, D-702)", () => {
 	test("an edit that ends as a withdrawal adds none, even a smaller one", () => {
 		expect(addedToGoals(of(FROM, 100), of(FROM, 300))).toBe(0);
 		expect(addedToGoals(of(FROM, 100), of(TO, 300))).toBe(0);
+	});
+});
+
+// AC-F03-80
+describe("entryOverSaving (BR-F03-15)", () => {
+	const WARNING =
+		"This is more than your unallocated savings of ₹89,363.00. You can still save it.";
+	const said = (
+		amount: string,
+		type: Parameters<typeof entryOverSaving>[0]["type"] = TO,
+		editing: Parameters<typeof entryOverSaving>[1] = null,
+	) =>
+		entryOverSaving({ type, amount }, editing, GOLDEN_GOAL_LIST, GOLDEN_FORMATS);
+
+	test("warns only above what is unallocated", () => {
+		expect(said("89,363.00")).toBeNull();
+		expect(said("89,363.01")).toBe(WARNING);
+	});
+
+	test("only a contribution is warned of", () => {
+		for (const type of [FROM, "expense", "income", "refund"] as const)
+			expect(said("90,000", type)).toBeNull();
+	});
+
+	test("an edit counts only what it adds to the saved row", () => {
+		const saved = { type: TO, amountMinor: 500000 } as const;
+		expect(said("94,363.00", TO, saved)).toBeNull();
+		expect(said("94,363.01", TO, saved)).toBe(WARNING);
+	});
+
+	test.each(["", "abc"])("says nothing while the amount is %j", (amount) => {
+		expect(said(amount)).toBeNull();
+	});
+
+	test("says nothing while the Goals are not known", () => {
+		expect(
+			entryOverSaving(
+				{ type: TO, amount: "90,000" },
+				null,
+				undefined,
+				GOLDEN_FORMATS,
+			),
+		).toBeNull();
 	});
 });

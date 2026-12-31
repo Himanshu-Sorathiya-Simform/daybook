@@ -1,9 +1,8 @@
 import { categoryLabel } from "@/lib/categories";
-import { formatDayHeader, formatTime } from "@/lib/date-format";
+import { formatDayHeader } from "@/lib/date-format";
 import { formatMoney } from "@/lib/money";
-import { isGoalType } from "@/lib/transactions/model";
 import type { TransactionEditInput } from "@/lib/transactions/schemas";
-import type { EntryField } from "./entry";
+import { type EntryField, rowTime, showsField } from "./entry";
 import { TYPE_LABELS } from "./filter-labels";
 import type { LabelLocale } from "@/lib/transactions/labels";
 import type { TransactionAnswer } from "./types";
@@ -39,9 +38,6 @@ export const CONFLICT_FIELDS: readonly { field: EntryField; label: string }[] = 
 	{ field: "note", label: "Note" },
 ];
 
-/** What a Goal Transaction has no part of, and the rest have (TXN-3, D-713). */
-const NOT_ON_GOAL_ROWS: readonly EntryField[] = ["payee", "category", "description"];
-
 export type ConflictRow = {
 	field: EntryField;
 	label: string;
@@ -76,9 +72,7 @@ function shown(
 		case "date":
 			return formatDayHeader(row.occurredOn, locale);
 		case "time":
-			return row.source === "subscription" ?
-					"Auto"
-				:	formatTime(row.occurredAt, locale);
+			return rowTime(row, locale);
 		case "description":
 			return row.description ?? "None";
 		case "note":
@@ -102,9 +96,8 @@ export function conflictRows(
 ): ConflictRow[] {
 	const goal = change.goalId === undefined ? before.goal : movedTo;
 	const mine = { ...before, ...change, goal } as TransactionAnswer;
-	const isGoal = isGoalType(before.type);
 	const fields = CONFLICT_FIELDS.filter(({ field }) =>
-		isGoal ? !NOT_ON_GOAL_ROWS.includes(field) : field !== "goal",
+		showsField(before.type, field),
 	);
 	return fields.map(({ field, label }) => {
 		const ours = shown(mine, field, locale);

@@ -24,6 +24,19 @@ export function BeforeAfter({
 	);
 }
 
+/** What a line says of its figure: that it is loading, that it stays the same, or both sides. */
+function figureOf({ before, after, isLoading }: Effect) {
+	if (isLoading)
+		return (
+			<>
+				<Skeleton className="mt-1 w-40" />
+				<span className="sr-only">{MONEY_TEXT.loading}</span>
+			</>
+		);
+	if (before === after) return `${before}, ${MONEY_TEXT.noChange}`;
+	return <BeforeAfter {...{ before, after }} />;
+}
+
 /** "What changes" in a dialog that moves money (BR-F06-24, BR-F06-25): each figure before and
  * after. One that stays the same says so, and one that is loading keeps its place. */
 export function WhatChanges({ effects }: Readonly<{ effects: readonly Effect[] }>) {
@@ -40,25 +53,16 @@ export function WhatChanges({ effects }: Readonly<{ effects: readonly Effect[] }
 				{MONEY_TEXT.whatChanges}
 			</h3>
 			<dl className="bg-soft rounded-control text-label figures px-3.5 py-1">
-				{effects.map(({ label, before, after, isLoading }, index) => (
+				{effects.map((effect, index) => (
 					<div
 						// A Goal can have any name, also that of another line.
 						key={index}
 						className="border-line flex flex-wrap justify-between gap-x-3 gap-y-0.5 border-t py-2 first:border-t-0"
 					>
-						<dt className="text-ink min-w-0 wrap-anywhere">{label}</dt>
-						<dd className="text-ink-2">
-							{isLoading ?
-								<>
-									<Skeleton className="mt-1 w-40" />
-									<span className="sr-only">
-										{MONEY_TEXT.loading}
-									</span>
-								</>
-							: before === after ?
-								`${before}, ${MONEY_TEXT.noChange}`
-							:	<BeforeAfter {...{ before, after }} />}
-						</dd>
+						<dt className="text-ink min-w-0 wrap-anywhere">
+							{effect.label}
+						</dt>
+						<dd className="text-ink-2">{figureOf(effect)}</dd>
 					</div>
 				))}
 			</dl>

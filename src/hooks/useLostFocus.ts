@@ -41,12 +41,14 @@ export function useLostFocus(
 	useEffect(() => {
 		if (last.current === step) return;
 		last.current = step;
+		// The dialog that stays open.
+		const staying = within ? 1 : 0;
 		let left = WAIT_FRAMES;
 		let calm = 0;
 		let frame = 0;
 		const look = () => {
 			const open = document.querySelectorAll(OVERLAYS).length;
-			calm = open > (within ? 1 : 0) ? 0 : calm + 1;
+			calm = open > staying ? 0 : calm + 1;
 			if (calm < CALM_FRAMES) {
 				if (--left > 0) frame = requestAnimationFrame(look);
 				return;

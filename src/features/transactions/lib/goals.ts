@@ -1,8 +1,10 @@
+import { parseAmount } from "@/lib/amount";
 import { moneyOf, percentOf } from "@/lib/budgets/labels";
 import type { GoalItem, GoalList } from "@/lib/goals/answers";
 import { goalAccepts, writeRefusal } from "@/lib/goals/changes";
-import { type GoalFormats, requiredLine } from "@/lib/goals/labels";
+import { type GoalFormats, overSavingText, requiredLine } from "@/lib/goals/labels";
 import type { Transaction, TxnType } from "@/lib/transactions/model";
+import type { EntryLocale, EntryValues } from "./entry";
 
 /**
  * Why a Transaction's Goal does not let it be changed (BR-F03-50, D-696), in the words the server
@@ -84,4 +86,21 @@ const intoGoals = ({ type, amountMinor }: Moved): number =>
 export function addedToGoals(entry: Moved, editing: Moved | null): number {
 	if (entry.type !== "goal_contribution") return 0;
 	return entry.amountMinor - (editing ? intoGoals(editing) : 0);
+}
+
+/** The over-saving warning for the entry as typed (BR-F03-15), or `null` when there is nothing to
+ * warn of, and while the Goals are not known or the amount does not read as one. */
+export function entryOverSaving(
+	{ type, amount }: Pick<EntryValues, "type" | "amount">,
+	editing: Moved | null,
+	goals: Pick<GoalList, "summary"> | undefined,
+	locale: EntryLocale,
+): string | null {
+	const parsed = parseAmount(amount, locale);
+	if (!goals || !parsed.ok) return null;
+	return overSavingText(
+		addedToGoals({ type, amountMinor: parsed.minor }, editing),
+		goals.summary.unallocatedAllTimeMinor,
+		locale,
+	);
 }

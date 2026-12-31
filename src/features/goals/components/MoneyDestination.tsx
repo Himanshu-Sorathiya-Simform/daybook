@@ -56,6 +56,20 @@ export function MoneyDestination({
 	const place = options.find((option) => option.value === kind)?.label ?? "";
 	const target = kind === "goal" ? targetOf(values, others) : null;
 	const isMoving = kind === "goal" && (others.length > 1 || amountMinor !== null);
+	const detail = () => {
+		if (kind === "expense")
+			return (
+				<Expense {...{ place, values, onChange, messages, isDisabled }} />
+			);
+		if (isMoving)
+			return (
+				<Moving
+					{...{ place, others, target, amountMinor, formats }}
+					{...{ onChange, messages, isDisabled }}
+				/>
+			);
+		return null;
+	};
 	return (
 		<ChoiceGroup
 			label={label}
@@ -63,18 +77,7 @@ export function MoneyDestination({
 			value={kind}
 			onChange={(to) => onChange({ to: to as DestinationKind })}
 			isDisabled={isDisabled}
-			detail={
-				kind === "expense" ?
-					<Expense
-						{...{ place, values, onChange, messages, isDisabled }}
-					/>
-				: isMoving ?
-					<Moving
-						{...{ place, others, target, amountMinor, formats }}
-						{...{ onChange, messages, isDisabled }}
-					/>
-				:	null
-			}
+			detail={detail()}
 		/>
 	);
 }
