@@ -966,3 +966,70 @@ describe("the conflict view after a 409 (BR-F04-23, AC-F04-25, AC-F04-30)", () =
 		expect(result.current.notice).toBeNull();
 	});
 });
+
+describe("two writes at the same time", () => {
+	const LIMITED = {
+		...goldenBudget("food"),
+		overrides: [{ month: "2026-10", limitMinor: 800000 }],
+	};
+	const REMOVE = `/api/budgets/${FOOD.id}/overrides/2026-10`;
+
+	/** An Undo that answers when told to, and a Remove that fails at once. */
+	async function undoOutRemoveFailed() {
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		route(network, "patch", "/api/budgets/:id", async () => {
+			await held;
+			return ok(budgetAnswer("food", { version: 4 }));
+		});
+		route(network, "delete", REMOVE, () => refuse(500, "internal"));
+		const view = renderNotices();
+		act(() => view.result.current.show(change()));
+		act(() => view.result.current.undo());
+		act(() => view.result.current.remove(LIMITED, "2026-10"));
+		await waitFor(() =>
+			expect(view.result.current.notice?.failure).not.toBeNull(),
+		);
+		return { ...view, answer: () => answer() };
+	}
+
+	test("a late Undo leaves a failed Remove's notice alone", async () => {
+		const { result, answer } = await undoOutRemoveFailed();
+		answer();
+		await waitFor(() => expect(result.current.isUndoing).toBe(false));
+		expect(result.current.notice?.failure).toEqual(expect.any(String));
+	});
+
+	test("a late Undo leaves the notice after a failed Remove alone too", async () => {
+		const { result, answer } = await undoOutRemoveFailed();
+		act(() => result.current.show(deletionNotice("shopping", RULES)));
+		answer();
+		await waitFor(() => expect(result.current.isUndoing).toBe(false));
+		expect(result.current.notice?.text).toBe("Shopping Budget deleted.");
+	});
+
+	test("Keep mine for an Undo waits while a Remove is out", async () => {
+		const patches = route(network, "patch", "/api/budgets/:id", () =>
+			refuse(409, "version_conflict", {
+				details: { current: budgetAnswer("food", { version: 5 }) },
+			}),
+		);
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		route(network, "delete", REMOVE, async () => {
+			await held;
+			return ok(budgetAnswer("food", { version: 6 }));
+		});
+		const { result } = renderNotices();
+		act(() => result.current.show(change()));
+		act(() => result.current.undo());
+		await waitFor(() => expect(result.current.conflict).not.toBeNull());
+		act(() => result.current.remove(LIMITED, "2026-10"));
+		await waitFor(() => expect(result.current.isRemoving).toBe(true));
+		act(() => result.current.keepMine());
+		await act(() => delay(30));
+		expect(patches).toHaveLength(1);
+		answer();
+		await waitFor(() => expect(result.current.isRemoving).toBe(false));
+	});
+});

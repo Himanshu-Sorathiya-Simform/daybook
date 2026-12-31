@@ -184,3 +184,27 @@ describe("layout", () => {
 		expect(container.firstElementChild).toHaveClass("mt-2", "@container");
 	});
 });
+
+test("the readout is large, written the profile's way, and in plain ink even below zero", () => {
+	const october = monthAnswer("2026-10");
+	const { container } = renderOverview(
+		{ ...october, overall: { ...october.overall, spentMinor: -123456 } },
+		{ formats: { ...IN, numberLocale: "de-DE" } },
+	);
+	const readout = container.querySelector(".text-readout");
+	expect(readout).toHaveTextContent("1.234");
+	expect(readout).not.toHaveClass("text-neg");
+});
+
+test("more refunds than spending keeps the readout's own colour, the minus saying enough", () => {
+	const october = monthAnswer("2026-10");
+	const { container } = renderOverview({
+		...october,
+		overall: { ...october.overall, spentMinor: -5000 },
+	});
+	const readout = container
+		.querySelector(".text-readout")
+		?.closest(".inline-flex")?.parentElement;
+	expect(readout).toHaveTextContent("−₹50.00");
+	expect(readout).not.toHaveClass("text-neg");
+});

@@ -71,3 +71,15 @@ describe("ForHowLongField (BR-F04-19, D-560)", () => {
 		expect(onChange).not.toHaveBeenCalled();
 	});
 });
+
+test("each choice carries its own explanation", () => {
+	setup();
+	const choice = (name: string) =>
+		screen.getByRole("radio", { name: new RegExp(name) });
+	expect(choice(DIALOG_TEXT.onward)).toHaveAccessibleDescription(
+		DIALOG_TEXT.onwardDetail,
+	);
+	expect(choice(DIALOG_TEXT.oneMonth)).toHaveAccessibleDescription(
+		"December goes back to ₹5,000.00",
+	);
+});

@@ -607,3 +607,76 @@ test("budgetDeleteSchema takes only the empty object", () => {
 	expect(budgetDeleteSchema.safeParse({ version: 2 }).success).toBe(false);
 	expect(budgetDeleteSchema.safeParse(null).success).toBe(false);
 });
+
+describe("a restore says only what is wrong with it", () => {
+	const restoreEdit = (changes: Record<string, unknown> = {}) => ({
+		schedule: FOOD_SCHEDULE,
+		overrides: [],
+		currency: "INR",
+		...changes,
+	});
+
+	test("the restore range's message", () => {
+		expect(M.restoreMonth).toBe("Use a month from Jan 2000 to Dec 2099.");
+	});
+
+	test("a create's schedule out of order is refused like an edit's", () => {
+		expect(
+			issues(
+				budgetCreateSchema,
+				restoreCreate({ schedule: [...FOOD_SCHEDULE].reverse() }),
+			),
+		).toEqual([`schedule: ${M.scheduleOrder}`]);
+	});
+
+	test("an edit's limits are checked against the currency's largest", () => {
+		const found = issues(
+			budgetEditSchema,
+			restoreEdit({
+				schedule: [{ from: "2026-09", limitMinor: Number.MAX_SAFE_INTEGER }],
+			}),
+		);
+		expect(found).toHaveLength(1);
+		expect(found[0]).toMatch(/^schedule\.0\.limitMinor: /);
+	});
+
+	test("a month that is no month is not also out of order", () => {
+		expect(
+			issues(
+				budgetEditSchema,
+				restoreEdit({
+					schedule: [
+						{ from: "2026-13", limitMinor: 100000 },
+						{ from: "2026-01", limitMinor: 100000 },
+					],
+				}),
+			),
+		).toEqual([`schedule.0.from: ${M.month}`]);
+	});
+
+	test("a stop in no month is not also a Budget with no limit", () => {
+		expect(
+			issues(
+				budgetEditSchema,
+				restoreEdit({ schedule: [{ from: "2026-13", limitMinor: null }] }),
+			),
+		).toEqual([`schedule.0.from: ${M.month}`]);
+	});
+
+	test("two one-month limits in no month do not also share one", () => {
+		expect(
+			issues(
+				budgetEditSchema,
+				restoreEdit({
+					overrides: [
+						{ month: "2026-13", limitMinor: 1 },
+						{ month: "2026-13", limitMinor: 1 },
+					],
+				}),
+			),
+		).toEqual([
+			`overrides.0.month: ${M.month}`,
+			`overrides.1.month: ${M.month}`,
+		]);
+	});
+});

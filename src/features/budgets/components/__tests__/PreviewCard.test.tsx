@@ -176,3 +176,11 @@ describe("PreviewCard's root", () => {
 		expect(card()).toHaveClass("extra");
 	});
 });
+
+test("while the spending loads, a caption's line holds the state's place; the card carries its month", () => {
+	const { container } = renderCard(RETRO, 0, { figures: "loading" });
+	const line = container.querySelector(".h-lh");
+	expect(line).toHaveClass("text-caption");
+	expect(line?.firstElementChild).toHaveClass("w-24");
+	expect(card()).toHaveAttribute("data-month", "2026-09");
+});

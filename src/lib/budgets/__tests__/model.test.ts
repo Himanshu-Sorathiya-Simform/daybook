@@ -632,3 +632,32 @@ test("categoryOrder follows CAT-2", () => {
 	);
 	expect(categoryOrder("food")).toBeLessThan(categoryOrder("entertainment"));
 });
+
+describe("small differences that count", () => {
+	const start: ScheduleEntry[] = [{ from: "2026-01", limitMinor: 100000 }];
+
+	test("the same one-month limit in another month is another set of rules", () => {
+		const limitFor = (month: string): BudgetRules => ({
+			schedule: start,
+			overrides: [{ month, limitMinor: 200000 }],
+		});
+		expect(sameRules(limitFor("2026-03"), limitFor("2026-04"))).toBe(false);
+	});
+
+	test("a stopped Budget restarts at the first later limit, not the last", () => {
+		expect(
+			inactiveStatus(
+				{
+					schedule: [
+						...start,
+						{ from: "2026-03", limitMinor: null },
+						{ from: "2026-06", limitMinor: 100000 },
+						{ from: "2026-08", limitMinor: 200000 },
+					],
+					overrides: [],
+				},
+				"2026-04",
+			),
+		).toEqual({ status: "stopped", from: "2026-03", restartsFrom: "2026-06" });
+	});
+});

@@ -511,3 +511,12 @@ test("golden 2026's overall utilization: January to August null, then 810, 1197,
 		0,
 	]);
 });
+
+test("Not active records sort by label whatever order they come in", () => {
+	const stopped = goldenBudgets()
+		.map((budget) => ({ ...budget, ...setFrom(budget, "2026-11", null) }))
+		.reverse();
+	const shown = view("2026-12", stopped).inactive.map((each) => each.category);
+	expect(shown.length).toBeGreaterThan(2);
+	expect(shown).toEqual([...shown].sort());
+});

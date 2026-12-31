@@ -231,3 +231,46 @@ describe("BudgetPanel as a drawer, below 1180 px (BR-F04-30)", () => {
 		);
 	});
 });
+
+describe("BudgetPanel: what it hands to its parts", () => {
+	const withDecember = () => {
+		const view = monthAnswer("2026-10");
+		return {
+			...view,
+			budgets: view.budgets.map((row) =>
+				row.category === "food" ?
+					{ ...row, overrides: [{ month: "2026-12", limitMinor: 700000 }] }
+				:	row,
+			),
+		};
+	};
+
+	test("docked, the hint names the arrows (D-571)", async () => {
+		renderPanel({ selected: "food" });
+		expect(
+			screen.getByText(/Up and down arrows move · Esc to close$/),
+		).toBeVisible();
+		await screen.findByRole("region", { name: "Last 6 months" });
+	});
+
+	test("the notice shows in the detail, and Remove rests while one is on its way", async () => {
+		renderPanel({
+			view: withDecember(),
+			selected: "food",
+			isRemoving: true,
+			notice: <p>Limit removed</p>,
+		});
+		expect(screen.getByText("Limit removed")).toBeVisible();
+		expect(
+			screen.getByRole("button", {
+				name: "Remove ₹7,000.00 in Dec 2026 only",
+			}),
+		).toHaveAttribute("aria-disabled", "true");
+		await screen.findByRole("region", { name: "Last 6 months" });
+	});
+
+	test("the summary shows the month's figures once it has loaded", () => {
+		renderPanel();
+		expect(screen.getByText("₹13,168.00")).toBeVisible();
+	});
+});

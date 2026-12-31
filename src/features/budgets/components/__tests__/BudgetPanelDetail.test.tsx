@@ -2,11 +2,13 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay } from "msw";
 import { setupServer } from "msw/node";
+import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { renderInApp } from "@/components/app/__tests__/helpers";
 import type { ExpenseCategory } from "@/lib/budgets/model";
 import type { Month } from "@/lib/budgets/months";
+import { useBudgetShortcuts } from "../../hooks/useBudgetShortcuts";
 import { offline, ok, refuse, route } from "../../hooks/__tests__/helpers";
 import {
 	historyAnswer,
@@ -14,6 +16,7 @@ import {
 	payeeSummary,
 } from "../../lib/__tests__/fixtures";
 import type { Formats } from "../../lib/labels";
+import type { BudgetMonthAnswer } from "../../lib/types";
 import { subjectOf } from "../../lib/panel";
 import { BudgetPanelDetail } from "../BudgetPanelDetail";
 
@@ -54,13 +57,22 @@ function renderDetail(
 	{
 		isDocked = true,
 		loading = false,
+		formats = IN,
+		isRemoving,
+		beside,
+		view: shown = monthAnswer(month),
 	}: {
 		isDocked?: boolean;
 		/** As while the month loads: no subject yet. */
 		loading?: boolean;
+		formats?: Formats;
+		isRemoving?: boolean;
+		/** Rendered with it, such as the page's shortcuts. */
+		beside?: ReactNode;
+		view?: BudgetMonthAnswer;
 	} = {},
 ) {
-	const subject = loading ? null : subjectOf(monthAnswer(month), category);
+	const subject = loading ? null : subjectOf(shown, category);
 	if (!loading && !subject) throw new Error(`${month} shows no ${category}.`);
 	const handlers = {
 		onClose: vi.fn(),
@@ -71,14 +83,18 @@ function renderDetail(
 		onRemoveMonthLimit: vi.fn(),
 	};
 	const view = renderInApp(
-		<BudgetPanelDetail
-			category={category}
-			subject={subject}
-			month={month}
-			formats={IN}
-			isDocked={isDocked}
-			{...handlers}
-		/>,
+		<>
+			{beside}
+			<BudgetPanelDetail
+				category={category}
+				subject={subject}
+				month={month}
+				formats={formats}
+				isDocked={isDocked}
+				{...(isRemoving === undefined ? {} : { isRemoving })}
+				{...handlers}
+			/>
+		</>,
 	);
 	return { ...view, ...handlers, user: userEvent.setup() };
 }
@@ -516,4 +532,198 @@ describe("BudgetPanelDetail: its reads (D-571)", () => {
 		expect(container.querySelector(".mt-2")).toHaveClass("flex", "min-h-full");
 		await screen.findByRole("region", { name: "Last 6 months" });
 	});
+});
+
+/** The page's keys, which the buttons name once they are on. */
+function Keys() {
+	useBudgetShortcuts({
+		selected: "food",
+		keys: { changeLimit: true, stop: true, remove: true },
+		onChangeLimit: () => {},
+		onStop: () => {},
+		onDelete: () => {},
+		onClear: () => {},
+	});
+	return null;
+}
+
+describe("BudgetPanelDetail: what it hands to its parts", () => {
+	const never = () => new Promise<Response>(() => {});
+	const button = (name: string) => screen.getByRole("button", { name });
+
+	test("while the month loads, each line holds the place of its own text", () => {
+		serve({ history: never, payees: never });
+		const { container } = renderDetail("food", "2026-10", { loading: true });
+		const lines = [...container.querySelectorAll(".h-lh")].map((line) => [
+			line.className.split(" ").find((each) => each.startsWith("text-")),
+			line.firstElementChild?.className
+				.split(" ")
+				.find((each) => each.startsWith("w-")),
+		]);
+		expect(lines[0]).toEqual(["text-label", "w-16"]);
+		expect(lines.slice(1, 4)).toEqual([
+			["text-figure", "w-60"],
+			["text-body", "w-64"],
+			["text-caption", "w-40"],
+		]);
+		expect(lines.at(-1)).toEqual(["text-caption", "w-56"]);
+	});
+
+	test("the spent is written the profile's way, in plain ink", () => {
+		serve({ history: never, payees: never });
+		renderDetail("food", "2026-10", {
+			formats: { ...IN, numberLocale: "de-DE" },
+		});
+		const spent = screen.getByText(/^6\.220,00/);
+		expect(spent).toHaveClass("text-figure");
+		expect(spent).not.toHaveClass("text-pos");
+		expect(spent).not.toHaveClass("text-neg");
+		expect(spent).not.toHaveClass("text-ink");
+	});
+
+	test.each<[string, ExpenseCategory, Month, [string, string, string | null][]]>([
+		[
+			"a Budget",
+			"food",
+			"2026-10",
+			[
+				["Change limit", "bg-accent", "L"],
+				["Stop", "border-line-strong", "S"],
+				["Delete", "border-neg", "Delete Backspace"],
+			],
+		],
+		[
+			"Not budgeted with a record",
+			"transportation",
+			"2026-09",
+			[["Change limit", "bg-accent", "L"]],
+		],
+		[
+			"Not budgeted without a record",
+			"health",
+			"2026-09",
+			[["Add a Budget", "bg-accent", null]],
+		],
+		[
+			"Not active",
+			"transportation",
+			"2026-08",
+			[
+				["Change limit", "bg-accent", "L"],
+				["Delete", "border-neg", "Delete Backspace"],
+			],
+		],
+	])(
+		"%s: each button has its look and names its key",
+		async (_name, category, month, expected) => {
+			serve({ history: never, payees: never });
+			renderDetail(category, month, { beside: <Keys /> });
+			for (const [name, look, keys] of expected) {
+				expect(button(name)).toHaveClass(look);
+				await waitFor(() =>
+					expect(button(name).getAttribute("aria-keyshortcuts")).toBe(
+						keys,
+					),
+				);
+			}
+		},
+	);
+
+	test("a Not active category's Change limit asks for it", async () => {
+		serve({ history: never, payees: never });
+		const { user, onChangeLimit } = renderDetail("transportation", "2026-08");
+		await user.click(button("Change limit"));
+		expect(onChangeLimit).toHaveBeenCalledOnce();
+	});
+
+	test("Close details is small and has no outline", () => {
+		serve({ history: never, payees: never });
+		renderDetail("food", "2026-10");
+		expect(button("Close details")).toHaveClass("size-8");
+		expect(button("Close details")).toHaveClass("border-transparent");
+	});
+
+	test("Where it went shows for a single payee, under the category's avatar", async () => {
+		const answer = payeeSummary();
+		serve({
+			payees: () => ok({ ...answer, byPayee: answer.byPayee?.slice(0, 1) }),
+		});
+		renderDetail("food", "2026-10");
+		const where = screen.getByRole("region", {
+			name: "Where it went in October",
+		});
+		const link = await within(where).findByRole("link");
+		expect(within(where).getAllByRole("listitem")).toHaveLength(1);
+		expect(link.getAttribute("href")).toContain("cat=food");
+	});
+
+	test("while a Remove is on its way, Remove rests", () => {
+		serve({ history: never, payees: never });
+		const view = monthAnswer("2026-10");
+		const subject = subjectOf(
+			{
+				...view,
+				budgets: view.budgets.map((row) =>
+					row.category === "food" ?
+						{
+							...row,
+							overrides: [{ month: "2026-12", limitMinor: 700000 }],
+						}
+					:	row,
+				),
+			},
+			"food",
+		);
+		const noop = () => {};
+		renderInApp(
+			<BudgetPanelDetail
+				category="food"
+				subject={subject}
+				month="2026-10"
+				formats={IN}
+				isDocked
+				isRemoving
+				onClose={noop}
+				onAdd={noop}
+				onChangeLimit={noop}
+				onStop={noop}
+				onDelete={noop}
+				onRemoveMonthLimit={noop}
+			/>,
+		);
+		expect(button("Remove ₹7,000.00 in Dec 2026 only")).toHaveAttribute(
+			"aria-disabled",
+			"true",
+		);
+	});
+});
+
+describe("a month with more refunds than spending", () => {
+	test("the amount keeps its own colour, the minus saying enough", () => {
+		serve();
+		const october = monthAnswer("2026-10");
+		renderDetail("food", "2026-10", {
+			view: {
+				...october,
+				budgets: october.budgets.map((row) => ({
+					...row,
+					spentMinor: -5000,
+					utilizationTenths: 0,
+				})),
+			},
+		});
+		const amount = document.querySelector(".text-figure");
+		expect(amount).toHaveTextContent("−₹50.00");
+		expect(amount).not.toHaveClass("text-neg");
+	});
+});
+
+test("the limit history marks the item in force in the month shown", () => {
+	serve();
+	renderDetail("food", "2026-10");
+	expect(
+		within(screen.getByRole("region", { name: "Limit history" })).getByText(
+			"In force in October",
+		),
+	).toBeVisible();
 });

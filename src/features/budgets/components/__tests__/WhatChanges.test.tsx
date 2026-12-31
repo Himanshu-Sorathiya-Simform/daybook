@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 
 import type { BudgetChange } from "@/lib/budgets/preview";
+import { goldenBudget } from "@/lib/budgets/__tests__/golden";
 import { goldenPreview } from "../../lib/__tests__/fixtures";
 import type { Formats } from "../../lib/labels";
 import type { PreviewContext } from "../../lib/preview";
@@ -188,5 +189,33 @@ describe("WhatChanges' root", () => {
 	test("takes a className", () => {
 		renderChanges(from("2026-09", 700000), { className: "extra" });
 		expect(screen.getByRole("region")).toHaveClass("extra");
+	});
+});
+
+describe("what it hands to its parts", () => {
+	test.each([
+		["cards", from("2026-09", 700000), 3],
+		["the table", from("2023-11", 400000), 4],
+	] as const)(
+		"while the spending loads, %s hold the states' places",
+		(_name, change, count) => {
+			const { container } = renderChanges(
+				change,
+				{ figures: "loading" },
+				count === 3 ? "food" : "shopping",
+			);
+			expect(container.querySelectorAll(".h-lh")).toHaveLength(count);
+		},
+	);
+
+	test("the table says why a month stays as it is", () => {
+		const change = from("2026-06", 700000);
+		renderChanges(change, {
+			preview: goldenPreview("food", change, {
+				...goldenBudget("food"),
+				overrides: [{ month: "2026-10", limitMinor: 800000 }],
+			}),
+		});
+		expect(screen.getByText("Keeps its one-month limit")).toBeVisible();
 	});
 });

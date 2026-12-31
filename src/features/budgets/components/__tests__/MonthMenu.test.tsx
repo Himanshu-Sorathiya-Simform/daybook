@@ -70,7 +70,7 @@ const empty = (year: number) => ({
 	})),
 });
 
-function renderMenu(numberLocale = "hi-IN-u-nu-latn") {
+function renderMenu(numberLocale = "hi-IN-u-nu-latn", dateLocale = "en-IN") {
 	const onPick = vi.fn();
 	const close = vi.fn();
 	const view = renderInApp(
@@ -78,7 +78,7 @@ function renderMenu(numberLocale = "hi-IN-u-nu-latn") {
 			value="2026-10"
 			current="2026-11"
 			range={{ first: "2023-11", last: "2027-11" }}
-			dateLocale="en-IN"
+			dateLocale={dateLocale}
 			numberLocale={numberLocale}
 			onPick={onPick}
 			close={close}
@@ -300,4 +300,15 @@ describe("choosing", () => {
 			).toHaveFocus(),
 		);
 	});
+});
+
+test("the months are named in the profile's language, over a small This month button", async () => {
+	route(network, "get", "/api/budgets/summary", () => ok(empty(2026)));
+	renderMenu("de-DE", "de-DE");
+	expect(
+		await screen.findByRole("option", { name: "Oktober 2026" }),
+	).toBeVisible();
+	const button = screen.getByRole("button", { name: "This month" });
+	expect(button).toHaveClass("h-8");
+	expect(button).toHaveClass("border-line-strong");
 });

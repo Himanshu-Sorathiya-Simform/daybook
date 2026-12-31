@@ -773,3 +773,21 @@ describe("PREVIEW_TEXT", () => {
 		expect(PREVIEW_TEXT.heading).toBe("What changes");
 	});
 });
+
+test("the preview's own words", () => {
+	expect(PREVIEW_TEXT).toMatchObject({
+		carriesOn: "Carries on until you change it",
+		carriesOnLower: "carries on until you change it",
+		tableCaption: "Months that change",
+		months: "Months",
+		limit: "Limit",
+		state: "State",
+		showFewer: "Show fewer",
+	});
+});
+
+test("a month that was on track and loses its limit shows the state it leaves", () => {
+	expect(oldState(month({ newLimitMinor: null, newTenths: null }), IN)).toBe(
+		"20.0% On track",
+	);
+});

@@ -94,3 +94,29 @@ describe("useBudgetPreview (BR-F04-26)", () => {
 		expect(result.current.preview).toMatchObject({ blocked: false });
 	});
 });
+
+describe("what it asks for", () => {
+	test("nothing, however long the limit stays wrong", async () => {
+		const reads = serveHistory();
+		setup({ typed: parseAmount("abc", IN) });
+		await new Promise((done) => setTimeout(done, 50));
+		expect(reads).toHaveLength(0);
+	});
+
+	test("one month only: up to the month after it, not the current one", async () => {
+		const reads = serveHistory();
+		const { result } = setup({ scope: "month", month: "2026-08" });
+		await waitFor(() => expect(result.current.figures).toBe("ready"));
+		const query = new URL(reads[0]!.path, "http://x").searchParams;
+		expect(query.get("to")).toBe("2026-09");
+		expect(query.get("months")).toBe("3");
+	});
+
+	test("until the spending is there, each month counts as none", () => {
+		serveHistory();
+		const { result } = setup();
+		expect(result.current.preview).toMatchObject({
+			months: [{ month: "2026-11", spentMinor: 0 }],
+		});
+	});
+});

@@ -204,3 +204,13 @@ describe("CONFLICT_TEXT", () => {
 		]);
 	});
 });
+
+test("the conflict view's own words", () => {
+	expect(CONFLICT_TEXT).toMatchObject({
+		deleteIntro:
+			"It changed after you chose to delete it. Delete it anyway, or keep it as it is saved now.",
+		month: "Month",
+		keepMine: "Keep mine",
+		keepTheirs: "Keep theirs",
+	});
+});

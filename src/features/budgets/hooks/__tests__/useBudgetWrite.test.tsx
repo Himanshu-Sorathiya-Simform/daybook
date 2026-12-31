@@ -2,6 +2,7 @@ import { act } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { ApiRequestError } from "@/lib/api/client";
+import { QUERY_ROOTS } from "@/lib/api/query-keys";
 import { budgetAnswer } from "../../lib/__tests__/fixtures";
 import { readBudgetDeleteRefusal } from "../../lib/write-errors";
 import { renderHookInApp, testClient } from "./helpers";
@@ -159,5 +160,37 @@ describe("useBudgetWrite (BR-F04-23, section 8)", () => {
 				conflictOf: () => "x",
 			}),
 		).rejects.toThrow("bug");
+	});
+});
+
+describe("the line under the dialog", () => {
+	test("goes once a field changes, and on reset", async () => {
+		const { result, refused } = setup();
+		await refused(new ApiRequestError("network"));
+		expect(result.current.failure).not.toBeNull();
+		act(() => result.current.clearField("limitMinor"));
+		expect(result.current.failure).toBeNull();
+		await refused(new ApiRequestError("network"));
+		act(() => result.current.reset());
+		expect(result.current.failure).toBeNull();
+	});
+
+	test("says what a 422 names no field for, beside the field's own message", async () => {
+		const { result, refused } = setup();
+		await refused(
+			http(422, "validation_failed", {
+				fields: { limitMinor: "Too big.", id: "Send another id." },
+			}),
+		);
+		expect(result.current.server).toEqual({ limitMinor: "Too big." });
+		expect(result.current.failure).toBe("Send another id.");
+	});
+
+	test("a Budget deleted elsewhere reads the profile again, since the count changed", async () => {
+		const { refused, invalidate } = setup();
+		await refused(http(404, "not_found"));
+		expect(invalidate).toHaveBeenCalledWith({
+			queryKey: [QUERY_ROOTS.profile],
+		});
 	});
 });

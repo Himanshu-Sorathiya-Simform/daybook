@@ -836,3 +836,33 @@ describe("look", () => {
 		expect(grid().parentElement).toHaveClass("overflow-x-auto");
 	});
 });
+
+describe("small parts of the table", () => {
+	test("State tells Nearing limit from On track: reversed, On track comes first", async () => {
+		const { user } = renderTable({ view: SEPTEMBER });
+		await user.click(heading("State"));
+		await user.click(heading("State"));
+		expect(order()[0]).toBe("budget:entertainment");
+	});
+
+	test("every figure's heading and cells are aligned right and padded", () => {
+		renderTable({ view: OCTOBER });
+		for (const key of ["budget:food", "total", "unbudgeted:housing"]) {
+			const row = cellsOf(rowOf(key));
+			expect(row).toHaveLength(6);
+			for (const [i, cell] of row.entries()) {
+				expect(cell).toHaveClass("px-2.5");
+				expect(cell).toHaveClass("py-2.75");
+				expect(cell).toHaveClass("whitespace-nowrap");
+				expect(cell.classList.contains("text-right")).toBe(i > 0 && i < 5);
+			}
+		}
+		for (const name of ["Limit", "Spent", "Remaining", "Utilization"])
+			expect(heading(name)).toHaveClass("text-right");
+	});
+
+	test("what remains in total follows the number locale", () => {
+		renderTable({ view: OCTOBER, formats: { ...IN, numberLocale: "de-DE" } });
+		expect(cells("total")[3]).toMatch(/2\.168,00/);
+	});
+});

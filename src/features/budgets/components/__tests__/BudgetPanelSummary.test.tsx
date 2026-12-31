@@ -151,3 +151,19 @@ describe("BudgetPanelSummary (BR-F04-30)", () => {
 		expect(container.firstElementChild).toHaveClass("flex", "mt-2");
 	});
 });
+
+test("while the month loads, each line holds the place of its own text", () => {
+	const { container } = render(
+		<BudgetPanelSummary
+			month="2026-10"
+			view={undefined}
+			formats={IN}
+		/>,
+	);
+	const lines = [...container.querySelectorAll(".h-lh")];
+	expect(lines).toHaveLength(6);
+	for (const [i, line] of lines.entries()) {
+		expect(line).toHaveClass(i % 2 === 0 ? "text-body" : "text-caption");
+		expect(line.firstElementChild).toHaveClass(i % 2 === 0 ? "w-24" : "w-48");
+	}
+});

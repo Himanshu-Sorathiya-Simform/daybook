@@ -111,3 +111,28 @@ describe("LimitHistory (BR-F04-30)", () => {
 		);
 	});
 });
+
+describe("small parts of the history", () => {
+	test("the marks and the dot between words are for the eye only", () => {
+		renderHistory({ rules: FOOD_RAISED });
+		for (const item of within(screen.getByRole("list")).getAllByRole("listitem"))
+			expect(item.querySelector(".size-2\\.5")).toHaveAttribute(
+				"aria-hidden",
+				"true",
+			);
+		expect(screen.getByText("·")).toHaveAttribute("aria-hidden", "true");
+	});
+
+	test("Remove is a small quiet button, and rests while one is on its way", async () => {
+		const { user, onRemove } = renderHistory({
+			rules: FOOD_RAISED,
+			isRemoving: true,
+		});
+		const remove = screen.getByRole("button");
+		expect(remove).toHaveClass("text-caption");
+		expect(remove).toHaveClass("text-accent");
+		expect(remove).toHaveAttribute("aria-disabled", "true");
+		await user.click(remove);
+		expect(onRemove).not.toHaveBeenCalled();
+	});
+});

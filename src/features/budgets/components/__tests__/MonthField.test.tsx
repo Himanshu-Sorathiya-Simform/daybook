@@ -185,3 +185,44 @@ describe("MonthField (BR-F04-28)", () => {
 		expect(container.firstElementChild).toHaveClass("flex", "mt-2");
 	});
 });
+
+describe("small parts of the field", () => {
+	const frame = () =>
+		new Promise((done) => requestAnimationFrame(() => done(null)));
+
+	test("it does not take the focus when it first shows", async () => {
+		renderField();
+		await frame();
+		await frame();
+		expect(document.body).toHaveFocus();
+	});
+
+	test("the label is read once, as the chips' name", () => {
+		renderField();
+		expect(screen.getByText("Apply from")).toHaveAttribute(
+			"aria-hidden",
+			"true",
+		);
+	});
+
+	test("the grid starts on its month, marks this month and speaks the profile's language", async () => {
+		const { user } = renderField({ formats: { ...IN, dateLocale: "de-DE" } });
+		await user.click(chip("Other month"));
+		expect(
+			screen.getByRole("option", { name: "November 2026, this month" }),
+		).toHaveFocus();
+		expect(screen.getByRole("option", { name: "Dezember 2026" })).toBeVisible();
+	});
+
+	test("the grid opens under the chips, at their left edge", async () => {
+		const { user } = renderField();
+		const holder = chips().parentElement as HTMLElement;
+		vi.spyOn(holder, "getBoundingClientRect").mockReturnValue(
+			new DOMRect(100, 50, 600, 30),
+		);
+		await user.click(chip("Other month"));
+		const popover = screen.getByRole("dialog", { name: "Other month" })
+			.parentElement as HTMLElement;
+		expect(popover).toHaveStyle({ left: "100px", top: "86px" });
+	});
+});

@@ -65,6 +65,7 @@ function renderDialog(
 	kind: DialogKind,
 	category: ExpenseCategory | null,
 	month: Month = "2026-10",
+	locale: BudgetsLocale = IN,
 ) {
 	const handlers = {
 		onClose: vi.fn(),
@@ -77,7 +78,7 @@ function renderDialog(
 			kind={kind}
 			category={category}
 			view={monthAnswer(month)}
-			locale={IN}
+			locale={locale}
 			{...handlers}
 		/>,
 	);
@@ -119,6 +120,15 @@ describe("Add a Budget (BR-F04-19)", () => {
 		await waitFor(() =>
 			expect(screen.getByRole("radio", { name: "Utilities" })).toHaveFocus(),
 		);
+		expect(posts).toHaveLength(0);
+	});
+
+	test("Save with only the limit missing sends nothing and goes to the limit", async () => {
+		const posts = route(network, "post", "/api/budgets", () => ok({}));
+		const { user } = renderDialog("add", "housing");
+		await user.click(button("Add Budget from November"));
+		expect(screen.getByText("Enter a limit.")).toBeVisible();
+		await waitFor(() => expect(limitBox()).toHaveFocus());
 		expect(posts).toHaveLength(0);
 	});
 
@@ -1560,5 +1570,151 @@ describe("What changes and its notes (BR-F04-26, BR-F04-27)", () => {
 				"Transportation gets a Budget in 2 months that had none.",
 			),
 		).toBeVisible();
+	});
+});
+
+describe("what the dialog hands to its parts", () => {
+	const never = () => new Promise<Response>(() => {});
+	const waits = (name: string | RegExp) =>
+		expect(button(name)).toHaveAttribute("aria-disabled", "true");
+
+	test("it is wide, with a plain Cancel beside the main button", () => {
+		renderDialog("change", "food");
+		expect(dialog().parentElement).toHaveClass("max-w-160");
+		expect(button("Cancel")).toHaveClass("border-line-strong");
+		expect(button("Change from November")).toHaveClass("bg-accent");
+	});
+
+	test("a change says no note until the server sends one", () => {
+		renderDialog("change", "food");
+		expect(within(dialog()).queryByRole("status")).toBeNull();
+	});
+
+	test("Add for a category whose Budget has not started leaves the limit empty", () => {
+		renderDialog("add", "transportation", "2026-09");
+		expect(chip(/^Transportation/)).toBeChecked();
+		expect(limitBox()).toHaveValue("");
+	});
+
+	test("the limit box is named for the browser, and written the profile's way", () => {
+		renderDialog("change", "food", "2026-10", {
+			...IN,
+			currency: "USD",
+			numberLocale: "en-CA",
+		});
+		expect(limitBox()).toHaveAttribute("name", "limit");
+		expect(limitBox().parentElement).toHaveTextContent("US$");
+	});
+
+	test("the browser's own checks are off, and a submit stays inside the dialog", async () => {
+		const outside = vi.fn();
+		renderInApp(
+			<div onSubmit={outside}>
+				<BudgetDialog
+					isOpen
+					kind="change"
+					category="food"
+					view={monthAnswer("2026-10")}
+					locale={IN}
+					onClose={vi.fn()}
+					onDeleteInstead={vi.fn()}
+				/>
+			</div>,
+		);
+		const form = screen.getByRole("form");
+		expect(form).toHaveAttribute("novalidate");
+		// `false`: the page's own submit, a reload, was prevented.
+		expect(fireEvent.submit(form)).toBe(false);
+		expect(outside).not.toHaveBeenCalled();
+	});
+
+	test("a Stop reads no spending for a limit it does not ask for", async () => {
+		const histories = route(
+			network,
+			"get",
+			"/api/budgets/history",
+			({ path }) => {
+				const query = new URL(path, "http://x").searchParams;
+				return ok(
+					historyAnswer(
+						"food",
+						query.get("to") as Month,
+						Number(query.get("months")),
+					),
+				);
+			},
+		);
+		renderDialog("stop", "food");
+		await waitFor(() => expect(histories.length).toBeGreaterThan(0));
+		await act(() => delay(20));
+		expect(
+			histories.filter((each) => each.path.endsWith("to=2026-10&months=2")),
+		).toHaveLength(0);
+	});
+
+	test("choosing another category goes back to a month onward", async () => {
+		const posts = route(network, "post", "/api/budgets", never);
+		const { user } = renderDialog("add", null, "2026-09");
+		await user.click(screen.getByText("Transportation"));
+		await user.click(chip(/^One month only/));
+		await user.click(screen.getByText("Health"));
+		await user.click(screen.getByText("Transportation"));
+		expect(chip(/^From a month onward/)).toBeChecked();
+		await user.click(screen.getByText("Health"));
+		expect(button("Add Budget from November")).toBeVisible();
+		await user.type(limitBox(), "1500");
+		await user.click(button("Add Budget from November"));
+		await waitFor(() => expect(posts).toHaveLength(1));
+		expect(posts[0]?.body).toMatchObject({
+			category: "health",
+			from: "2026-11",
+		});
+	});
+
+	test("the server's word on the category shows under it, and goes with the next choice", async () => {
+		route(network, "post", "/api/budgets", () =>
+			refuse(422, "validation_failed", {
+				fields: { category: "Choose another category." },
+			}),
+		);
+		const { user } = renderDialog("add", null);
+		await user.click(screen.getByText("Health"));
+		await user.type(limitBox(), "1500");
+		await user.click(button("Add Budget from November"));
+		expect(await screen.findByText("Choose another category.")).toBeVisible();
+		await user.click(screen.getByText("Education"));
+		expect(screen.queryByText("Choose another category.")).toBeNull();
+	});
+
+	test("while a new Budget is sent, every field and the Close button wait", async () => {
+		route(network, "post", "/api/budgets", never);
+		const { user } = renderDialog("add", null);
+		await user.click(screen.getByText("Health"));
+		await user.type(limitBox(), "1500");
+		await user.click(button("Add Budget from November"));
+		await waitFor(() => waits("Cancel"));
+		waits("Add Budget from November");
+		expect(limitBox()).toBeDisabled();
+		for (const name of ["Category", "Apply from"])
+			for (const each of within(
+				screen.getByRole("radiogroup", { name }),
+			).getAllByRole("radio"))
+				expect(
+					each.hasAttribute("disabled")
+						|| each.getAttribute("aria-disabled") === "true",
+				).toBe(true);
+	});
+
+	test("while a change is sent, For how long waits too", async () => {
+		route(network, "patch", "/api/budgets/:id", never);
+		const { user } = renderDialog("change", "food");
+		await user.clear(limitBox());
+		await user.type(limitBox(), "7000");
+		await user.click(button("Change from November"));
+		await waitFor(() => waits("Cancel"));
+		for (const each of within(
+			screen.getByRole("radiogroup", { name: "For how long" }),
+		).getAllByRole("radio"))
+			expect(each).toBeDisabled();
 	});
 });

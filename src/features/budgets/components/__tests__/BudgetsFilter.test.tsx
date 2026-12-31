@@ -83,3 +83,8 @@ describe("BudgetsFilter (BR-F04-31)", () => {
 		expect(container.firstElementChild).toHaveClass("flex", "flex-col", "mb-2");
 	});
 });
+
+test("the chips are named Showing", () => {
+	renderFilter();
+	expect(screen.getByRole("grid", { name: "Showing" })).toBeVisible();
+});

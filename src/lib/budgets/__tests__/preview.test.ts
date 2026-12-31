@@ -607,3 +607,14 @@ describe("other changes", () => {
 		expect(JSON.stringify(rules)).toBe(before);
 	});
 });
+
+test("a change for one month says nothing of the one-month limits after it", () => {
+	const rules = setMonth(rulesOf("food"), "2026-12", 800000);
+	expect(
+		preview(
+			"food",
+			{ scope: "month", month: "2026-10", limitMinor: 700000 },
+			rules,
+		),
+	).toMatchObject({ notes: [{ kind: "oneMonth", month: "2026-10" }] });
+});

@@ -194,3 +194,24 @@ describe("ConflictDialog (BR-F04-23, D-567)", () => {
 		expect(screen.getByRole("dialog").parentElement).toHaveClass("extra");
 	});
 });
+
+test("two lines of the saved version stay two lines, in even figures, beside a narrow month column", () => {
+	const [first] = ROWS;
+	renderConflict({
+		rows: [
+			{
+				...(first as (typeof ROWS)[number]),
+				mine: ["₹1.00", "₹2.00 only"],
+				theirs: ["₹3.00", "₹4.00 only"],
+			},
+		],
+	});
+	const cells = [...document.querySelectorAll("td")].map(
+		(each) => each.textContent,
+	);
+	expect(cells).toEqual(["₹1.00\n₹2.00 only", "₹3.00\n₹4.00 only"]);
+	expect(screen.getByRole("table")).toHaveClass("figures");
+	expect(screen.getByRole("columnheader", { name: "Month" })).toHaveClass(
+		"w-[26%]",
+	);
+});

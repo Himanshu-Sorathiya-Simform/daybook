@@ -141,3 +141,9 @@ describe("PreviewCards' root", () => {
 		expect(screen.getByRole("list")).toHaveClass("extra");
 	});
 });
+
+test("a change onward dims none of its months, and marks its tail", () => {
+	const { container } = renderCards(RETRO);
+	for (const at of [0, 1, 2]) expect(cards()[at]).not.toHaveClass("border-dashed");
+	expect(container.querySelector('[data-part="tail"]')).toBe(cards()[3]);
+});

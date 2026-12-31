@@ -460,3 +460,25 @@ describe("Where it went (BR-F04-30, BR-F04-17)", () => {
 		expect(seeTransactions(count)).toBe(text);
 	});
 });
+
+test("the panel's own words", () => {
+	expect(PANEL_TEXT).toMatchObject({
+		thisMonth: "This month",
+		howLimitsWork: "How limits work",
+		lastSixMonths: "Last 6 months",
+		viewAsTable: "View as table",
+		viewAsChart: "View as chart",
+		month: "Month",
+		limit: "Limit",
+		spent: "Spent",
+		used: "Used",
+		limitHistory: "Limit history",
+		oneMonth: "One month",
+		remove: "Remove",
+		whereItWent: "Where it went",
+		addBudget: "Add a Budget",
+		changeLimit: "Change limit",
+		stop: "Stop",
+		delete: "Delete",
+	});
+});
