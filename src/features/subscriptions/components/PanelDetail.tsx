@@ -4,6 +4,7 @@ import { useFormatForAria, useSuspendCharacterKeys } from "@tanstack/react-hotke
 import { Pause, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { RetryLine } from "@/components/feedback/RetryLine";
 import { Button } from "@/components/actions/Button";
 import { IconButton } from "@/components/actions/IconButton";
 import { Badge } from "@/components/data/Badge";
@@ -27,7 +28,6 @@ import {
 } from "../lib/panel";
 import { keysFor } from "../lib/menu";
 import type { SubscriptionItem } from "../lib/types";
-import { ChargesRetry } from "./ChargesRetry";
 import { ChargeTimeline } from "./ChargeTimeline";
 import { ChargeTimelineSkeleton } from "./ChargeTimelineSkeleton";
 import { StatusBox } from "./StatusBox";
@@ -95,7 +95,7 @@ export function PanelDetail({
 	const chargesBody = () => {
 		if (failed) {
 			return (
-				<ChargesRetry
+				<RetryLine
 					message={PANEL_TEXT.chargesFailed}
 					retryLabel={PANEL_TEXT.retry}
 					onRetry={() => void charges.refetch()}

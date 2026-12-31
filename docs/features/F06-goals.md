@@ -6,12 +6,12 @@ A Goal is a savings target, such as an emergency fund, a vacation or a car. Mone
 
 Free includes 3 active Goals; Premium is unlimited. When Premium lapses, nothing is deleted: the user's chosen 3 Goals (by default the 3 oldest) stay editable, and the rest become read-only until the user upgrades or changes the choice. A locked Goal can still be archived and its money returned.
 
-| Item       | Value                                                                                                                                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Milestone  | M2 (Goals, states, money actions, pace, the cap). Stand-ins (D-241): before M4 the limit popover has no Upgrade button and no lapse can happen (F12); before M5, writes are online only, as in F03                             |
-| Plan       | Free: 3 active Goals. Premium: unlimited (`goals.active.max`)                                                                                                                                                                  |
-| Depends on | [F03](F03-transactions.md) (contributions and withdrawals), [P4](../platform/P4-capabilities.md) (the limit and its lock), [P2](../platform/P2-data-access-and-security.md); F12 (plan changes); F08, F09, F11, F13 read Goals |
-| Decisions  | D-21, D-25, D-29, D-97 to D-103, D-198, D-213, D-223, D-237, D-241, D-258 to D-269, D-580, D-629, D-678 to D-693                                                                                                               |
+| Item       | Value                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Milestone  | M2 (Goals, states, money actions, pace, the cap). Stand-ins (D-241): before M4 no screen of this spec shows an Upgrade button, and no lapse can happen (F12), so only a test locks a Goal; before M5, writes are online only: offline, a dialog's save button rests with "You are offline. Connect to save.", a failed save keeps the dialog open, and no row or figure is pending |
+| Plan       | Free: 3 active Goals. Premium: unlimited (`goals.active.max`)                                                                                                                                                                                                                                                                                                                      |
+| Depends on | [F03](F03-transactions.md) (contributions and withdrawals), [P4](../platform/P4-capabilities.md) (the limit and its lock), [P2](../platform/P2-data-access-and-security.md); F12 (plan changes); F08, F09, F11, F13 read Goals                                                                                                                                                     |
+| Decisions  | D-21, D-25, D-29, D-97 to D-103, D-198, D-213, D-223, D-237, D-241, D-258 to D-269, D-580, D-629, D-678 to D-711                                                                                                                                                                                                                                                                   |
 
 ## 1. User stories
 
@@ -132,11 +132,11 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
 
 - **BR-F06-24** **Add money** opens from the panel, for an active, unlocked Goal: "Add money to Vacation".
     - **Amount,** focused, starting at the suggestion (BR-F06-42), under F03's amount rules.
-    - **Quick amounts,** up to three, without repeats and only when above zero, in this order: this month's share, "₹5,000.00 keeps March on time" (a `monthly` Goal); the pace, at most what remains, "₹5,000.00, your usual month" (a Goal without a date); the last contribution when it is less than what remains, "₹3,000.00 like last time"; and what remains, "₹25,000.00 finishes it".
+    - **Quick amounts,** up to three, without repeats, only when above zero and at most the largest amount of one Transaction (MON-5), in this order: this month's share, "₹5,000.00 keeps March on time" (a `monthly` Goal); the pace, at most what remains, "₹5,000.00, your usual month" (a Goal without a date); the last contribution when it is less than what remains, "₹3,000.00 like last time"; and what remains, "₹25,000.00 finishes it". The last contribution comes from the Goal's Transactions, and its chip is left out while they load or when they fail.
     - **What changes,** once the amount is valid: the Goal's amount and percent, "Needed to make March" (or "Target reached"), and unallocated savings, each before and after.
     - **The over-saving warning** (BR-F06-17).
-    - **"Today, 2 Nov"** with "Change date or add a note", which shows Date ("Today or one of the 10 days before.") and Note.
-    - **The button** reads "Add ₹5,000.00". It writes one contribution through `POST /api/transactions` (F03).
+    - **"Today, 2 Nov"** with "Change date or add a note", which shows Date ("Today or one of the 10 days before.") and Note. There is no time field: the Transaction has the current time, on the chosen date.
+    - **The button** reads "Add ₹5,000.00", or "Add money" without a valid amount. It writes one contribution through `POST /api/transactions` (F03).
 - **BR-F06-25** **Take money out** opens from the panel for any Goal with money in it that is not locked: "Take money out of Vacation". It is `POST /api/goals/[id]/take-out` with `{ withdrawalId, amountMinor, currency, occurredAt, occurredOn, createdAt, to }`, which writes one withdrawal and what `to` adds, in one transaction:
 
     | `to`                                       | Also writes                                                        | The dialog's choice                                                                                                                                                                                         |
@@ -145,17 +145,18 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     | `{ kind: "expense", id, payee, category }` | An expense of the same amount, under F03's rules for an expense    | "I spent it": "Also adds the expense, so you enter it once.", with Payee and Category                                                                                                                       |
     | `{ kind: "goal", id, goalId }`             | A contribution of the same amount to another active, unlocked Goal | "To another Goal" (or "To Emergency fund" when there is only one): "Moves it in one step.", with "Which Goal" when there are several, and that Goal's percent before and after. Left out when there is none |
     - **Every row** is an ordinary Transaction: source `manual`, the same `occurredAt`, `occurredOn` and `createdAt`, no note. The rows are not linked: changing one later never changes the other (D-681).
-    - **The amount** is at most what is in the Goal, else 422 on `amountMinor`: "You can take out at most ₹5,000.00 from Vacation." "Take all of it" fills it in.
+    - **The amount** is at most what is in the Goal, else 422 on `amountMinor`: "You can take out at most ₹5,000.00 from Vacation." Under the field stand "₹5,000.00 is in Vacation." and "Take all of it", which fills it in. The field starts empty.
     - **The same Goal** as `goalId` is 422 on `to.goalId`.
-    - **What changes** shows the Goal, "Spending in November" for an expense, and unallocated savings ("no change" when it stays the same).
-    - **The button** reads "Take out ₹2,000.00", "Take out and add expense" or "Move ₹2,000.00".
+    - **The choices** stand under "Where is it going?". The chosen one's boxes (Payee and Category, or Which Goal) stand right under it, and Tab goes from the choice to them. Payee suggests the user's payees as F03's dialog does, and one that is chosen fills its last category (D-698). There is no date field: the rows are dated now.
+    - **What changes** shows the Goal, "Spending in November" for an expense, from F03's summary (D-697), and unallocated savings ("no change" when it stays the same).
+    - **The button** reads "Take out ₹2,000.00", "Take out and add expense" or "Move ₹2,000.00", or "Take money out" without a valid amount.
 
 - **BR-F06-26** **Share out** adds to several Goals in one save. It opens from "Share it out" in the summary while unallocated savings are not negative and some active, unlocked Goal is below its target. It is `POST /api/goals/share` with `{ items: [{ id, goalId, amountMinor }], currency, occurredAt, occurredOn, createdAt }`: 1 to 50 items, each with its own Goal, each written as one contribution.
     - **All or nothing:** a missing Goal is 422 `parent_missing` and one that takes no contributions is 422 `goal_read_only`, each naming the Goal in `details.goalId`, and no row is written.
     - **The dialog,** "Share out your savings", shows "Unallocated now", then each such Goal in the page's order with its bar, "16.7% → 33.3%", why the amount was suggested, and an amount; then "Going to Goals" and "Left unallocated". The reasons are "₹5,000.00 keeps March on time", "on time this month", "due by 30 Nov", "your usual month is ₹5,000.00" and "no usual amount yet".
     - **It starts** with each Goal's suggestion, in the page's order, never more in all than the unallocated savings: once they run out, the rest start at 0 (BR-F06-42). "Clear amounts" empties them. An empty amount is 0 and is not sent.
-    - **The button** reads "Add ₹10,000.00 to 2 Goals" and rests while the total is 0. A total above the unallocated savings shows "This is more than your unallocated savings. You can still save it."
-- **BR-F06-42** **The suggested amount** for a Goal is, at most what remains: all that remains when its status is `dueThisMonth`; else this month's share when it has one; else the pace less what this month already has, at least 0; and 0 for a Goal with no pace yet.
+    - **The button** reads "Add ₹10,000.00 to 2 Goals", or "Add to Goals", resting, while the total is 0. A total above the unallocated savings shows "This is more than your unallocated savings. You can still save it."
+- **BR-F06-42** **The suggested amount** for a Goal is, at most what remains: all that remains when its status is `dueThisMonth`; else this month's share when it has one; else the pace less what this month already has, at least 0; and 0 for a Goal with no pace yet. The dialogs start with at most the largest amount of one Transaction (MON-5).
 - **BR-F06-44** **Checks shared by the money requests,** share out, take out and `money` alike. Share out and take out run them in F03's order, and `money` in BR-F06-47's: the shape; the profile lock; an answer for ids already written; the currency; the dates (F03's future limit and entry window, on the request's one date); the Goals, locked in id order, then their state and floor; the writes.
     - **A retry:** when every id the request names is already one of the user's Transactions, it answers 200 with those rows and writes nothing (API-5). When only some are, one belongs to someone else, or a row is not on the Goal the request names for it, it is 409 `id_conflict`. The ids are read again once the Goals are locked, before their state and floor are judged, so two copies of one request at once write it once and both answer 200.
     - **Ids** within one request must differ: 422 `validation_failed`.
@@ -174,7 +175,8 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
 
 **Undo** (D-685)
 
-- **BR-F06-31** After each confirmed write other than a delete or a choice of editable Goals, an inline notice with Undo confirms it, never a toast. It shows in the panel when it is about the selected Goal, and above the list, with Dismiss, otherwise.
+- **BR-F06-31** After each confirmed write other than a delete or a choice of editable Goals, an inline notice with Undo confirms it, never a toast. It shows in the panel when it is about the selected Goal, and above the list otherwise, with Dismiss in both. When the button that had the focus is gone after a write, an Undo or a Dismiss, the focus moves to the Goal's row, or to New Goal when the Goal is gone (NFR-13). A focus that was on the row of a deleted Goal goes to the row beside it, as in any list. A notice in the panel scrolls into view, since the button that wrote can be far below it.
+    - **What is selected** (D-704): the Goal a write is about, when the panel is docked or a Goal was selected; its group opens when the write completed or archived it. A delete clears the selection, and Share out leaves it as it was.
     - **The words:** "Added ₹5,000.00 to Vacation." (and " It has reached its target." when it has just done so); "Took ₹2,000.00 out of Vacation." followed by " ₹2,000.00 is back in your unallocated savings.", " ₹2,000.00 recorded as spent at IndiGo." or " ₹2,000.00 moved to Emergency fund."; "Added ₹10,000.00 to 2 Goals."; "New laptop created." (and " ₹5,000.00 added from your unallocated savings."); "Vacation saved."; "Vacation completed." and "Vacation archived.", each with the same endings; "Vacation reopened."
     - **A delete** shows "Vacation deleted." or "Vacation deleted with its 3 Transactions.", with Dismiss and no Undo.
     - **No Undo is offered** for Complete or Archive when the active Goals left are still at or above the limit, which is always so for a locked Goal: putting it back would need a slot that isn't free (BR-F06-09).
@@ -212,17 +214,18 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
         2. Take the advisory lock of BR-F06-02.
         3. Lock every Goal of the user, whatever its state, with `SELECT ... FOR UPDATE ORDER BY id`.
     - **The write:** it validates the ids, sets `keepEditable` on the chosen Goals and clears it on every other Goal. Neither change bumps `version` or `updatedAt`, so queued Goal edits never conflict with a choice.
-- **BR-F06-14** A locked Goal shows a lock badge. Its Transactions open read-only with "Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals." Its panel adds "You can still archive it and get its money back." with Choose Goals and Upgrade. It allows only Archive, with its money (BR-F06-43), and Delete.
-- **BR-F06-15** The lapse banner (root 5.5) reads "Premium ended, so 2 Goals are locked. Choose which 3 stay editable." with Choose and Upgrade. It shows while two things hold:
+- **BR-F06-14** A locked Goal shows a lock badge. Its Transactions open read-only with "Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals." Its panel adds "You can still archive it and get its money back." with Choose Goals, and Upgrade from M4. It allows only Archive, with its money (BR-F06-43), and Delete.
+- **BR-F06-15** The lapse banner (root 5.5) reads "Premium ended, so 2 Goals are locked. Choose which 3 stay editable." ("1 Goal is locked" for one) with Choose, and Upgrade from M4. It shows while two things hold:
 
     - some Goal is locked;
     - the profile's `goalsChosenAt` is empty, or earlier than `lapseSeenAt` in F12's plan record: the request-clock time when Daybook saw the latest Premium end.
 
-    A second lapse therefore asks again. After a choice, a notice stays on `/goals` only: "2 Goals are locked." with Change and Upgrade.
+    A second lapse therefore asks again. After a choice, a notice stays on `/goals` only: "2 Goals are locked." with Change, and Upgrade from M4.
 
+    - **Where it shows** (D-703): on `/goals`, in its place there (BR-F06-22); on every other page, at the top as a global banner; never twice. Choose opens the choose dialog (BR-F06-40). From another page it goes to `/goals?choose=1`, which opens the dialog once the Goals have loaded; with no locked Goal it opens nothing, and the parameter is removed either way.
     - **Computed on the server:** `/api/me` (persisted) and the Goals summary both carry `lockedCount` and `needsChoice`, so the banner works offline from the last answer. F12's plan record supplies `lapseSeenAt` (BR-F12-11); without a plan record it is empty, and a lock with no choice made needs one. It uses Daybook's clock, not Stripe's, so a Stripe test clock cannot put it in Daybook's future.
 
-- **BR-F06-40** The choose dialog, "Choose 3 Goals to keep editable", lists every active Goal, oldest first, as a checkbox with its icon, name, "₹10,000.00 of ₹1,00,000.00 · last added 2 Oct" (or "nothing added yet") and "Stays editable" or "Locked", the Goals editable now being checked. It says "Nothing is deleted. The others stay visible but can't change, and you can still archive them and get their money back." with "2 of 3 chosen", Upgrade, Not now and Save choice, which rests until exactly L are chosen.
+- **BR-F06-40** The choose dialog, "Choose 3 Goals to keep editable", lists every active Goal, oldest first, as a checkbox with its icon, name, "₹10,000.00 of ₹1,00,000.00 · last added 2 Oct" (or "nothing added yet") and "Stays editable" or "Locked", the Goals editable now being checked. It says "Nothing is deleted. The others stay visible but can't change, and you can still archive them and get their money back." with "2 of 3 chosen", Not now and Save choice, which rests until exactly L are chosen. The Goals editable now can be saved as they are, which is a choice too. A saved choice has no Undo and no notice of its own: BR-F06-15's notice stays, with Change. When the Goals are read again while it is open, the picks stay, less any that ended or was deleted, and with nothing locked any more it says "Every Goal is editable, so there's nothing to choose." in place of the list (D-711). From M4 it adds "Or keep every Goal editable." with Upgrade.
 
 **Calculations shown**
 
@@ -233,7 +236,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     4. **Otherwise,** let m be the number of calendar months after the current month, up to and including the target month:
         - **m = 0** (the target is today or later this month): `dueThisMonth`, the whole remaining amount.
         - **m ≥ 1:** `monthly`, remaining ÷ m, rounded up to the minor unit (MON-7).
-- **BR-F06-17** The over-saving warning (D-102) appears in Add money, in Share out and in F03's dialog when new contributions are larger than all-time unallocated savings. It never blocks. In Add money it reads "This is more than your unallocated savings of ₹89,363.00. You can still save it.", with a negative figure shown as 0.00.
+- **BR-F06-17** The over-saving warning (D-102) appears in Add money, in Share out, under the opening amount of a new Goal (D-702) and in F03's dialog when new contributions are larger than all-time unallocated savings. It never blocks. In Add money and under the opening amount it reads "This is more than your unallocated savings of ₹89,363.00. You can still save it.", with a negative figure shown as 0.00.
 - **BR-F06-18** Percent above 100.0% is shown as it is ("112.0%"). The progress bar stops at full, and the status adds "Over target by ₹3,600.00."
 - **BR-F06-33** **Pace** (D-682), for an active Goal; a completed or archived one has `null` for all three. Integers only; month arithmetic is on calendar months.
     - **`paceMinor`:** contributions less withdrawals dated in the n full months before M, ÷ n, rounded half away from zero, with n the smaller of 3 and the number of months from the month of the Goal's `createdAt`, in the profile zone, to M. A month with nothing in it counts. It is `null` when n is 0, and can be zero or negative.
@@ -252,7 +255,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     | `behind`  | `monthly`, otherwise                                                 | "Behind. At your pace, about Sep 2027, 6 months late." or, with no projected month, "Behind. Nothing added in the last 3 full months." |
     | `noDate`  | No target date, and the pace is above 0                              | "At your pace, about May 2028."                                                                                                        |
     | `idle`    | No target date, otherwise                                            | "Nothing added in the last 3 full months."                                                                                             |
-    - A `noDate` Goal whose projected month is beyond the limit, and a `behind` one with a pace above zero in the same case, read "At your pace, over 50 years."
+    - A `noDate` Goal whose projected month is beyond the limit, and a `behind` one with a pace above zero in the same case, read "At your pace, over 50 years.", after "Behind." for the second.
     - "Nothing added in the last 3 full months." names the months the pace covers: "in the last full month" for one, "in the last 2 full months" for two. With money taken out and a negative pace it reads "More taken out than added" in place of "Nothing added".
     - A locked Goal reads "Locked. Its Transactions can't change." instead.
     - A month is named "March", and "March 2028" when it is 12 or more months away and in another year.
@@ -266,13 +269,15 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
 
 **Deleting (D-100, D-263)**
 
-- **BR-F06-19** A Goal with no Transactions is deleted directly, after "Delete Vacation?" with "It has no Transactions, so nothing else changes."
+- **BR-F06-19** A Goal with no Transactions is deleted directly, after "Delete Vacation?" with "It has no Transactions, so nothing else changes. This can't be undone."
 - **BR-F06-20** A Goal with Transactions is deleted with them, or archived instead.
 
-    - **The dialog,** "Delete Vacation?", says "Its 3 Transactions are deleted too, so past months change.", then what changes: To Goals of up to 3 months, newest first, before and after ("2 earlier months change too." for the rest), and unallocated savings. It ends "Income and spending don't change. This can't be undone." and, for an active Goal, "To keep the history, archive it instead.", which opens Archive. The buttons are "Keep Vacation" and "Delete Goal and 3 Transactions".
+    - **The dialog,** "Delete Vacation?", says "Its 3 Transactions are deleted too, so past months change.", then what changes: To Goals of up to 3 months, newest first, before and after ("2 earlier months change too." for the rest), and unallocated savings. The months come from the Goal's Transactions, and each month's To Goals from F03's summary (D-697). While the Transactions load, the month lines are a skeleton; when they fail, the lines are left out. Either way the Goal can be deleted, since the count comes from the Goal itself. It ends "Income and spending don't change. This can't be undone." and, for an active Goal, "To keep the history, archive it instead.", which opens Archive. The buttons are "Keep Vacation" and "Delete Goal and 3 Transactions".
+    - **A month whose figure stays the same,** because the Goal's money came in and left again within it, is neither named nor counted (D-710).
     - **The request:** `DELETE` with `{ withTransactions: true, count }` deletes the Goal's Transactions, then the Goal, in one transaction, under the profile lock and the Goal lock (SRV-7).
-    - **The count** is the number the dialog named. When the Goal now holds another number, it is 409 `has_dependents` with `details.count`, nothing is deleted, and the dialog shows the new number (D-692). Money never bumps a Goal's `version`, so `If-Match` alone would not notice.
+    - **The count** is the number the dialog named. When the Goal now holds another number, it is 409 `has_dependents` with `details.count`, nothing is deleted, and the dialog says so and shows the new number (D-692). Money never bumps a Goal's `version`, so `If-Match` alone would not notice.
     - **Without the flag:** a Goal with Transactions returns the same 409. `count` is required with the flag, and refused without it (422).
+    - **Already gone:** a 404 counts as done, since the Goal is as asked: another device deleted it, or an earlier press got through without an answer (D-709).
     - **An expense a take-out wrote** has no Goal, so it stays, and so does a contribution moved to another Goal.
 
 - **BR-F06-21** Every Goal write takes the profile lock first (D-213). Requests that send an amount carry `currency`. Goals are offline-writable (D-46).
@@ -294,7 +299,7 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
 
     **The remembered view** is `daybook.goals.view`, also in the cookie `daybook_view_goals`, which the server reads so a remembered Timeline is drawn at once (D-629). Below 768 px only the List shows.
 
-    **Deep link:** `/goals?open=<id>` selects that Goal and shows it in the panel, opening the drawer below 1180 px and expanding Completed or Archived when it is there. The view stays as it is; a completed or archived Goal in the Timeline shows in the panel only. An unknown id selects nothing, and the parameter is removed either way. F09's chart and F13's search link here.
+    **Deep link:** `/goals?open=<id>` selects that Goal and shows it in the panel, opening the drawer below 1180 px and expanding Completed or Archived when it is there. The view stays as it is: both views have the Completed and Archived groups below them, and only active Goals are drawn on the Timeline. An unknown id selects nothing, and the parameter is removed either way. F09's chart and F13's search link here.
 
 - **BR-F06-23** **The panel** is docked from 1180 px and otherwise a drawer over a scrim, closed by Close details, the scrim or Escape; a full-width sheet below 768 px. It is hidden while loading, on error and when there is no Goal, and scrolls inside its frame, as F05's does (BR-F05-40).
 
@@ -309,45 +314,66 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     1. "Goal", "Completed Goal" or "Archived Goal", Close details, the icon, name and badges, and "Started 1 Sep 2026".
     2. The amount in it, large, with "of ₹30,000.00 · 16.7%" and the bar, or "in it now" for a completed or archived Goal.
     3. The Undo notice, when it is about this Goal.
-    4. "Target reached." with Mark as completed, for a `reached` Goal.
-    5. **Add money** and **Take money out**, each only when the Goal accepts it (BR-F06-11) and, for the second, has money in it. Below 768 px they stay at the bottom of the sheet, at least 48 px tall.
+    4. "Target reached." with BR-F06-18's line and Mark as completed, for an unlocked `reached` Goal.
+    5. **Add money** and **Take money out**, each only when the Goal accepts it (BR-F06-11) and, for the second, has money in it. Add money is the primary button, or Take money out where it is alone. Below 768 px they stay at the bottom of the sheet, at least 48 px tall.
     6. **The plan:**
-        - for a `monthly` Goal: "You're adding about ₹2,500.00 a month." ("Too early for a pace." for `early`, or BR-F06-34's "Nothing added…" line), then "March needs ₹6,250.00 a month from December, or ₹5,000.00 if you also add in November.", the last part only when this month's share is above 0, with "Change the date or target" when `behind`;
+        - for a `monthly` Goal: "You're adding about ₹2,500.00 a month." ("Too early for a pace." for `early`, or BR-F06-34's "Nothing added…" line), then "March needs ₹6,250.00 a month from December, or ₹5,000.00 if you also add in November.", the last part only when this month's share is above 0, with "Change the date or target" when `behind`. This button, Set a date and Choose a new date, here and beside a row's status, all open Edit with "By a date" chosen and "Reach it by" focused (D-707);
         - for `onTime`: "On time this month. You've added ₹5,000.00. Keep adding ₹5,000.00 a month to make March.";
         - for `noDate`: "You're adding about ₹5,000.00 a month. At your pace, about May 2028." with Set a date, which `idle` offers too;
         - for `due`, `passed` and an `early` Goal without a date, the status; `passed` offers Choose a new date;
         - for a locked Goal, BR-F06-14's text;
         - for a completed Goal: "Completed 28 Mar 2027 with ₹30,000.00." and "₹30,000.00 is still in it. Take it out when you spend it." or "Nothing is left in it."; for an archived one "Archived 4 Jul 2026." and "₹5,000.00 is still set aside in it." or "Nothing is left in it."
     7. **The progress chart** (BR-F06-38).
-    8. **"Money in and out":** the 5 latest Transactions, each with its date, "Added" or "Taken out" and its amount, then "See 3 Transactions", which opens `/transactions?goal=<id>`.
+    8. **"Money in and out":** the 5 latest Transactions, each with its date, "Added" and "₹3,000.00" or "Taken out" and "−₹1,000.00", then "See 3 Transactions", which opens `/transactions?goal=<id>`. It is left out when the Goal has none, and when the read failed, which the chart says once for both.
     9. **Actions:** Edit and Archive, or Archive alone when locked, or Reopen; then Delete in the danger style.
-    10. **The hint,** naming only the keys that act: "A to add money · T to take money out · E to edit · Esc to close".
+    10. **The hint,** naming only the keys that act: "A to add money · T to take money out · E to edit · Delete to delete · Esc to close".
 
 - **BR-F06-27** **The Goal form,** "New Goal" or "Edit Vacation", is a bottom sheet on phones (D-400). It asks for:
-    - **"What are you saving for?"** ("Name" on Edit), focused, with the placeholder "Vacation, car, emergency fund…", beside the icon. Until the user picks one, the icon and color are suggested from words in the name, on the device ("Icon and color are suggested from the name."), else `piggy-bank` and `blue`; "Change icon and color" shows both lists as radio groups with a name for each choice.
+    - **"What are you saving for?"** ("Name" on Edit), focused, with the placeholder "Vacation, car, emergency fund…", beside the icon. Until the user picks one, the icon and color are suggested from the name, on the device (BR-F06-48; "Icon and color are suggested from the name."); "Change icon and color" shows both lists as radio groups with a name for each choice.
     - **Target.**
     - **"How do you want to plan it?"**
         - "By a date": "Reach it by", a date from tomorrow to 30 years ahead, starting at the last day of the month 6 months ahead;
         - "By a monthly amount" ("By amount" on phones): "I can save each month". The form turns it into a date, the last day of the month M + ⌈remaining ÷ amount⌉, and sends that; the amount itself is not stored. When nothing remains to save, it sends no date. Over 360 months is refused in the form;
         - "No plan", which sends no date.
-    - **What the plan means,** once the target is valid: "₹6,250.00 a month from December, or ₹5,000.00 if you also add this month." for a date; "8 months at ₹10,000.00, so you reach it by 31 Jul 2027." for an amount; "₹4,000.00 by 30 Nov." for a date this month; "You already have this much. It will be ready to mark as completed."; "Enter an amount to see the date."; or, with no plan, "No date and no monthly amount. Daybook shows when you'd reach it at your own pace." A dated plan adds, when they apply, "Your other Goals need ₹6,250.00 a month, so that's ₹16,250.00 in all." (the other active, unlocked `monthly` Goals) and "You've kept about ₹61,391.50 a month lately." (`keptMonthlyMinor` above 0).
-    - **"Already saved some?"**, optional, on New Goal only: the opening amount (BR-F06-41), with "Added today from your unallocated savings, ₹89,363.00."
 
-    **On Edit** each changed field shows "Was Vacation" as its hint. Saving with nothing changed closes the form and sends nothing. The buttons are "Create Goal" and "Save changes".
+        On Edit it starts on "By a date" for a Goal with a date and on "No plan" for one without.
+
+    - **What the plan means,** once the target is valid: "₹6,250.00 a month from December, or ₹5,000.00 if you also add this month." for a date; "8 months at ₹10,000.00, so you reach it by 31 Jul 2027." for an amount; "₹4,000.00 by 30 Nov." for a date this month; "You already have this much. It will be ready to mark as completed."; "Enter an amount to see the date."; or, with no plan, "No date and no monthly amount. Daybook shows when you'd reach it at your own pace." A dated plan adds, when they apply, "Your other Goals need ₹6,250.00 a month, so that's ₹16,250.00 in all." (the other active, unlocked `monthly` Goals) and "You've kept about ₹61,391.50 a month lately." (`keptMonthlyMinor` above 0). In detail:
+        - "or ₹5,000.00 if you also add this month" is left out when this month's share is 0;
+        - with a monthly amount, "in all" counts the amount as typed, one month reads "1 month at ₹25,000.00", and an amount that takes over 360 months shows its message at once instead of a meaning;
+        - a passed date that has not been changed reads "Target date passed.";
+        - an opening amount that is not valid counts as nothing.
+    - **"Already saved some?"**, optional, on New Goal only: the opening amount (BR-F06-41), with "Added today from your unallocated savings, ₹89,363.00.", without the figure when it is not above 0.
+
+    **On Edit** each changed field shows "Was Vacation" as its hint ("Was no date" for a date where there was none, "Was Plane, teal" for the icon and color). The date's hint shows under the field of the chosen plan, or under the choice for "No plan". Saving with nothing changed closes the form and sends nothing. The buttons are "Create Goal" and "Save changes".
 
 - **BR-F06-28** **Complete and Archive** each ask where the money goes, with BR-F06-25's choices plus keeping it:
-    - **Complete,** "Vacation reached its target": a full bar, "₹30,000.00 of ₹30,000.00", "Started 1 Sep 2026", then "What happens to the ₹30,000.00?": "Keep it here until I spend it", "Vacation moves to Completed. You can still take the money out from there." (the default); "I've spent it", "Adds the expense and empties the Goal."; "Return it to my unallocated savings"; "Move it to another Goal". The buttons are "Not now" and "Mark as completed".
-    - **Archive,** "Archive Vacation?": "Vacation moves to Archived and frees a place for another Goal. You can reopen it later." (without "and frees…" on Premium). With money in it, "₹5,000.00 is still in it": "Return it to my unallocated savings" (the default); "Leave it in Vacation", "It stays set aside, and doesn't show as money you can use."; "I spent it"; "Move it to another Goal". Unless it is left in, what changes shows unallocated savings and "To Goals in November". The buttons are "Keep Vacation" and "Archive and return ₹5,000.00", "Archive and move ₹5,000.00" or "Archive Vacation".
+    - **Complete,** "Vacation reached its target": a full bar, "₹30,000.00 of ₹30,000.00", "Started 1 Sep 2026", then "What happens to the ₹30,000.00?": "Keep it here until I spend it", "Vacation moves to Completed. You can still take the money out from there." (the default); "I've spent it", "Adds the expense and empties the Goal."; "Return it to my unallocated savings", "It stays yours to spend or save."; "Move it to another Goal" (or "Move it to Emergency fund" when there is only one). The buttons are "Not now" and "Mark as completed".
+    - **Archive,** "Archive Vacation?": "Vacation moves to Archived and frees a place for another Goal. You can reopen it later." (without "and frees…" when no place becomes free: on Premium, and while the active Goals left are still at or above the limit, D-710). With money in it, "₹5,000.00 is still in it": "Return it to my unallocated savings" (the default); "Leave it in Vacation", "It stays set aside, and doesn't show as money you can use."; "I spent it", "Also adds the expense."; "Move it to another Goal", as for Complete. Unless it is left in, what changes shows unallocated savings and "To Goals in November". The buttons are "Keep Vacation" and "Archive and return ₹5,000.00", "Archive and move ₹5,000.00" or "Archive Vacation".
     - **Returned money is a withdrawal dated now.** This month's To Goals can therefore go below zero, and past months never change. Only a delete changes past months.
     - **A stale amount** (BR-F06-43) shows the message on the dialog, reads the Goal again and leaves the choice in place.
+    - **More than one withdrawal can carry** (MON-5) can only be kept or left in, so those are the only choices (D-710).
+    - **Save again after no answer** sends the same ids for the same choice and new ones for another, so nothing moves twice.
+- **BR-F06-51** **A 409 on a state change** (D-709) opens the conflict view of BR-F06-29 only while the change can still be made. The page decides from the Goal the 409 carries:
+    - **already as asked,** with its money untouched and none asked to move: it counts as done, with its notice and Undo;
+    - **already as asked, but money was to leave** or has left meanwhile: "Vacation is already archived.", and the page reads again;
+    - **not possible any more:** the reason, such as "Reopen Vacation first." or "Vacation is below its target again.", and the page reads again.
 - **BR-F06-29** **Every dialog previews with the shared functions** of `lib/goals` that the server uses, so what it shows is what is saved. A dialog whose save fails keeps its values and says "The Goal could not be saved. Check your connection and try again. Your changes are still here." (or "The Goal could not be deleted. Check your connection and try again."). A 409 opens F03's conflict view (BR-F03-24, BR-F03-78), titled "This Goal changed on another device", with a row for Name, Target, Reach it by, Icon and color, and State.
-- **BR-F06-30** **At the limit** (D-686), New Goal is not disabled. It, Reopen and the ideas of an empty page open a popover, "Free includes 3 active Goals", with "Complete or archive one to make room:" (or "To reopen Vacation, make room first:") and every active Goal, those that reached their target first, then the least recently added to: its name, "Reached its target", "Last added 2 Oct" or "Nothing added yet", and Complete or Archive, which opens that dialog. Below: "Or have as many as you like." with Upgrade (from M4). A 403 from the server opens the same popover over the form, which keeps its values.
-- **BR-F06-37** **The Timeline** draws one row for each active Goal in the page's order on one month axis, from the earliest Goal's first month to a month after the latest of their target dates and projected months, at most 36 months ahead. Each row is a button named with its Goal, what is left, its status and its date, and shows: the name and "₹25,000.00 to go"; a bar from its creation to today; dots from today to its projected month, running off the edge past the limit; a black mark at its target date with the date; and "Sep 2027 at your pace, 6 months late". A vertical line marks today. The key reads "Bar: saving so far", "Dots: at your pace", "Black mark: your date" and "Grey line: today".
+- **BR-F06-30** **At the limit** (D-686), New Goal is not disabled. It, Reopen and the ideas of an empty page open a popover, "Free includes 3 active Goals", with "Complete or archive one to make room:" (or "To reopen Vacation, make room first:") and every active Goal, those that reached their target first, then the least recently added to: its name, "Reached its target", "Last added 2 Oct" or "Nothing added yet", and Complete or Archive, which opens that dialog.
+
+    - **How many** (D-701): after a lapse more than one Goal may have to go, so the line names the number that makes a place, "Complete or archive 3 to make room:" for 5 active Goals and a limit of 3. The Reopen line names no number.
+    - **Complete** is offered for an unlocked Goal that reached its target, and Archive for every other.
+    - **From M4** it adds "Or have as many as you like." with Upgrade.
+    - **A 403** from the server opens the same popover over the form. The page reads the Goals again first, so the popover lists the ones there are now. The form keeps its values, also while a dialog opened from the popover is up, and has the focus again once that closes.
+
+- **BR-F06-37** **The Timeline** draws one row for each active Goal in the page's order on one month axis, from the earliest Goal's first month to a month after the latest of their target dates and projected months, at least 6 and at most 36 months ahead (D-700). Each row is a button named with its Goal, what is left, its status and its date, and shows: the name and "₹25,000.00 to go"; a bar from its creation to today; dots from today to its projected month, running off the edge past the limit; a mark at its target date with the date, or past the limit the date alone at the edge; and "Sep 2027 at your pace", with ", 6 months late" when that is after the target month, or its status when it has no projected month, is locked, or is `due` or `passed`. A vertical line marks today. A date before today is written on the other side of its mark, clear of that line. The key reads "Bar: saving so far", "Dots: at your pace", "Mark: your date" and "Line: today" (D-706).
 - **BR-F06-38** **The progress chart** answers whether the Goal will be reached. It is drawn in the browser from the Goal's Transactions, read as a whole set through F03's list with `goal=<id>`, as F05 reads a Subscription's charges (BR-F05-48).
-    - **Lines:** solid, saved so far, by day; dashed, what the date takes, from today to the target on its date; dotted, where the pace leads. The key gives each in words: "Saved so far, ₹5,000.00", "What it takes, ₹30,000.00 by 31 Mar" and "At your pace, ₹15,000.00 by then" (or "At your pace, reached in Feb 2027").
-    - **The pace at the target date** is the progress plus the pace, at least 0, for each month after M through the target month, at most the target.
+    - **Lines:** solid, saved so far, by day; dashed, what the date takes, from today to the target on its date; dotted, where the pace leads. The key gives each in words: "Saved so far, ₹5,000.00", "What it takes, ₹30,000.00 by 31 Mar" and "At your pace, ₹15,000.00 by then" (or "At your pace, reached in Feb 2027", or "At your pace, reached about May 2028" without a date). A completed or archived Goal has the solid line alone, and no key.
+    - **From when to when** (D-700): from the first day of the month the Goal was created in, or of its first Transaction when that is earlier, to the target date; without a date ahead, to the end of the projected month when it is at most 60 months away; otherwise to today, with no dotted line and no pace in the key. A completed or archived Goal's chart always ends today, whatever its target date, and so does that of a Goal that has its target, titled "So far" (D-705).
+    - **Drawn as SVG** in the Goal's color, not with the chart library (D-694), and named for a screen reader with the key's sentences.
+    - **The pace at the target date** is the progress plus the pace, at least 0, for each month after M through the target month, at most the target. A date in M has no such month, so there is no dotted line and no pace in the key (D-705).
     - **Titles:** "On the way to 31 Mar 2027", "So far" without a date ahead, "How it went" for a completed or archived Goal.
-    - **View as table** (NFR-5): Month, Added, Taken out and Total, newest first.
+    - **View as table** (NFR-5), then "View as chart": Month, Added, Taken out and Total, newest first.
     - **With no Transactions:** "Nothing added yet. Your progress shows here after the first amount." A failed read shows "Progress could not be loaded." with Retry.
 - **BR-F06-39** **Keyboard on the page,** outside text fields and dialogs and without modifier keys (NFR-13):
     - Up and Down move the selection, or below 1180 px only the focus, through the rows shown, as F05's do (BR-F05-45);
@@ -359,7 +385,29 @@ An active Goal has none of `completedAt`, `completedMinor` and `archivedAt`; a c
     - **Vacation** (`plane`, `teal`, by a date): "A trip with a date";
     - **Car** (`car`, `orange`, by a monthly amount): "A bigger target, by what you can save";
     - **Something else:** "Start from blank".
+- **BR-F06-48** **The suggested icon and color** (D-699) come from the first word of the name that is in this table. Words are compared whole, whatever their case, with or without a final "s", so "Card", "Career" and "Healthcare" suggest no car. A word is a run of letters; everything else separates words, so "car-loan" has the word "car". An idea's icon and color (BR-F06-45) count as picked, and a new name leaves them. With none, they are `piggy-bank` and `blue`.
+
+    | Words in the name                                  | Icon             | Color    |
+    | -------------------------------------------------- | ---------------- | -------- |
+    | emergency, rainy, safety                           | `shield`         | `blue`   |
+    | vacation, holiday, trip, travel, flight, weekend   | `plane`          | `teal`   |
+    | house, home, flat, deposit, rent                   | `house`          | `green`  |
+    | car, scooter                                       | `car`            | `orange` |
+    | bike, bicycle, cycle                               | `bike`           | `lime`   |
+    | course, college, school, university, degree, study | `graduation-cap` | `amber`  |
+    | laptop, computer, mac                              | `laptop`         | `purple` |
+    | phone, smartphone                                  | `smartphone`     | `blue`   |
+    | camera, lens                                       | `camera`         | `amber`  |
+    | gift, birthday, diwali                             | `gift`           | `pink`   |
+    | wedding, marriage, anniversary                     | `heart`          | `pink`   |
+    | baby, babies, child, children                      | `baby`           | `pink`   |
+
+- **BR-F06-49** **Month figures in the dialogs** (D-697). To Goals of a month a delete changes, and a month's spending, are not in the Goals answer. They come from `/api/transactions/summary` for that month, read when the dialog needs them. While one loads its line is a skeleton; when it fails the line is left out, and the write is still allowed.
 - **BR-F06-46** Dates and amounts follow the profile's formats, as Transactions and Subscriptions do (F02, BR-F02-19; D-618). This spec's rupee examples show `en-IN`.
+- **BR-F06-50** **Save again in a money dialog** (Add money, Take money out and Share out, D-708). While one is open its Transactions keep their ids, so a Save after no answer never moves the money twice.
+    - **The same values:** the server answers with what the first Save wrote (BR-F06-44), and the write is confirmed as usual.
+    - **Values changed in between,** when the first Save did get through: nothing more is written. The dialog stays open with its values and says "Your earlier try was saved. Check the amounts, and save again only if you want this as well." The figures are read again, and the next Save is a new write with new ids. The dialog knows it from a 409 `id_conflict`, or from an answer whose rows have the `createdAt` of an earlier press that sent other values.
+    - **Read again after a refusal:** a 422, a 404 or this case means that the page is behind, so the Goals and what depends on them are read again and the open dialog shows the new figures. A Goal that is gone leaves the dialog open with the figures it had and the message; a Goal that no longer takes money leaves "Which Goal" and Share out's list.
 
 ## 5. Calculations
 
@@ -425,7 +473,7 @@ Undo of each, the delete aside, brings every figure back.
 
 1. New Goal: "Vacation", 30,000, by 31 Mar 2027, plane, teal, with 2,000 already saved. `POST /api/goals` with `opening`.
 2. **403 `premium_required`** at the cap: the limit popover opens over the form, which keeps its values.
-3. **Success:** the Goal appears, selected, with "Vacation created. ₹2,000.00 added from your unallocated savings." and Undo.
+3. **Success:** the Goal appears, selected as BR-F06-31 says, with "Vacation created. ₹2,000.00 added from your unallocated savings." and Undo.
 4. Offline (from M5), the Goal and any later contribution queue in order. The contribution references the Goal's client id (ID-1).
 
 **7.2 Spend from a Goal**
@@ -495,11 +543,14 @@ Amounts in the server's own messages are written in the profile's currency and n
 | State change                  | `changedAt` over 5 minutes ahead                   | The change time can't be in the future.                                                                               |
 | Edit                          | Completed or archived                              | Reopen Vacation to change it.                                                                                         |
 | Add money                     | Completed or archived                              | Vacation is completed. Reopen it to add money. / Vacation is archived. Reopen it to add money.                        |
+| Any money dialog              | An earlier Save got through (BR-F06-50)            | Your earlier try was saved. Check the amounts, and save again only if you want this as well.                          |
 | Edit or delete a Transaction  | Its Goal is completed or archived                  | F03's messages                                                                                                        |
 | Any write                     | Locked                                             | Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals.                                            |
 | Choose                        | Not exactly L, or an id that is not an active Goal | Choose exactly 3 Goals.                                                                                               |
 | Choose                        | No locks exist                                     | Every Goal is editable, so there's nothing to choose.                                                                 |
+| Choose                        | No answer, or a server error                       | Your choice could not be saved. Check your connection and try again.                                                  |
 | Delete                        | `has_dependents`                                   | Vacation has 3 Transactions. Archive it to keep them, or delete it with its Transactions.                             |
+| Delete                        | `has_dependents`, none left                        | Vacation has no Transactions now. Check and try again.                                                                |
 | Undo                          | Refused by a Goal rule, or rows it does not accept | This change can't be undone any more.                                                                                 |
 | Undo of a create              | `has_dependents`                                   | Vacation has other Transactions now, so it can't be undone. Delete it instead.                                        |
 | Any write                     | `version_conflict`                                 | This Goal was changed on another device. (Conflict view)                                                              |
@@ -566,7 +617,7 @@ There is no `GET /api/goals/[id]` (D-687): the list holds every Goal whole, and 
 
 ## 12. Cross-feature effects
 
-- **A confirmed Goal write** invalidates the Goals list, the whole dashboard prefix (F08, D-295), Analytics (F09), Insights (F10), the profile, whose currency lock counts Goals (BR-F02-14), when the number of Goals changed, and the demo status (F15).
+- **A confirmed Goal write** invalidates the Goals list, the whole dashboard prefix (F08, D-295), Analytics (F09), Insights (F10), the profile, whose currency lock counts Goals (BR-F02-14), when the number of Goals changed, and the demo status (F15). A create, a state change, a delete, their Undo and a choice of editable Goals also refetch `/api/me`, whose `goals` the lapse banner reads (BR-F06-15, D-695).
 - **A write that wrote or deleted Transactions,** and contributions and withdrawals made in F03, invalidate the same queries and every Transactions read. One with an expense also invalidates Budgets, payees and Subscriptions' duplicate note, as an F03 expense does.
 - **F08** shows Goals in this page's order. **F11** reports progress at the period's end, and `completedMinor` for a Goal completed by then, so a completed Goal that was emptied still shows what it reached.
 - **F12:** a plan change changes `goals.active.max`, so the client refetches Goals after a `/api/me` change. F12's plan record holds `lapseSeenAt`, when Daybook saw the latest Premium end, for the lapse banner (BR-F06-15).
@@ -650,6 +701,23 @@ There is no `GET /api/goals/[id]` (D-687): the list holds every Goal whole, and 
 - **AC-F06-33** (integration) An edit in which nothing differs answers 200 and leaves `version` and `updatedAt` unchanged; on a completed Goal it is 422 `goal_read_only`.
 - **AC-F06-34** (unit) 29,990.00 of 30,000.00 is 99.9%, 30,000.00 is 100.0% and 45,000.00 is 150.0%.
 - **AC-F06-35** (client integration) After a locked Goal is archived, the notice has Dismiss and no Undo.
+- **AC-F06-36** (client integration) The limit popover with 3 active Goals and a limit of 3 says "one", and with 5 active "3"; for Reopen it names no number. A locked Goal that reached its target offers Archive, never Complete.
+- **AC-F06-37** (client integration) With 4 active Goals and a limit of 3, archiving the locked one refetches `/api/me`, and the banner goes. An edit and a contribution do not refetch it.
+- **AC-F06-38** (client integration) The lapse banner shows once on `/goals` and once on another page, whose Choose opens the choose dialog on `/goals`. `/goals?choose=1` with nothing locked opens no dialog and drops the parameter.
+- **AC-F06-39** (unit) Suggested icons: "New car" and "Two cars" give `car`; "Credit card", "Career break" and "Healthcare" give `piggy-bank`; "Trip for the baby" gives `plane`, and "car-loan" and "CARS" give `car`. The Vacation idea renamed "Japan" keeps `plane`.
+- **AC-F06-40** (unit) The Timeline's axis: with no date and no projected month it runs 6 months past M, and with a date 10 years ahead 36 months. The progress chart ends at the target date, at a projected month 60 months away, and at today for one 61 months away.
+- **AC-F06-41** (client integration) Deleting golden Vacation shows To Goals of October 7,000.00 → 5,000.00 and of September 8,000.00 → 5,000.00. When one month's summary fails, its line is left out and the delete still works.
+- **AC-F06-42** (client integration) An opening amount of 89,363.01 shows the over-saving warning and 89,363.00 does not; both save.
+- **AC-F06-43** (unit) The progress chart of a Goal that has its target ends today with no dashed or dotted line, whatever its target date. With a date later this month it has the dashed line and no dotted one. (D-705)
+- **AC-F06-44** (client integration) For golden Vacation without a date, Set a date opens Edit with "By a date" chosen, "Reach it by" focused on 31 May 2027 and the hint "Was no date". Saving sends only the date, at the version the form opened with. (D-707)
+- **AC-F06-45** (client integration) Take ₹2,000.00 out of golden Vacation as spent, with no answer, then change it to "Back to my unallocated savings" and save again: when the first Save got through, the dialog stays open and says so, no notice shows, and the Save after that sends new ids. With nothing changed in between, the second Save has the same ids and confirms the write. (D-708)
+- **AC-F06-46** (client integration) With nothing selected, Share out's notice "Added ₹10,000.00 to 2 Goals." shows above the list also when the panel is docked, and Undo sends both Transactions in one request. (D-704)
+- **AC-F06-47** (client integration) Deleting a Goal that another device already deleted closes the dialog and shows "Vacation deleted with its 3 Transactions." (D-709)
+- **AC-F06-48** (client integration) A 409 on Archive with the Goal already archived: with "Leave it in Vacation" it is done, with its notice; with the money to be returned the dialog says "Vacation is already archived." With the Goal only renamed the conflict view opens, and Keep mine archives it at its new version. (D-709)
+- **AC-F06-49** (client integration) With 2 active Goals on the page and a third made on another device, Create Goal opens the popover with all three over the form. After one is archived from it, the form has its values and the focus, and Create Goal saves with the id it had.
+- **AC-F06-50** (client integration) Archive with 5 active Goals on a limit of 3 does not say that it frees a place; with 3 it does. (D-710)
+- **AC-F06-51** (client integration) With 5 active Goals and a limit of 3, the choose dialog lists them oldest first with the 3 editable ones checked. With 2 or 4 checked Save choice rests. Saving another 3 moves the lock badges, and the banner becomes "2 Goals are locked." with Change and no Undo. (D-711)
+- **AC-F06-52** (client integration) A chosen Goal archived on another device: Save choice answers "Choose exactly 3 Goals.", the Goal leaves the list, and the other picks stay with "2 of 3 chosen". (D-711)
 
 ## 15. Illustrations
 

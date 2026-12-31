@@ -1,10 +1,10 @@
 import { queryOptions, skipToken } from "@tanstack/react-query";
 
 import { apiFetch } from "@/lib/api/client";
+import { fetchEveryPage } from "@/lib/api/pages";
 import type { Month } from "@/lib/budgets/months";
 import { sameNameExpenses } from "./duplicates";
 import { subscriptionKeys } from "./keys";
-import { fetchEveryPage } from "./pages";
 import {
 	duplicatesPath,
 	monthChargesPath,

@@ -33,6 +33,11 @@ export type DialogProps = {
 	className?: string;
 };
 
+/** For the buttons of a footer, whose words can hold a name of any length: they wrap instead of
+ * running past the dialog's edge. */
+export const FOOTER_BUTTON =
+	"h-auto min-h-9.5 max-w-full justify-center py-1.5 text-center whitespace-normal wrap-anywhere";
+
 const sizes = {
 	sm: "max-w-120",
 	md: "max-w-140",
@@ -114,7 +119,7 @@ export function Dialog({
 							{children}
 						</div>
 						{footer && (
-							<div className="border-line flex shrink-0 items-center gap-2 border-t px-5.5 py-3.5">
+							<div className="border-line flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-5.5 py-3.5">
 								{footer}
 							</div>
 						)}

@@ -89,6 +89,8 @@ export type DashboardGoal = Pick<
 	GoalItem,
 	| "id"
 	| "name"
+	| "icon"
+	| "color"
 	| "targetMinor"
 	| "targetDate"
 	| "progressMinor"

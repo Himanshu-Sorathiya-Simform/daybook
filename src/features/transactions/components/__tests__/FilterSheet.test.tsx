@@ -177,7 +177,7 @@ describe("the sheet", () => {
 			within(within(sheet).getByRole("toolbar", { name: "Type" }))
 				.getAllByRole("button")
 				.map((each) => each.textContent),
-		).toEqual(["Expense", "Income", "Refund"]);
+		).toEqual(["Expense", "Income", "Refund", "To Goal", "From Goal"]);
 		expect(
 			within(sheet).getByRole("toolbar", { name: "Category" }),
 		).toBeInTheDocument();

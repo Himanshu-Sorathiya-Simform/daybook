@@ -7,6 +7,7 @@ import {
 	getDay,
 	isValid,
 	parse,
+	startOfDay,
 	subMonths,
 } from "date-fns";
 
@@ -54,6 +55,13 @@ export function daysInRange(from: string, to: string): number {
 	return differenceInCalendarDays(readDate(to), readDate(from), { in: UTC }) + 1;
 }
 
+/** Counts calendar days from `from`: 0 for the day itself, 1 for the next, below zero before it.
+ * It reads `from` once, for a caller that places many dates against one, as a chart does. */
+export function daysAfter(from: string): (date: string) => number {
+	const start = readDate(from);
+	return (date) => differenceInCalendarDays(readDate(date), start, { in: UTC });
+}
+
 /** The calendar date `months` before `date`, as `YYYY-MM-DD`. A day the earlier month lacks
  * clamps to its last day, as date-fns `subMonths` does: 2026-05-31 minus 3 months is
  * 2026-02-28 (BR-F03-62). */
@@ -66,4 +74,12 @@ export function monthsBefore(date: string, months: number): string {
  * 1 month is 2026-02-28, and plus 2 months 2026-03-31 (BR-F05-01). */
 export function shiftMonths(date: string, months: number): string {
 	return writeDate(addMonths(readDate(date), months, { in: UTC }));
+}
+
+/** Milliseconds from `now` to the next midnight in `timezone`. A day with a clock change is 23
+ * or 25 hours long, and midnight is where that zone puts it. */
+export function msUntilMidnight(now: Date, timezone: string): number {
+	const zone = tz(timezone);
+	const next = startOfDay(addDays(now, 1, { in: zone }), { in: zone });
+	return next.getTime() - now.getTime();
 }

@@ -35,6 +35,7 @@ export type AmountInputProps = Omit<
  */
 export function AmountInput({
 	label,
+	isLabelHidden,
 	hint,
 	error,
 	optional,
@@ -54,7 +55,7 @@ export function AmountInput({
 			inputMode={currencyExponent(currency) === 0 ? "numeric" : "decimal"}
 			className={cn("flex flex-col", className)}
 		>
-			<Field {...{ label, hint, error, optional, counter }}>
+			<Field {...{ label, isLabelHidden, hint, error, optional, counter }}>
 				<AriaGroup
 					className={cn(
 						"rounded-control border-edge bg-page focus-within:focus-ring flex items-center gap-1.5 border",

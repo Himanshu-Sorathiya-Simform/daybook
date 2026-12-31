@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, test, vi } from "vitest";
 
 import {
@@ -37,6 +38,32 @@ describe("InvalidLinkNotice (FIL-5)", () => {
 		screen.getByRole("button", { name: "Dismiss" }).focus();
 		await user.keyboard("{Enter}");
 		expect(onDismiss).toHaveBeenCalledTimes(2);
+	});
+
+	// NFR-13, D-716: Dismiss goes with the notice, and with it the focus it had.
+	test("Dismiss leaves the focus on the page's title, which is not a tab stop", async () => {
+		const user = userEvent.setup();
+		function Page() {
+			const [isShown, setShown] = useState(true);
+			return (
+				<>
+					<h1>Budgets</h1>
+					{isShown && (
+						<InvalidLinkNotice onDismiss={() => setShown(false)} />
+					)}
+					<button>Next</button>
+				</>
+			);
+		}
+		render(<Page />);
+		screen.getByRole("button", { name: "Dismiss" }).focus();
+		await user.keyboard("{Enter}");
+		expect(screen.queryByRole("status")).toBeNull();
+		expect(screen.getByRole("heading", { name: "Budgets" })).toHaveFocus();
+		await user.tab();
+		expect(screen.getByRole("button", { name: "Next" })).toHaveFocus();
+		await user.tab({ shift: true });
+		expect(screen.getByRole("heading", { name: "Budgets" })).not.toHaveFocus();
 	});
 
 	test("has exactly one action", () => {

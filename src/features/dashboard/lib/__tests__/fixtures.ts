@@ -3,10 +3,33 @@ import {
 	GOLDEN_SUBSCRIPTIONS,
 	goldenRow,
 } from "../../../../../seed/golden";
-import type { DashboardAnswer, LayoutAnswer } from "@/lib/dashboard/answers";
+import type {
+	DashboardAnswer,
+	DashboardGoal,
+	LayoutAnswer,
+} from "@/lib/dashboard/answers";
 import { defaultWidgets } from "@/lib/dashboard/views";
+import { GOLDEN_GOAL_LIST } from "@/lib/goals/__tests__/fixtures";
+import type { GoalItem } from "@/lib/goals/answers";
 import type { ListAnswer } from "@/lib/transactions/answers";
 import type { Transaction } from "@/lib/transactions/model";
+
+/** A Goal as the dashboard's answer carries it (BR-F08-13). */
+export function dashboardGoal(goal: GoalItem): DashboardGoal {
+	return {
+		id: goal.id,
+		name: goal.name,
+		icon: goal.icon,
+		color: goal.color,
+		targetMinor: goal.targetMinor,
+		targetDate: goal.targetDate,
+		progressMinor: goal.progressMinor,
+		percentTenths: goal.percentTenths,
+		requiredMonthlyMinor: goal.requiredMonthlyMinor,
+		requiredStatus: goal.requiredStatus,
+		locked: goal.locked,
+	};
+}
 
 /** The days of September and October whose Out is not 0 (F08 section 5), oldest first. */
 const DAILY: DashboardAnswer["daily"] = [
@@ -46,7 +69,8 @@ const MONTHS_OF_OCTOBER = [
 
 /** `GET /api/dashboard?month=2026-10` on golden at 2 November (F08 section 5): spending
  * 31,168.00 against September's 28,049.00, income 85,000.00, Budgets 2 over, 1 at limit and 1
- * near, Coming up with four renewals. Goals and Investments are as before F06 and F07 (D-640). */
+ * near, Coming up with four renewals, Vacation and Emergency fund. Investments are as before F07
+ * (D-640). */
 export function dashboardAnswer(
 	changes: Partial<DashboardAnswer> = {},
 ): DashboardAnswer {
@@ -136,7 +160,7 @@ export function dashboardAnswer(
 				: month === "2026-10" ? 3116800
 				: 0,
 		})),
-		goals: [],
+		goals: GOLDEN_GOAL_LIST.items.map(dashboardGoal),
 		subscriptions: {
 			monthlyMinor: 2027392,
 			yearlyMinor: 24328700,

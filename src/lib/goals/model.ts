@@ -5,6 +5,8 @@ import type { Month } from "@/lib/budgets/months";
 
 export const GOAL_STATES = ["active", "completed", "archived"] as const;
 export type GoalState = (typeof GOAL_STATES)[number];
+/** Completed or archived: what a Goal ends as. */
+export type EndedState = Exclude<GoalState, "active">;
 
 /** The fixed icons, by lucide name (BR-F06-04, D-262). The first is the default. */
 export const GOAL_ICONS = [

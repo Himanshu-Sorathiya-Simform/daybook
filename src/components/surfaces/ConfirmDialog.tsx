@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/actions/Button";
-import { Dialog } from "@/components/surfaces/Dialog";
+import { Dialog, FOOTER_BUTTON } from "@/components/surfaces/Dialog";
 
 export type ConfirmDialogProps = {
 	/** The question, "Discard changes?" or "Delete this view?". It names the dialog. */
@@ -58,6 +58,7 @@ export function ConfirmDialog({
 					<span className="flex-1" />
 					<Button
 						variant="secondary"
+						className={FOOTER_BUTTON}
 						autoFocus
 						isDisabled={isPending}
 						onPress={() => onOpenChange(false)}
@@ -66,6 +67,7 @@ export function ConfirmDialog({
 					</Button>
 					<Button
 						variant={tone}
+						className={FOOTER_BUTTON}
 						isDisabled={isConfirmDisabled}
 						isPending={isPending}
 						onPress={onConfirm}

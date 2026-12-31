@@ -1,6 +1,6 @@
 "use client";
 
-import { Avatar } from "@/components/data/Avatar";
+import { Avatar, type AvatarProps } from "@/components/data/Avatar";
 import { Badge } from "@/components/data/Badge";
 import { Money } from "@/components/data/Money";
 import { categoryColor, categoryLabel, type CategoryKey } from "@/lib/categories";
@@ -14,8 +14,8 @@ export type TransactionRowProps = {
 	payee?: string;
 	/** Left out on a Goal row, which shows no category. */
 	category?: CategoryKey;
-	/** A Goal row: the Goal's icon, and no category or subtitle text before the time. */
-	goal?: boolean;
+	/** A Goal row: the Goal's icon and color, and no category or subtitle text before the time. */
+	goal?: NonNullable<AvatarProps["goal"]>;
 	/** Shown after the category label. */
 	description?: string;
 	/** The time ("10:15 pm"), "Auto" for a charge, or the day and time outside day grouping
@@ -44,7 +44,7 @@ export function TransactionRow({
 	title,
 	payee = "",
 	category = "other",
-	goal = false,
+	goal,
 	description,
 	when,
 	status = "confirmed",
@@ -66,7 +66,7 @@ export function TransactionRow({
 			<Avatar
 				payee={payee}
 				category={category}
-				goal={goal}
+				{...(goal ? { goal } : {})}
 				pending={status === "pending"}
 				size={density === "compact" ? "sm" : "md"}
 			/>

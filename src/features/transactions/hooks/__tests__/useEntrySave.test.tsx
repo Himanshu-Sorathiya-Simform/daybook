@@ -47,6 +47,7 @@ function setup(editing: typeof EDITING | null = null) {
 	};
 	const view = renderHookInApp(() => {
 		const write = useEntryWrite({
+			isShown: () => true,
 			editing,
 			locale: LOCALE,
 			onClose: handlers.onClose,

@@ -236,6 +236,8 @@ describe("buildDashboard, golden October (F08 section 5)", () => {
 		expect(goals[0]).toEqual({
 			id: "a",
 			name: "Vacation",
+			icon: "plane",
+			color: "teal",
 			targetMinor: 3000000,
 			targetDate: "2027-03-31",
 			progressMinor: 500000,

@@ -7,7 +7,7 @@ import {
 	keepMineLine,
 } from "../conflict";
 import type { LabelLocale } from "@/lib/transactions/labels";
-import { row } from "./fixtures";
+import { goalRow, row, VACATION } from "./fixtures";
 
 // The golden profile (IN, INR) on the golden clock's day (TST-3).
 const IN: LabelLocale = {
@@ -53,6 +53,7 @@ describe("CONFLICT_TEXT and CONFLICT_FIELDS (BR-F03-78)", () => {
 		expect(CONFLICT_FIELDS.map(({ field, label }) => [field, label])).toEqual([
 			["type", "Type"],
 			["amount", "Amount"],
+			["goal", "Goal"],
 			["payee", "Payee"],
 			["category", "Category"],
 			["date", "Date"],
@@ -204,6 +205,95 @@ describe("conflictRows (BR-P1-26, BR-F03-78)", () => {
 		);
 		expect(rows[1]).toMatchObject({ mine: "₹1,70,000.00", theirs: "₹3,100.00" });
 	});
+});
+
+describe("conflictRows of a Goal Transaction (BR-F03-78, D-713)", () => {
+	const MINE = goalRow({ note: "For Goa" });
+	const labels = (rows: ReturnType<typeof conflictRows>) =>
+		rows.map((each) => each.label);
+
+	test("has the Goal in place of the payee, category and description", () => {
+		const rows = conflictRows(MINE, {}, { ...MINE, amountMinor: 350000 }, IN);
+		expect(rows.map((each) => [each.label, each.mine, each.theirs])).toEqual([
+			["Type", "To Goal", "To Goal"],
+			["Amount", "₹3,000.00", "₹3,500.00"],
+			["Goal", "Vacation", "Vacation"],
+			["Date", "Thu, 15 Oct", "Thu, 15 Oct"],
+			["Time", "9:30 am", "9:30 am"],
+			["Note", "For Goa", "For Goa"],
+		]);
+		expect(
+			rows.filter((each) => each.differs).map((each) => each.label),
+		).toEqual(["Amount"]);
+	});
+
+	test("marks a Goal and a type changed on the other device", () => {
+		const rows = conflictRows(
+			MINE,
+			{},
+			{
+				...MINE,
+				type: "goal_withdrawal",
+				goal: { ...VACATION, id: "other", name: "Emergency fund" },
+			},
+			IN,
+		);
+		expect(rows[0]).toMatchObject({ theirs: "From Goal", differs: true });
+		expect(rows[2]).toMatchObject({
+			mine: "Vacation",
+			theirs: "Emergency fund",
+			differs: true,
+		});
+	});
+
+	test("an edit that moves it names the Goal it moves to", () => {
+		const fund = { ...VACATION, id: "fund", name: "Emergency fund" };
+		const moved = conflictRows(MINE, { goalId: "fund" }, MINE, IN, fund);
+		expect(moved[2]).toMatchObject({
+			mine: "Emergency fund",
+			theirs: "Vacation",
+			differs: true,
+		});
+		// One that is not known never passes for the old one.
+		expect(conflictRows(MINE, { goalId: "fund" }, MINE, IN)[2]).toMatchObject({
+			mine: "None",
+			differs: true,
+		});
+		// Without a move, the name given is not used.
+		expect(conflictRows(MINE, { note: "x" }, MINE, IN, fund)[2]).toMatchObject({
+			mine: "Vacation",
+			differs: false,
+		});
+	});
+
+	test("a Goal that is not known reads None", () => {
+		const rows = conflictRows(MINE, {}, { ...MINE, goal: null }, IN);
+		expect(rows[2]).toMatchObject({ theirs: "None", differs: true });
+	});
+
+	test("money taken out has the same fields", () => {
+		const taken = goalRow({ type: "goal_withdrawal" });
+		expect(labels(conflictRows(taken, {}, taken, IN))).toEqual(
+			labels(conflictRows(MINE, {}, MINE, IN)),
+		);
+	});
+
+	test.each(["expense", "income", "refund"] as const)(
+		"a row of type %s has no Goal line",
+		(type) => {
+			const other = row({ type });
+			expect(labels(conflictRows(other, {}, other, IN))).toEqual([
+				"Type",
+				"Amount",
+				"Payee",
+				"Category",
+				"Date",
+				"Time",
+				"Description",
+				"Note",
+			]);
+		},
+	);
 });
 
 describe("keepMineLine (BR-F03-78)", () => {

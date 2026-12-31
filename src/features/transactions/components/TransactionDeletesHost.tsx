@@ -19,7 +19,7 @@ import {
 } from "../hooks/useTransactionDeletes";
 import { conflictRows } from "../lib/conflict";
 import { TRANSACTIONS_TEXT } from "../lib/messages";
-import { refreshAfterTransactionWrite } from "../lib/refresh";
+import { refreshAfterRefusal, refreshAfterTransactionWrite } from "../lib/refresh";
 import type { TransactionAnswer } from "../lib/types";
 import { readDeleteError } from "../lib/write-errors";
 import { ConflictDialog } from "./ConflictDialog";
@@ -107,6 +107,7 @@ export function TransactionDeletesHost({
 				return;
 			}
 			unhide(row.id);
+			void refreshAfterRefusal(queryClient, error);
 			if (outcome.kind === "refused") {
 				showToast(outcome.message, { tone: "error" });
 			}

@@ -8,11 +8,13 @@ import {
 } from "@tanstack/react-form";
 import { useRef, useState } from "react";
 
+import { RetryLine } from "@/components/feedback/RetryLine";
 import { Button } from "@/components/actions/Button";
 import { AmountInput } from "@/components/forms/AmountInput";
 import { CategoryTiles } from "@/components/forms/CategoryTiles";
 import { DatePicker } from "@/components/forms/DatePicker";
 import { TextInput } from "@/components/forms/TextInput";
+import { WriteDialog } from "@/components/surfaces/WriteDialog";
 import { useFocusFirstInvalid } from "@/hooks/useFocusFirstInvalid";
 import { formatAmountInput, parseAmount } from "@/lib/amount";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
@@ -44,9 +46,7 @@ import type { Confirmed } from "../lib/notices";
 import { payeeChoices } from "../lib/payees";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 import { CadenceField } from "./CadenceField";
-import { ChargesRetry } from "./ChargesRetry";
 import { DialogConflict } from "./DialogConflict";
-import { WriteDialog } from "./WriteDialog";
 import { PastCharges } from "./PastCharges";
 import { PayeeField } from "./PayeeField";
 import { ScheduleLine } from "./ScheduleLine";
@@ -194,6 +194,7 @@ export function SubscriptionDialog({
 	return (
 		<>
 			<WriteDialog
+				offlineNote={DIALOG_TEXT.offline}
 				title={title}
 				isOpen={isOpen}
 				onClose={onClose}
@@ -366,7 +367,7 @@ export function SubscriptionDialog({
 					}
 				</form.Field>
 				{chargesFailed && (
-					<ChargesRetry
+					<RetryLine
 						message={DIALOG_TEXT.chargesFailed}
 						retryLabel={DIALOG_TEXT.retry}
 						onRetry={() => void charges.refetch()}

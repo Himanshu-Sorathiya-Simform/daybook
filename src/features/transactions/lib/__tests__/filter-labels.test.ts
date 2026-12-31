@@ -10,6 +10,7 @@ import {
 	dateLabel,
 	FILTER_TYPES,
 	type FilterLocale,
+	type FilterNames,
 	PRESET_LABELS,
 	presetOfFilter,
 	quickRangeLabel,
@@ -42,12 +43,16 @@ const CHECK_B: QuickRange[] = [
 ];
 
 describe("names", () => {
-	test("the Type filter offers Expense, Income and Refund until M2 adds Goals", () => {
+	// D-241's stand-in ended with F06.
+	test("the Type filter offers all five types, in the entry dialog's order", () => {
 		expect(FILTER_TYPES.map((type) => TYPE_LABELS[type])).toEqual([
 			"Expense",
 			"Income",
 			"Refund",
+			"To Goal",
+			"From Goal",
 		]);
+		expect([...FILTER_TYPES].sort()).toEqual([...TXN_TYPES].sort());
 	});
 
 	test("every type has a name, the Goal types as the entry dialog writes them", () => {
@@ -259,15 +264,19 @@ describe("choiceSummary", () => {
 	});
 });
 
+/** No name is known, as before the lists answer. */
+const NONE: FilterNames = { subscription: null, goal: null };
+
 describe("activeChips (BR-F03-39)", () => {
 	test("no filter has no chips", () => {
-		expect(activeChips({}, IN)).toEqual([]);
+		expect(activeChips({}, IN, NONE)).toEqual([]);
 	});
 
 	test("check B reads Last month, then Food", () => {
 		const chips = activeChips(
 			{ from: "2026-10-01", to: "2026-10-31", cat: ["food"] },
 			IN,
+			NONE,
 		);
 		expect(chips.map((chip) => chip.label)).toEqual(["Last month", "Food"]);
 	});
@@ -286,6 +295,7 @@ describe("activeChips (BR-F03-39)", () => {
 				q: "swiggy",
 			},
 			IN,
+			NONE,
 		);
 		expect(chips.map((chip) => [chip.id, chip.label])).toEqual([
 			["date", "5 Oct to 20 Oct"],
@@ -305,31 +315,37 @@ describe("activeChips (BR-F03-39)", () => {
 		const [date] = activeChips(
 			{ from: "2026-10-01", to: "2026-10-31", cat: ["food"] },
 			IN,
+			NONE,
 		);
 		expect(date!.without).toEqual({ cat: ["food"] });
 	});
 
 	test("removing one of two types keeps the other", () => {
-		const chips = activeChips({ type: ["expense", "refund"], q: "uber" }, IN);
+		const chips = activeChips(
+			{ type: ["expense", "refund"], q: "uber" },
+			IN,
+			NONE,
+		);
 		expect(chips[0]!.without).toEqual({ type: ["refund"], q: "uber" });
 		expect(chips[1]!.without).toEqual({ type: ["expense"], q: "uber" });
 	});
 
 	test("removing the last type drops the list rather than leaving it empty", () => {
-		const [type] = activeChips({ type: ["income"] }, IN);
+		const [type] = activeChips({ type: ["income"] }, IN, NONE);
 		expect(type!.without).toEqual({});
 	});
 
 	test("removing one of two categories keeps the other, and the last drops the list", () => {
-		const chips = activeChips({ cat: ["food", "health"] }, IN);
+		const chips = activeChips({ cat: ["food", "health"] }, IN, NONE);
 		expect(chips[0]!.without).toEqual({ cat: ["health"] });
-		expect(activeChips({ cat: ["health"] }, IN)[0]!.without).toEqual({});
+		expect(activeChips({ cat: ["health"] }, IN, NONE)[0]!.without).toEqual({});
 	});
 
 	test("one amount chip covers both bounds, and removing it drops both", () => {
 		const chips = activeChips(
 			{ minMinor: 100000, maxMinor: 250000, src: "manual" },
 			IN,
+			NONE,
 		);
 		expect(chips.map((chip) => chip.label)).toEqual([
 			"₹1,000 to ₹2,500",
@@ -340,39 +356,80 @@ describe("activeChips (BR-F03-39)", () => {
 
 	// AC-F03-59
 	test("the amount chip reads the plain bounds, even when they equal a quick range", () => {
-		const [amount] = activeChips({ minMinor: 80000, maxMinor: 249999 }, IN);
+		const [amount] = activeChips(
+			{ minMinor: 80000, maxMinor: 249999 },
+			IN,
+			NONE,
+		);
 		expect(amount!.label).toBe("₹800 to ₹2,499.99");
 	});
 
 	// AC-F03-77, D-541
 	test("a sub chip names its Subscription, and says Subscription charges without one", () => {
 		const sub = "0192e0c1-0000-7000-8000-000000000002";
-		expect(activeChips({ sub }, IN, "Netflix")[0]!.label).toBe(
-			"Netflix charges",
-		);
-		expect(activeChips({ sub }, IN, "Cult Gym")[0]!.label).toBe(
-			"Cult Gym charges",
-		);
-		for (const name of [undefined, null, ""]) {
-			expect(activeChips({ sub }, IN, name)[0]!.label).toBe(
-				"Subscription charges",
-			);
+		expect(
+			activeChips({ sub }, IN, { ...NONE, subscription: "Netflix" })[0]!.label,
+		).toBe("Netflix charges");
+		expect(
+			activeChips({ sub }, IN, { ...NONE, subscription: "Cult Gym" })[0]!
+				.label,
+		).toBe("Cult Gym charges");
+		for (const subscription of [null, ""]) {
+			expect(
+				activeChips({ sub }, IN, { ...NONE, subscription })[0]!.label,
+			).toBe("Subscription charges");
 		}
 	});
 
 	test("the name belongs to the sub chip alone, and removing it drops only sub", () => {
 		const sub = "0192e0c1-0000-7000-8000-000000000002";
-		const chips = activeChips(
-			{ src: "subscription", sub, q: "50%" },
-			IN,
-			"Netflix",
-		);
+		const chips = activeChips({ src: "subscription", sub, q: "50%" }, IN, {
+			...NONE,
+			subscription: "Netflix",
+		});
 		expect(chips.map((chip) => chip.label)).toEqual([
 			"Subscription charges",
 			"Netflix charges",
 			"“50%”",
 		]);
 		expect(chips[1]!.without).toEqual({ src: "subscription", q: "50%" });
+	});
+
+	// D-541
+	test("a goal chip reads the Goal's name, and Goal without one", () => {
+		const goal = "0192e0c1-0000-7000-8000-000000000001";
+		const read = (name: string | null) =>
+			activeChips({ goal }, IN, { ...NONE, goal: name })[0]!.label;
+		expect(read("Vacation")).toBe("Vacation");
+		expect(read("घर का सपना 🏡")).toBe("घर का सपना 🏡");
+		expect(read(null)).toBe("Goal");
+	});
+
+	test("each name goes to its own chip, whichever other filters are on", () => {
+		const chips = activeChips(
+			{
+				sub: "0192e0c1-0000-7000-8000-000000000002",
+				goal: "0192e0c1-0000-7000-8000-000000000001",
+				type: ["goal_contribution", "goal_withdrawal"],
+			},
+			IN,
+			{ subscription: "Netflix", goal: "Vacation" },
+		);
+		expect(chips.map((chip) => [chip.id, chip.label])).toEqual([
+			["type:goal_contribution", "To Goal"],
+			["type:goal_withdrawal", "From Goal"],
+			["sub", "Netflix charges"],
+			["goal", "Vacation"],
+		]);
+	});
+
+	test("a name without its filter adds no chip", () => {
+		expect(
+			activeChips({ cat: ["food"] }, IN, {
+				subscription: "Netflix",
+				goal: "Vacation",
+			}).map((chip) => chip.label),
+		).toEqual(["Food"]);
 	});
 
 	test("each other chip removes only its own field", () => {
@@ -382,7 +439,7 @@ describe("activeChips (BR-F03-39)", () => {
 			goal: "0192e0c1-0000-7000-8000-000000000001",
 			q: "50%",
 		};
-		const chips = activeChips(filter, IN);
+		const chips = activeChips(filter, IN, NONE);
 		expect(chips.map((chip) => chip.label)).toEqual([
 			"Subscription charges",
 			"Subscription charges",
@@ -408,12 +465,12 @@ describe("activeChips (BR-F03-39)", () => {
 			minMinor: 1,
 		};
 		const copy = structuredClone(filter);
-		activeChips(filter, IN);
+		activeChips(filter, IN, NONE);
 		expect(filter).toEqual(copy);
 	});
 
 	test("every category has a chip under its own name", () => {
-		const chips = activeChips({ cat: [...CATEGORY_KEYS] }, IN);
+		const chips = activeChips({ cat: [...CATEGORY_KEYS] }, IN, NONE);
 		expect(chips).toHaveLength(CATEGORY_KEYS.length);
 		expect(chips.every((chip) => chip.label.length > 0)).toBe(true);
 		expect(chips.find((chip) => chip.id === "cat:food")!.label).toBe("Food");

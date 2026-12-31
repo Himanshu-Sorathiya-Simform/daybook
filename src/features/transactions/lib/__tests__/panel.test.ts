@@ -9,7 +9,6 @@ import {
 	detailSource,
 	detailSourceHref,
 	withCategoryToggled,
-	detailTitle,
 	historyLine,
 	historyTitle,
 	newerRow,
@@ -19,7 +18,7 @@ import {
 	summaryHeading,
 	topPayees,
 } from "../panel";
-import { CHECK_A_SUMMARY, idOf, page, row } from "./fixtures";
+import { CHECK_A_SUMMARY, goalRow, idOf, page, row, VACATION } from "./fixtures";
 
 // The golden profile (IN, INR) on the golden clock's day (TST-3).
 const IN: LabelLocale = {
@@ -187,25 +186,6 @@ describe("topPayees (BR-F03-71)", () => {
 	});
 });
 
-describe("detailTitle (BR-F03-72)", () => {
-	test("the payee", () => {
-		expect(detailTitle(row())).toBe("Swiggy");
-	});
-
-	test("Goal rows read To Goal and From Goal until M2 names the Goal", () => {
-		expect(detailTitle({ type: "goal_contribution", payee: null })).toBe(
-			"To Goal",
-		);
-		expect(detailTitle({ type: "goal_withdrawal", payee: null })).toBe(
-			"From Goal",
-		);
-	});
-
-	test("a row without a payee has an empty title", () => {
-		expect(detailTitle({ type: "expense", payee: null })).toBe("");
-	});
-});
-
 describe("detailDate (BR-F03-72)", () => {
 	test("#24: the day with its year, then the time in the profile zone", () => {
 		expect(detailDate(row(), IN)).toBe("Mon, 19 Oct, 2026 · 10:15 pm");
@@ -302,16 +282,32 @@ describe("detailRows (BR-F03-72)", () => {
 		});
 	});
 
-	test("a Goal row shows a Goal row in place of the category", () => {
-		expect(
-			detailRows(
-				row({ type: "goal_contribution", category: null, payee: null }),
-				IN,
-			).slice(0, 2),
-		).toEqual([
+	// D-696
+	test("a Goal row names its Goal in place of the category, leading to it", () => {
+		expect(detailRows(goalRow(), IN)).toEqual([
 			{ term: "Type", value: "To Goal" },
-			{ term: "Goal", value: "Goal" },
+			{
+				term: "Goal",
+				value: "Vacation",
+				href: `/goals?open=${VACATION.id}`,
+			},
+			{ term: "Date", value: "Thu, 15 Oct, 2026 · 9:30 am" },
+			{ term: "Source", value: "Added by you" },
+			{ term: "Note", value: "None" },
 		]);
+	});
+
+	test("money taken out reads From Goal, with the same link", () => {
+		const rows = detailRows(goalRow({ type: "goal_withdrawal" }), IN);
+		expect(rows[0]).toEqual({ term: "Type", value: "From Goal" });
+		expect(rows[1]).toMatchObject({ value: "Vacation" });
+	});
+
+	test("a Goal that is not known is named Goal and leads nowhere", () => {
+		expect(detailRows(goalRow({ goal: null }), IN)[1]).toEqual({
+			term: "Goal",
+			value: "Goal",
+		});
 	});
 });
 

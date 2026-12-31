@@ -1,17 +1,14 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import {
-	Button as AriaButton,
-	Disclosure as AriaDisclosure,
-	DisclosurePanel as AriaDisclosurePanel,
 	GridList as AriaGridList,
 	GridListHeader as AriaGridListHeader,
 	GridListSection as AriaGridListSection,
 } from "react-aria-components";
 
 import { Button } from "@/components/actions/Button";
+import { DisclosureGroup } from "@/components/data/DisclosureGroup";
 import { GroupHeader } from "@/components/data/GroupHeader";
 import { Section } from "@/components/surfaces/Section";
 import { type RowArrows, useRowArrows } from "@/hooks/useRowArrows";
@@ -28,7 +25,7 @@ import {
 import type { Formats } from "../lib/labels";
 import type { MenuAction } from "../lib/menu";
 import { LIST_TEXT } from "../lib/messages";
-import { pickedId, selectedIn } from "../lib/selection";
+import { pickedId, selectedIn } from "@/lib/selection";
 import type { SubscriptionList as SubscriptionListData } from "../lib/types";
 import { CategoryFilterRow } from "./CategoryFilterRow";
 import { SubscriptionRow } from "./SubscriptionRow";
@@ -153,54 +150,34 @@ export function SubscriptionList({
 					</AriaGridList>
 				)}
 				{ended && (
-					<AriaDisclosure
-						isExpanded={endedOpen}
-						onExpandedChange={onEndedOpenChange}
+					<DisclosureGroup
+						label={groupHeader(ended, formats).label}
+						aside={endedOpen && LIST_TEXT.newestFirst}
+						isOpen={endedOpen}
+						onOpenChange={onEndedOpenChange}
 					>
-						<AriaButton
-							slot="trigger"
-							className="text-caption text-ink-2 focus-visible:focus-ring rounded-control flex w-full cursor-pointer items-center gap-1.5 pt-4 pb-1.5 text-left font-semibold outline-none max-md:min-h-11"
+						<AriaGridList
+							aria-label={groupHeader(ended, formats).label}
+							selectionMode="single"
+							selectedKeys={selectedIn(endedIds, selected)}
+							onSelectionChange={(picked) =>
+								onSelect(pickedId(picked))
+							}
+							disallowTypeAhead
+							className="flex flex-col outline-none"
 						>
-							<ChevronRight
-								aria-hidden="true"
-								className={cn(
-									"size-3.5 shrink-0 transition-transform duration-(--dur-fast) ease-out",
-									endedOpen && "rotate-90",
-								)}
-							/>
-							<span className="flex-1">
-								{groupHeader(ended, formats).label}
-							</span>
-							{endedOpen && (
-								<span className="text-ink-3 font-normal">
-									{LIST_TEXT.newestFirst}
-								</span>
-							)}
-						</AriaButton>
-						<AriaDisclosurePanel>
-							<AriaGridList
-								aria-label={groupHeader(ended, formats).label}
-								selectionMode="single"
-								selectedKeys={selectedIn(endedIds, selected)}
-								onSelectionChange={(picked) =>
-									onSelect(pickedId(picked))
-								}
-								disallowTypeAhead
-								className="flex flex-col outline-none"
+							{endedRows.map(rowOf)}
+						</AriaGridList>
+						{toggle !== null && (
+							<Button
+								size="sm"
+								variant="row"
+								onPress={() => onEndedAllChange(!endedAll)}
 							>
-								{endedRows.map(rowOf)}
-							</AriaGridList>
-							{toggle !== null && (
-								<Button
-									size="sm"
-									variant="row"
-									onPress={() => onEndedAllChange(!endedAll)}
-								>
-									{toggle}
-								</Button>
-							)}
-						</AriaDisclosurePanel>
-					</AriaDisclosure>
+								{toggle}
+							</Button>
+						)}
+					</DisclosureGroup>
 				)}
 			</div>
 		</Section>

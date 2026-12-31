@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import { categoriesFor } from "@/lib/transactions/model";
+import { usePayeeCategory } from "@/hooks/usePayeeCategory";
+import { categoriesFor, isGoalType } from "@/lib/transactions/model";
 import type { EntryField, EntryType, EntryValues } from "../lib/entry";
-import type { PayeeItem } from "../lib/suggestions";
 
 export type EntryPayeeFillOptions = {
 	/** The type as it stands. */
@@ -15,11 +15,10 @@ export type EntryPayeeFillOptions = {
 };
 
 /**
- * The entry dialog's Payee and Category working together (BR-F03-45, D-89, BR-F03-02): choosing
- * a payee from the list fills the payee and its last category when that fits the type, and
- * `hint` says so, "From your last Swiggy Transaction", until the category changes by hand.
- * Moving between income and expense or refund clears the category and its hint; expense and
- * refund share theirs. `expanded` is whether the category tiles show them all.
+ * The entry dialog's Payee and Category working together (`usePayeeCategory`), with its Type:
+ * moving between income and expense or refund clears the category and its hint; expense and
+ * refund share theirs (BR-F03-02). A Goal type only hides them, so what they hold is judged when
+ * the type leaves it, against the type they were filled for (BR-F03-48).
  */
 export function useEntryPayeeFill({
 	typeNow,
@@ -28,46 +27,34 @@ export function useEntryPayeeFill({
 	setCategory,
 	clear,
 }: EntryPayeeFillOptions) {
-	const [filledFrom, setFilledFrom] = useState<string | null>(null);
-	const [expanded, setExpanded] = useState(false);
+	const fill = usePayeeCategory({
+		typeNow,
+		setPayee: (payee) => {
+			setPayee(payee);
+			clear("payee");
+		},
+		setCategory: (category) => {
+			setCategory(category);
+			clear("category");
+		},
+	});
 
-	/** A payee chosen from the list: it fills the payee, and its last category when that fits
-	 * the type, replacing one already chosen. */
-	const choosePayee = (item: PayeeItem) => {
-		setPayee(item.payee);
-		clear("payee");
-		if (!categoriesFor(typeNow()).includes(item.lastCategory)) return;
-		setCategory(item.lastCategory);
-		clear("category");
-		setFilledFrom(item.payee);
-	};
+	/** The type before a Goal one, whose categories the hidden category is from. */
+	const [filledFor, setFilledFor] = useState<EntryType | null>(null);
 
-	/** A new type: moving between income and expense or refund clears the category and its
-	 * hint; expense and refund share theirs. */
 	const changeType = (type: EntryType) => {
-		const before = typeNow();
+		const now = typeNow();
+		const before = isGoalType(now) ? filledFor : now;
 		setType(type);
+		if (isGoalType(type)) {
+			setFilledFor(before);
+			return;
+		}
+		if (before === null) return;
 		if (categoriesFor(before) === categoriesFor(type)) return;
 		setCategory(null);
-		setFilledFrom(null);
-		setExpanded(false);
+		fill.reset();
 	};
 
-	return {
-		choosePayee,
-		changeType,
-		hint:
-			filledFrom === null ? undefined : (
-				`From your last ${filledFrom} Transaction`
-			),
-		/** The category was chosen by hand: the hint goes. */
-		forget: () => setFilledFrom(null),
-		/** "Save and add another": the next entry starts clean. */
-		reset: () => {
-			setFilledFrom(null);
-			setExpanded(false);
-		},
-		expanded,
-		setExpanded,
-	};
+	return { ...fill, changeType };
 }

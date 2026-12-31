@@ -529,6 +529,25 @@ describe("after the window (BR-F03-26, D-239)", () => {
 		expect(deletedIds()).toBe("");
 	});
 
+	// AC-F03-30
+	test("a delete the Goal's floor refuses brings the row back, says why and reads the Goals again", async () => {
+		const reason =
+			"This would take Vacation below zero. Change or remove a withdrawal first.";
+		deletes(SWIGGY.id, () =>
+			refuse(422, "validation_failed", { fields: { amountMinor: reason } }),
+		);
+		const { user, queryClient } = renderHost();
+		const goals = [QUERY_ROOTS.goals, "list"];
+		queryClient.setQueryData(goals, {});
+
+		await confirmDelete(user, "Swiggy");
+		endWindow();
+
+		expect(await screen.findByText(reason)).toBeInTheDocument();
+		expect(deletedIds()).toBe("");
+		expect(queryClient.getQueryState(goals)?.isInvalidated).toBe(true);
+	});
+
 	test("a signed-out answer brings the row back and leaves the message to the app", async () => {
 		deletes(SWIGGY.id, () => refuse(401, "unauthenticated"));
 		const { user } = renderHost();

@@ -9,8 +9,11 @@ import type { GoalRecord } from "./model";
 
 type Lockable = Pick<GoalRecord, "id" | "state" | "createdAt" | "keepEditable">;
 
-const oldestFirst = (a: Lockable, b: Lockable) =>
-	compareCodeUnits(a.createdAt, b.createdAt) || compareCodeUnits(a.id, b.id);
+/** "Oldest first" for Goals: by when each was created, then by id. */
+export const oldestFirst = (
+	a: Pick<GoalRecord, "id" | "createdAt">,
+	b: Pick<GoalRecord, "id" | "createdAt">,
+) => compareCodeUnits(a.createdAt, b.createdAt) || compareCodeUnits(a.id, b.id);
 
 /** The ids of the locked Goals (BR-F06-12). None while the active Goals fit the limit; otherwise
  * the picked Goals stay editable, oldest first, topped up with the oldest of the others. Needs

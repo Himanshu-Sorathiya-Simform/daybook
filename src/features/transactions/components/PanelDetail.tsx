@@ -13,11 +13,15 @@ import { TextLink } from "@/components/navigation/TextLink";
 import { cn } from "@/lib/cn";
 import { isGoalType } from "@/lib/transactions/model";
 import { usePayeeHistory } from "../hooks/usePayeeHistory";
-import { type LabelLocale, signedMinor } from "@/lib/transactions/labels";
+import {
+	type LabelLocale,
+	rowGoal,
+	rowTitle,
+	signedMinor,
+} from "@/lib/transactions/labels";
 import {
 	detailHint,
 	detailRows,
-	detailTitle,
 	historyLine,
 	historyTitle,
 	PANEL_TEXT,
@@ -28,6 +32,8 @@ import type { TransactionAnswer } from "../lib/types";
 export type PanelDetailProps = {
 	row: TransactionAnswer;
 	locale: LabelLocale;
+	/** Why its Goal keeps it from changing, shown in place of the actions (BR-F03-50). */
+	readOnlyReason?: string | null;
 	/** Whether there is a connection: offline, the payee history is left out (BR-F03-72). */
 	isOnline: boolean;
 	/** Clears the selection: Close ("Close details"). */
@@ -44,12 +50,13 @@ export type PanelDetailProps = {
  * The panel with a row selected (BR-F03-72): "Transaction" and Close; the avatar, title and
  * description; the signed amount; Type, Category, Date, Source and Note; the payee's last 3
  * months; then Edit, Duplicate and Delete with their keys. The history box is left out for a Goal row,
- * with no rows, offline, or when its request fails. A Goal row has no actions until M2 brings
- * its fields (D-241).
+ * with no rows, offline, or when its request fails. A Transaction of a completed, archived or
+ * locked Goal says why it can't change where the actions would be (BR-F03-50).
  */
 export function PanelDetail({
 	row,
 	locale,
+	readOnlyReason = null,
 	isOnline,
 	onClose,
 	onEdit,
@@ -65,7 +72,7 @@ export function PanelDetail({
 		isOnline && history.data ?
 			historyLine(history.data, row.type, locale)
 		:	null;
-	const title = detailTitle(row);
+	const title = rowTitle(row);
 	// The box's place is held while the history loads, so nothing jumps when it arrives.
 	const loadingHistory =
 		isOnline && history.isPending && history.fetchStatus === "fetching";
@@ -86,7 +93,7 @@ export function PanelDetail({
 			<div className="flex items-center gap-3">
 				<Avatar
 					size="lg"
-					goal={goal}
+					{...rowGoal(row)}
 					{...(row.payee === null ? {} : { payee: row.payee })}
 					{...(row.category === null ? {} : { category: row.category })}
 				/>
@@ -147,8 +154,11 @@ export function PanelDetail({
 				</section>
 			)}
 			<span className="flex-1" />
-			{!goal && (
-				<>
+			{readOnlyReason !== null ?
+				<p className="bg-soft rounded-control text-body text-ink px-3.5 py-3">
+					{readOnlyReason}
+				</p>
+			:	<>
 					<div className="flex items-center gap-2">
 						<Button
 							onPress={onEdit}
@@ -178,7 +188,7 @@ export function PanelDetail({
 						{detailHint(!singleKeysOff)}
 					</p>
 				</>
-			)}
+			}
 		</div>
 	);
 }

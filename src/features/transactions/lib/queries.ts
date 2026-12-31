@@ -1,15 +1,15 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { apiFetch } from "@/lib/api/client";
+import { payeeKeys } from "@/lib/api/payees";
 import type { CurrencyCode } from "@/lib/currency";
 import type { ListParams, TransactionFilter } from "@/lib/transactions/url";
-import { payeeKeys, transactionKeys, viewKeys } from "./keys";
+import { transactionKeys, viewKeys } from "./keys";
 import {
 	facetsPath,
 	histogramPath,
 	listPath,
 	payeeHistoryPath,
-	payeesPath,
 	summaryPath,
 	transactionPath,
 	VIEWS_PATH,
@@ -19,7 +19,6 @@ import type {
 	FacetsAnswer,
 	HistogramAnswer,
 	PayeeHistoryAnswer,
-	PayeesAnswer,
 	SummaryAnswer,
 	TransactionAnswer,
 	TransactionPageAnswer,
@@ -29,9 +28,6 @@ import type {
 /** The list keeps at most this many pages in memory and reloads trimmed ones through their
  * cursors (BR-F03-30, D-36). */
 export const MAX_PAGES = 5;
-
-/** The payee list changes only with a write, which refreshes it, or on another device. */
-export const PAYEES_STALE_MS = 5 * 60_000;
 
 /** The panel's payee history covers this many months (BR-F03-72). */
 export const HISTORY_MONTHS = 3;
@@ -106,23 +102,6 @@ export function transactionOptions(id: string) {
 		queryKey: transactionKeys.detail(id),
 		queryFn: ({ signal }) =>
 			apiFetch<TransactionAnswer>(transactionPath(id), { signal }),
-	});
-}
-
-/** The 200 payee suggestions and the category counts (BR-F03-44). */
-export function payeesOptions() {
-	return queryOptions({
-		queryKey: payeeKeys.list(),
-		queryFn: ({ signal }) => apiFetch<PayeesAnswer>(payeesPath(), { signal }),
-		staleTime: PAYEES_STALE_MS,
-	});
-}
-
-/** The server's payee search, for `q` as `payeeQueryText` gives it (BR-F03-61). */
-export function payeeSearchOptions(q: string) {
-	return queryOptions({
-		queryKey: payeeKeys.search(q),
-		queryFn: ({ signal }) => apiFetch<PayeesAnswer>(payeesPath(q), { signal }),
 	});
 }
 

@@ -1,8 +1,8 @@
 import { waitFor } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
+import { payeeKeys } from "@/lib/api/payees";
 import type { PayeeItem, PayeesAnswer } from "@/lib/transactions/answers";
-import { PAYEES_KEY } from "../../lib/payees";
 import { usePaidPayees } from "../usePaidPayees";
 import {
 	ok,
@@ -42,7 +42,7 @@ describe("usePaidPayees (BR-F05-24, D-451)", () => {
 	test("shares the Transactions page's cache entry, so a list it holds is not asked for again", async () => {
 		const reads = route(network, "get", "/api/payees", () => ok(ANSWER));
 		const queryClient = testClient();
-		queryClient.setQueryData(PAYEES_KEY, ANSWER);
+		queryClient.setQueryData(payeeKeys.list(), ANSWER);
 		const { result } = renderHookInApp(() => usePaidPayees(), { queryClient });
 		await waitFor(() =>
 			expect(result.current.data?.map((item) => item.payee)).toEqual([

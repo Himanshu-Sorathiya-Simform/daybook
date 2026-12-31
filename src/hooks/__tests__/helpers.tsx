@@ -1,5 +1,5 @@
 import { onlineManager, QueryObserver } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse, type JsonBodyType } from "msw";
 import { type SetupServer, setupServer } from "msw/node";
 import {
@@ -275,3 +275,11 @@ export function resetPageTest(network: SetupServer, viewCookie: string) {
 	// @ts-expect-error jsdom has none; some tests set one.
 	delete window.matchMedia;
 }
+
+/** Lets the page finish looking for lost focus after a dialog closed (`useLostFocus`), so that
+ * look cannot place the focus for the step a test is about. */
+export const focusSettled = () =>
+	act(async () => {
+		for (let frame = 0; frame < 10; frame++)
+			await new Promise((resolve) => requestAnimationFrame(resolve));
+	});

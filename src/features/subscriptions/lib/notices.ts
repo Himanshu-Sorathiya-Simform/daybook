@@ -1,6 +1,3 @@
-import { tz } from "@date-fns/tz";
-import { addDays, startOfDay } from "date-fns";
-
 import { formatDateYear } from "@/lib/date-format";
 import { type Cadence, type Pause, sameCadence } from "@/lib/subscriptions/schedule";
 import type {
@@ -291,12 +288,4 @@ export function confirmedNotice(c: Confirmed, f: Formats): WriteNotice {
 			),
 		inPanel: true,
 	};
-}
-
-/** Milliseconds from `now` to the next midnight in `timezone`, when the notice ends so an Undo
- * keeps the change date of its write (BR-F05-33, D-597). */
-export function msUntilMidnight(now: Date, timezone: string): number {
-	const zone = tz(timezone);
-	const next = startOfDay(addDays(now, 1, { in: zone }), { in: zone });
-	return next.getTime() - now.getTime();
 }

@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { InvalidLinkNotice } from "@/components/feedback/InvalidLinkNotice";
 import { showToast } from "@/components/feedback/showToast";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useDocked } from "@/hooks/useDocked";
+import { useGoals } from "@/hooks/useGoals";
 import { useOnline } from "@/hooks/useOnline";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/date-format";
 import type { WeekStart } from "@/lib/geo";
-import { isGoalType } from "@/lib/transactions/model";
 import { matchesFilter } from "@/lib/transactions/match";
 import {
 	useCreatedAnswer,
@@ -31,6 +31,7 @@ import { useTransactionsUrl } from "../hooks/useTransactionsUrl";
 import { ENTRY_TEXT } from "../lib/entry";
 import type { LabelLocale } from "@/lib/transactions/labels";
 import type { TransactionAnswer } from "../lib/types";
+import { readOnlyReason } from "../lib/goals";
 import { withCategoryToggled } from "../lib/panel";
 import { FilterBar } from "./FilterBar";
 import { HeaderTotals } from "./HeaderTotals";
@@ -45,9 +46,6 @@ export type TransactionsPageProps = {
 	weekStart: WeekStart;
 	className?: string;
 };
-
-/** From this width the panel docks beside the list (BR-F03-70); the `dock` breakpoint. */
-const DOCKED = "(min-width: 1180px)";
 
 /**
  * The Transactions page (F03 section 6), from top to bottom: the title, with "as of" while
@@ -86,8 +84,7 @@ export function TransactionsPage({
 	const listArea = useRef<HTMLDivElement>(null);
 	// The row that takes focus once a delete from the keyboard is confirmed.
 	const { focusRow } = useFocusAfterRemove(listArea);
-	// The server can't know the width: it renders the docked panel, which CSS hides below 1180 px.
-	const isDocked = useMediaQuery(DOCKED, true);
+	const isDocked = useDocked();
 	const selection = useSelectedTransaction({
 		id: url.txn,
 		filter: url.filter,
@@ -96,9 +93,11 @@ export function TransactionsPage({
 		onMissing: () => url.select(null),
 	});
 	const shown = selection?.state === "shown" ? selection.row : null;
-	// Goal rows wait for M2's Goal fields to be edited or copied (D-241).
+	// A row names its Goal but not the Goal's state or lock, which the Goals list holds (D-696).
+	const goals = useGoals({ enabled: shown !== null && shown.goalId !== null });
+	const reason = shown === null ? null : readOnlyReason(shown, goals.data);
 	const anyDialog = dialogOpen || deleteOpen || viewDialog !== null;
-	const actionable = shown !== null && !isGoalType(shown.type) && !anyDialog;
+	const actionable = shown !== null && reason === null && !anyDialog;
 	const edit = () => {
 		if (actionable) entry.openEdit(shown);
 	};
@@ -225,6 +224,7 @@ export function TransactionsPage({
 			<TransactionPanel
 				isDocked={isDocked}
 				selection={selection}
+				readOnlyReason={reason}
 				summary={summary.isError ? undefined : summary.data}
 				isSummaryPending={
 					summary.isPending && summary.fetchStatus !== "paused"

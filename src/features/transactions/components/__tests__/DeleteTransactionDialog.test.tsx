@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
-import { row } from "../../lib/__tests__/fixtures";
+import { goalRow, row } from "../../lib/__tests__/fixtures";
 import { TRANSACTIONS_TEXT } from "../../lib/messages";
 import { DeleteTransactionDialog } from "../DeleteTransactionDialog";
 
@@ -14,11 +14,11 @@ const LOCALE = {
 	today: "2026-11-02",
 } as const;
 
-function setup() {
+function setup(shown = row()) {
 	const handlers = { onClose: vi.fn(), onConfirm: vi.fn() };
 	render(
 		<DeleteTransactionDialog
-			row={row()}
+			row={shown}
 			locale={LOCALE}
 			{...handlers}
 		/>,
@@ -34,6 +34,14 @@ describe("DeleteTransactionDialog (BR-F03-26, D-84)", () => {
 		).toBeVisible();
 		expect(screen.getByText("Swiggy")).toBeVisible();
 		expect(screen.getByText(TRANSACTIONS_TEXT.deleteBody)).toBeVisible();
+	});
+
+	test("a Goal Transaction names its Goal, with its icon and its day", () => {
+		setup(goalRow());
+		const dialog = screen.getByRole("alertdialog");
+		expect(screen.getByText("To Vacation")).toBeVisible();
+		expect(screen.getByText("Thu, 15 Oct · 9:30 am")).toBeVisible();
+		expect(dialog.querySelector(".lucide-plane")).not.toBeNull();
 	});
 
 	test("Delete confirms", async () => {

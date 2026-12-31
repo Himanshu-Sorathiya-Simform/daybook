@@ -3,6 +3,13 @@ import { useHotkey } from "@tanstack/react-hotkeys";
 /** What Up and Down do: select, only move focus, or nothing (D-571). */
 export type RowArrows = "select" | "focus" | "off";
 
+/** What they do on a page with a panel: nothing while a dialog or the drawer covers the rows,
+ * select with the panel docked, else only move focus (D-571, D-573). */
+export function arrowsFor(isCovered: boolean, isDocked: boolean): RowArrows {
+	if (isCovered) return "off";
+	return isDocked ? "select" : "focus";
+}
+
 /**
  * Up and Down on a page of rows with a selection (BR-F04-32, BR-F05-45): they move the selection
  * one row on through `ids`, the rows shown in their order, and focus the row. In the `focus` mode, below 1180 px,

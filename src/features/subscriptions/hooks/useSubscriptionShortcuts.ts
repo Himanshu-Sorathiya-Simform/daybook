@@ -1,5 +1,6 @@
 import { useHotkey } from "@tanstack/react-hotkeys";
 
+import { useClearSelection } from "@/hooks/useClearSelection";
 import { DELETE_KEYS } from "@/lib/shortcut-keys";
 
 import { type MenuAction, shortcutAction, type ShortcutKey } from "../lib/menu";
@@ -68,11 +69,5 @@ export function useSubscriptionShortcuts({
 		requireReset: true,
 		meta: { name: "Delete it", group: "Subscriptions" },
 	});
-	useHotkey("Escape", onClear, {
-		enabled: active,
-		// Escape in a text field, a menu or a dialog belongs to them.
-		ignoreInputs: true,
-		ignoreDefaultPrevented: true,
-		meta: { name: "Clear the selection", group: "Subscriptions" },
-	});
+	useClearSelection({ enabled: active, group: "Subscriptions", onClear });
 }

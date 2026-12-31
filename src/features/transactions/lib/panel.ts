@@ -1,6 +1,7 @@
 import { categoryLabel, type CategoryKey } from "@/lib/categories";
 import { formatFullDay, formatShortDate, formatTime } from "@/lib/date-format";
 import { formatMoney } from "@/lib/money";
+import { goalHref } from "@/lib/open-param";
 import { isGoalType, type Transaction } from "@/lib/transactions/model";
 import { sortedUnique, type TransactionFilter } from "@/lib/transactions/url";
 import { type LabelLocale } from "@/lib/transactions/labels";
@@ -133,13 +134,6 @@ export function topPayees(
 	return (groups ?? []).slice(0, TOP_PAYEES);
 }
 
-/** A selected row's title (BR-F03-72): the payee, or the Goal row's "To Goal" and "From Goal"
- * until M2 brings Goal names (D-241), as the list words it. */
-export function detailTitle(row: Pick<Transaction, "type" | "payee">): string {
-	if (!isGoalType(row.type)) return row.payee ?? "";
-	return `${row.type === "goal_contribution" ? "To" : "From"} Goal`;
-}
-
 /** The Date row (BR-F03-72): "Mon, 19 Oct, 2026 · 10:15 pm", or "· Auto" for a charge. */
 export function detailDate(
 	row: Pick<Transaction, "occurredAt" | "occurredOn" | "source">,
@@ -179,15 +173,21 @@ export function detailSourceHref(
 
 export type DetailRow = { term: string; value: string; href?: string };
 
+/** The Goal row (BR-F03-72): the Goal's name, leading to it on the Goals page (D-696). */
+function goalRow({ goal }: Pick<Transaction, "goal">): DetailRow {
+	return goal === null ?
+			{ term: "Goal", value: "Goal" }
+		:	{ term: "Goal", value: goal.name, href: goalHref(goal.id) };
+}
+
 /** The selected row's details (BR-F03-72): Type; Category, or the Goal on a Goal row; Date;
  * Source; and Note, or "None". */
 export function detailRows(row: Transaction, locale: LabelLocale): DetailRow[] {
-	const goal = isGoalType(row.type);
 	const href = detailSourceHref(row);
 	return [
 		{ term: "Type", value: TYPE_LABELS[row.type] },
-		goal ?
-			{ term: "Goal", value: "Goal" }
+		isGoalType(row.type) ?
+			goalRow(row)
 		:	{ term: "Category", value: categoryLabel(row.category ?? "other") },
 		{ term: "Date", value: detailDate(row, locale) },
 		{

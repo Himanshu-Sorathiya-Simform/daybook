@@ -1,7 +1,9 @@
 import { hashKey, type QueryClient } from "@tanstack/react-query";
 
+import { ApiRequestError } from "@/lib/api/client";
+import { payeeKeys } from "@/lib/api/payees";
 import { QUERY_ROOTS } from "@/lib/api/query-keys";
-import { payeeKeys, transactionKeys, viewKeys } from "./keys";
+import { transactionKeys, viewKeys } from "./keys";
 import type { SavedView } from "@/lib/transactions/views";
 import type { TransactionAnswer, ViewAnswer, ViewsAnswer } from "./types";
 
@@ -20,11 +22,13 @@ export type TransactionWrite =
  * - payees, their searches and histories;
  * - on a create or delete, the profile, whose currency lock counts Transactions;
  * - every Budgets read, whose spending a Transaction moves (F04 section 12);
+ * - every Goals read: a Goal's Transactions move its progress, and every other one moves what
+ *   is unallocated (F03 section 12);
  * - every Dashboard read, whose figures all draw on Transactions (F08 section 12, D-295);
  * - every Subscriptions read, when a charge changed: an edit of a charge, or the delete of one
  *   with its tombstone (F03 section 12). A new manual row is no charge.
- * Goals, Analytics and Insights join when their roots exist. The answer settles
- * once every refetch has.
+ * Analytics and Insights join when their roots exist. The answer settles once every refetch
+ * has.
  */
 export async function refreshAfterTransactionWrite(
 	queryClient: QueryClient,
@@ -51,6 +55,7 @@ export async function refreshAfterTransactionWrite(
 		}),
 		queryClient.invalidateQueries({ queryKey: payeeKeys.all }),
 		queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.budgets] }),
+		queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.goals] }),
 		queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.dashboard] }),
 		charge ?
 			queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.subscriptions] })
@@ -59,6 +64,23 @@ export async function refreshAfterTransactionWrite(
 			undefined
 		:	queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.profile] }),
 	]);
+}
+
+/** After a refused Transaction write: when the refusal is about a Goal (it is read-only or gone, or
+ * would end below zero), the Goals are read again, since what the page knows of them is out of
+ * date. */
+export async function refreshAfterRefusal(
+	queryClient: QueryClient,
+	error: unknown,
+): Promise<void> {
+	if (!(error instanceof ApiRequestError)) return;
+	const { code, fields } = error;
+	if (
+		code === "goal_read_only"
+		|| code === "parent_missing"
+		|| fields["amountMinor"] !== undefined
+	)
+		await queryClient.invalidateQueries({ queryKey: [QUERY_ROOTS.goals] });
 }
 
 /** After a saved-view write, or a refusal that means the list is stale (BR-F03-69): the views

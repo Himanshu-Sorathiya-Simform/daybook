@@ -1,8 +1,8 @@
 import { categoryLabel } from "@/lib/categories";
-import { formatDayHeader, formatTime } from "@/lib/date-format";
+import { formatDayHeader } from "@/lib/date-format";
 import { formatMoney } from "@/lib/money";
 import type { TransactionEditInput } from "@/lib/transactions/schemas";
-import type { EntryField } from "./entry";
+import { type EntryField, rowTime, showsField } from "./entry";
 import { TYPE_LABELS } from "./filter-labels";
 import type { LabelLocale } from "@/lib/transactions/labels";
 import type { TransactionAnswer } from "./types";
@@ -29,6 +29,7 @@ export const CONFLICT_TEXT = {
 export const CONFLICT_FIELDS: readonly { field: EntryField; label: string }[] = [
 	{ field: "type", label: "Type" },
 	{ field: "amount", label: "Amount" },
+	{ field: "goal", label: "Goal" },
 	{ field: "payee", label: "Payee" },
 	{ field: "category", label: "Category" },
 	{ field: "date", label: "Date" },
@@ -62,6 +63,8 @@ function shown(
 				locale.currency,
 				locale.numberLocale,
 			);
+		case "goal":
+			return row.goal?.name ?? "None";
 		case "payee":
 			return row.payee ?? "None";
 		case "category":
@@ -69,9 +72,7 @@ function shown(
 		case "date":
 			return formatDayHeader(row.occurredOn, locale);
 		case "time":
-			return row.source === "subscription" ?
-					"Auto"
-				:	formatTime(row.occurredAt, locale);
+			return rowTime(row, locale);
 		case "description":
 			return row.description ?? "None";
 		case "note":
@@ -82,16 +83,23 @@ function shown(
 /**
  * The conflict view's rows (BR-P1-26, BR-F03-78): every field of the user's version, which is
  * their change over the row as they opened it, beside the row as it is saved now, each marked
- * when the two read differently.
+ * when the two read differently. A Goal Transaction has its Goal in place of the payee, the
+ * category and the description, which it never has. A change carries only a Goal's id, so
+ * `movedTo` names the Goal it moves the Transaction to.
  */
 export function conflictRows(
 	before: TransactionAnswer,
 	change: TransactionEditInput,
 	current: TransactionAnswer,
 	locale: LabelLocale,
+	movedTo: TransactionAnswer["goal"] = null,
 ): ConflictRow[] {
-	const mine = { ...before, ...change } as TransactionAnswer;
-	return CONFLICT_FIELDS.map(({ field, label }) => {
+	const goal = change.goalId === undefined ? before.goal : movedTo;
+	const mine = { ...before, ...change, goal } as TransactionAnswer;
+	const fields = CONFLICT_FIELDS.filter(({ field }) =>
+		showsField(before.type, field),
+	);
+	return fields.map(({ field, label }) => {
 		const ours = shown(mine, field, locale);
 		const theirs = shown(current, field, locale);
 		return { field, label, mine: ours, theirs, differs: ours !== theirs };

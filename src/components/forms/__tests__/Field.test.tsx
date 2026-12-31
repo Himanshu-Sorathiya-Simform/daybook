@@ -43,6 +43,23 @@ describe("label", () => {
 		expect(screen.getByRole("textbox", { name: "Description" })).toHaveFocus();
 	});
 
+	test("hidden, it still names the control", () => {
+		renderField({ isLabelHidden: true });
+
+		expect(
+			screen.getByRole("textbox", { name: "Description" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("Description").parentElement).toHaveClass("sr-only");
+	});
+
+	test("shows unless it is asked not to", () => {
+		renderField();
+
+		expect(screen.getByText("Description").parentElement).not.toHaveClass(
+			"sr-only",
+		);
+	});
+
 	test("is a real label, not a placeholder", () => {
 		renderField();
 

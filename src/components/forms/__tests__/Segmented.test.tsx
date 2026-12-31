@@ -552,3 +552,30 @@ describe("no value", () => {
 		expect(onChange).toHaveBeenCalledExactlyOnceWith("Pace");
 	});
 });
+
+describe("an option that can't be chosen", () => {
+	const options = [
+		{ value: "a", label: "A" },
+		{ value: "b", label: "B", isDisabled: true },
+		{ value: "c", label: "C" },
+	];
+
+	test("shows disabled, takes no press, and the arrow keys pass it", async () => {
+		const user = userEvent.setup();
+		const onChange = vi.fn();
+		render(
+			<Controlled
+				options={options}
+				initial="a"
+				onChange={onChange}
+			/>,
+		);
+		expect(screen.getByRole("radio", { name: "B" })).toBeDisabled();
+		expect(screen.getByRole("radio", { name: "A" })).toBeEnabled();
+		await user.click(segment("B"));
+		expect(onChange).not.toHaveBeenCalled();
+		await user.tab();
+		await user.keyboard("{ArrowRight}");
+		expect(onChange).toHaveBeenCalledExactlyOnceWith("c");
+	});
+});

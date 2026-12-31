@@ -1,4 +1,5 @@
 import { ApiRequestError } from "@/lib/api/client";
+import { isHandled, reasonOf } from "@/lib/api/refusals";
 import { SUBSCRIPTIONS_TEXT } from "./messages";
 import type { SubscriptionAnswer } from "./types";
 
@@ -64,19 +65,6 @@ function currentSubscription(error: ApiRequestError): SubscriptionAnswer | null 
 		) ?
 			(found as SubscriptionAnswer)
 		:	null;
-}
-
-/** The app already answers a 401 with the banner and `profile_required` with onboarding. */
-function isHandled(error: ApiRequestError): boolean {
-	return error.status === 401 || error.code === "profile_required";
-}
-
-/** A refusal's own words: its first field message, else its message. A 5xx, or an answer
- * without a code or words, has none worth showing. */
-function reasonOf(error: ApiRequestError, status: number): string | null {
-	if (status >= 500 || error.code === null) return null;
-	const reason = Object.values(error.fields)[0] ?? error.message;
-	return reason === "" ? null : reason;
 }
 
 /** A 422's messages split between the dialog's fields and its own line, which takes the first

@@ -6,7 +6,6 @@ import {
 	histogramPath,
 	listPath,
 	payeeHistoryPath,
-	payeesPath,
 	summaryPath,
 	transactionPath,
 	viewPath,
@@ -180,21 +179,6 @@ describe("transactionPath", () => {
 	test("an id from a link cannot reach another path", () => {
 		expect(transactionPath("../payees")).toBe("/api/transactions/..%2Fpayees");
 		expect(transactionPath("a?b#c")).toBe("/api/transactions/a%3Fb%23c");
-	});
-});
-
-describe("payeesPath", () => {
-	test("the list has no query", () => {
-		expect(payeesPath()).toBe("/api/payees");
-	});
-
-	test("a search sends `q`, escaped", () => {
-		expect(payeesPath("swi")).toBe("/api/payees?q=swi");
-		expect(queryOf(payeesPath("50% & Sons #2")).get("q")).toBe("50% & Sons #2");
-	});
-
-	test("an emoji payee travels whole", () => {
-		expect(queryOf(payeesPath("☕ Café")).get("q")).toBe("☕ Café");
 	});
 });
 

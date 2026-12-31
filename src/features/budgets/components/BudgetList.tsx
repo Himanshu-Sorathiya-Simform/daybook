@@ -1,17 +1,14 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
-	Button as AriaButton,
-	Disclosure as AriaDisclosure,
-	DisclosurePanel as AriaDisclosurePanel,
 	GridList as AriaGridList,
 	GridListHeader as AriaGridListHeader,
 	GridListSection as AriaGridListSection,
 } from "react-aria-components";
 
 import { Button } from "@/components/actions/Button";
+import { DisclosureGroup } from "@/components/data/DisclosureGroup";
 import { GroupHeader } from "@/components/data/GroupHeader";
 import { Section } from "@/components/surfaces/Section";
 import {
@@ -226,71 +223,53 @@ export function BudgetList({
 					</AriaGridList>
 				)}
 				{inactive.length > 0 && (
-					<AriaDisclosure
-						isExpanded={expanded}
-						onExpandedChange={setExpanded}
+					<DisclosureGroup
+						label={groupLabel(LIST_TEXT.notActive, inactive.length)}
+						isOpen={expanded}
+						onOpenChange={setExpanded}
 					>
-						<AriaButton
-							slot="trigger"
-							className="text-caption text-ink-2 focus-visible:focus-ring rounded-control flex w-full cursor-pointer items-center gap-1.5 pt-4 pb-1.5 text-left font-semibold outline-none max-md:min-h-11"
+						<AriaGridList
+							aria-label={LIST_TEXT.notActive}
+							selectionMode="single"
+							selectedKeys={selectedIn(inactiveIds, selected)}
+							onSelectionChange={(picked) =>
+								onSelect(pickedIn(picked))
+							}
+							disallowTypeAhead
+							className="flex flex-col outline-none"
 						>
-							<ChevronRight
-								aria-hidden="true"
-								className={cn(
-									"size-3.5 transition-transform duration-(--dur-fast) ease-out",
-									expanded && "rotate-90",
-								)}
-							/>
-							{groupLabel(LIST_TEXT.notActive, inactive.length)}
-						</AriaButton>
-						<AriaDisclosurePanel>
-							<AriaGridList
-								aria-label={LIST_TEXT.notActive}
-								selectionMode="single"
-								selectedKeys={selectedIn(inactiveIds, selected)}
-								onSelectionChange={(picked) =>
-									onSelect(pickedIn(picked))
-								}
-								disallowTypeAhead
-								className="flex flex-col outline-none"
-							>
-								{inactive.map((row) => (
-									<SideListItem
-										key={row.category}
-										id={`inactive:${row.category}`}
-										category={row.category}
-										caption={inactiveText(
-											row,
-											view.month,
-											formats,
-										)}
-										actions={
-											<>
-												<Button
-													size="sm"
-													variant="row"
-													onPress={() =>
-														onChangeLimit(row.category)
-													}
-												>
-													{LIST_TEXT.changeLimit}
-												</Button>
-												<Button
-													size="sm"
-													variant="row"
-													onPress={() =>
-														onDelete(row.category)
-													}
-												>
-													{LIST_TEXT.delete}
-												</Button>
-											</>
-										}
-									/>
-								))}
-							</AriaGridList>
-						</AriaDisclosurePanel>
-					</AriaDisclosure>
+							{inactive.map((row) => (
+								<SideListItem
+									key={row.category}
+									id={`inactive:${row.category}`}
+									category={row.category}
+									caption={inactiveText(row, view.month, formats)}
+									actions={
+										<>
+											<Button
+												size="sm"
+												variant="row"
+												onPress={() =>
+													onChangeLimit(row.category)
+												}
+											>
+												{LIST_TEXT.changeLimit}
+											</Button>
+											<Button
+												size="sm"
+												variant="row"
+												onPress={() =>
+													onDelete(row.category)
+												}
+											>
+												{LIST_TEXT.delete}
+											</Button>
+										</>
+									}
+								/>
+							))}
+						</AriaGridList>
+					</DisclosureGroup>
 				)}
 			</div>
 		</Section>

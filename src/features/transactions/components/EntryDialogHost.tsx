@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 
 import { showToast } from "@/components/feedback/showToast";
+import { usePayees } from "@/hooks/usePayees";
 import { useAddSlot } from "@/hooks/useAddSlot";
 import { useMe } from "@/hooks/useMe";
 import type { ProfileBlock } from "@/lib/profile";
@@ -14,7 +15,6 @@ import {
 	EntryDialogOpenContext,
 	type GoneAnswer,
 } from "../hooks/useEntryDialog";
-import { usePayees } from "../hooks/usePayees";
 import { useTransactionDeletes } from "../hooks/useTransactionDeletes";
 import { ENTRY_TEXT, type EntryMode } from "../lib/entry";
 import { TRANSACTIONS_TEXT } from "../lib/messages";

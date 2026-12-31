@@ -19,6 +19,8 @@ export type TransactionPanelProps = {
 	isDocked: boolean;
 	/** The selected row, or null with none selected. */
 	selection: PanelSelection | null;
+	/** Why the selected row's Goal keeps it from changing (BR-F03-50), or null. */
+	readOnlyReason?: string | null;
 	summary: SummaryAnswer | undefined;
 	isSummaryPending: boolean;
 	locale: LabelLocale;
@@ -44,6 +46,7 @@ export type TransactionPanelProps = {
 export function TransactionPanel({
 	isDocked,
 	selection,
+	readOnlyReason = null,
 	summary,
 	isSummaryPending,
 	locale,
@@ -99,6 +102,7 @@ export function TransactionPanel({
 		return (
 			<PanelDetail
 				row={selection.row}
+				readOnlyReason={readOnlyReason}
 				locale={locale}
 				isOnline={isOnline}
 				onClose={onClose}

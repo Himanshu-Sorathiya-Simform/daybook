@@ -22,6 +22,7 @@ import {
 	vi,
 } from "vitest";
 
+import { focusSettled } from "@/hooks/__tests__/helpers";
 import { AppProviders } from "@/components/app/AppProviders";
 import { goldenBudget, goldenBudgets } from "@/lib/budgets/__tests__/golden";
 import type { ExpenseCategory } from "@/lib/budgets/model";
@@ -1591,10 +1592,93 @@ describe("the Undo notice (BR-F04-29, D-562, AC-F04-25, AC-F04-29)", () => {
 					name: "Add Budget from November",
 				}),
 			);
-			expect(await within(panel()).findByText(ADDED)).toBeVisible();
+			// The panel comes with the answer, so wait for the notice before looking in it.
+			await screen.findByText(ADDED);
+			expect(within(panel()).getByText(ADDED)).toBeVisible();
 			expect(rowOf("unbudgeted:health")).toHaveAttribute(
 				"aria-selected",
 				"true",
+			);
+		});
+
+		// AC-F04-35
+		test("an Undo that works takes its button away: the Budget's row has the focus", async () => {
+			answerChange();
+			const { user } = renderPage("?month=2026-10");
+			await screen.findByText("Needs attention · 4");
+			await changeFood(user);
+			await user.click(within(panel()).getByRole("button", { name: "Undo" }));
+			await waitFor(() =>
+				expect(screen.queryByText(CHANGED)).not.toBeInTheDocument(),
+			);
+			await waitFor(() => expect(rowOf("budget:food")).toHaveFocus());
+		});
+
+		// AC-F04-35
+		test("a dialog of the panel closed without saving, its Budget gone meanwhile: Add a Budget has the focus", async () => {
+			let isGone = false;
+			const { user, queryClient } = renderPage("?month=2026-10", {
+				months: (month) => {
+					const view = monthAnswer(month);
+					if (!isGone) return ok(view);
+					return ok({
+						...view,
+						budgets: view.budgets.filter(
+							(row) => row.category !== "food",
+						),
+					});
+				},
+			});
+			await screen.findByText("Needs attention · 4");
+			await user.click(rowOf("budget:food"));
+			await user.click(panelButton("Change limit"));
+			await screen.findByRole("dialog", { name: "Change the Food limit" });
+			isGone = true;
+			await act(() => queryClient.invalidateQueries());
+			await waitFor(() => expect(rowOf("budget:food")).toBeNull());
+			await user.keyboard("{Escape}");
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			await waitFor(() =>
+				expect(
+					screen.getAllByRole("button", { name: "Add a Budget" })[0],
+				).toHaveFocus(),
+			);
+		});
+
+		// AC-F04-35
+		test("a Budget with no row left leaves the focus to Add a Budget", async () => {
+			let isDeleted = false;
+			route(network, "delete", "/api/budgets/:id", () => {
+				isDeleted = true;
+				return new HttpResponse(null, { status: 204 });
+			});
+			const { user } = renderPage("?month=2026-10", {
+				months: (month) => {
+					const view = monthAnswer(month);
+					if (!isDeleted) return ok(view);
+					return ok({
+						...view,
+						budgets: view.budgets.filter(
+							(row) => row.category !== "food",
+						),
+					});
+				},
+			});
+			await screen.findByText("Needs attention · 4");
+			await user.click(rowOf("budget:food"));
+			await user.click(panelButton("Delete"));
+			await user.click(
+				within(await screen.findByRole("alertdialog")).getByRole("button", {
+					name: "Delete Budget",
+				}),
+			);
+			await screen.findByText(DELETED);
+			await waitFor(() => expect(rowOf("budget:food")).toBeNull());
+			await user.click(screen.getByRole("button", { name: "Dismiss" }));
+			await waitFor(() =>
+				expect(
+					screen.getAllByRole("button", { name: "Add a Budget" })[0],
+				).toHaveFocus(),
 			);
 		});
 
@@ -1850,6 +1934,7 @@ describe("the Undo notice (BR-F04-29, D-562, AC-F04-25, AC-F04-29)", () => {
 			await screen.findByText("Needs attention · 4");
 			await changeFood(user);
 			await within(panel()).findByText(CHANGED);
+			await focusSettled();
 			await user.click(within(panel()).getByRole("button", { name: "Undo" }));
 		}
 
@@ -1867,6 +1952,18 @@ describe("the Undo notice (BR-F04-29, D-562, AC-F04-25, AC-F04-29)", () => {
 				within(panel()).getByRole("button", { name: "Dismiss" }),
 			);
 			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		});
+
+		// AC-F04-35
+		test("the Undo button that had the focus is gone: the Budget's row has it, and again after Dismiss", async () => {
+			const { user } = renderPage("?month=2026-10");
+			await changeThenUndo(() => HttpResponse.error(), user);
+			await within(panel()).findByRole("alert");
+			await waitFor(() => expect(rowOf("budget:food")).toHaveFocus());
+			await user.click(
+				within(panel()).getByRole("button", { name: "Dismiss" }),
+			);
+			await waitFor(() => expect(rowOf("budget:food")).toHaveFocus());
 		});
 
 		test("a 404 says the Budget was deleted on another device", async () => {
@@ -1974,6 +2071,32 @@ describe("the Undo notice (BR-F04-29, D-562, AC-F04-25, AC-F04-29)", () => {
 			);
 			expect(deletes[0]?.headers.get("if-match")).toBe('"2"');
 			expect(isUuidV7(deletes[0]?.headers.get("idempotency-key"))).toBe(true);
+		});
+
+		// AC-F04-35
+		test("a Remove right after another write: its button is gone, and the row has the focus", async () => {
+			let isRemoved = false;
+			answerChange();
+			route(network, "delete", "/api/budgets/:id/overrides/:month", () => {
+				isRemoved = true;
+				return ok(budgetAnswer("food", { version: 4 }));
+			});
+			const { user } = renderPage("?month=2026-10", {
+				months: (month) =>
+					ok(isRemoved ? monthAnswer(month) : withMonthLimit(month)),
+			});
+			await screen.findByText("Needs attention · 4");
+			await changeFood(user);
+			await within(panel()).findByText(CHANGED);
+			await focusSettled();
+			await user.click(remove());
+			await within(panel()).findByText(REMOVED);
+			await waitFor(() =>
+				expect(
+					screen.queryByRole("button", { name: /^Remove ₹7,000/ }),
+				).toBeNull(),
+			);
+			await waitFor(() => expect(rowOf("budget:food")).toHaveFocus());
 		});
 
 		test("Undo puts the one-month limit back with a restoring PATCH at the returned version", async () => {

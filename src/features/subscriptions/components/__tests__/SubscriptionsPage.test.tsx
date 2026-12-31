@@ -3,7 +3,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { toast } from "sonner";
-import { delay } from "msw";
+import { delay, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import {
 	afterAll,
@@ -16,6 +16,7 @@ import {
 	vi,
 } from "vitest";
 
+import { focusSettled } from "@/hooks/__tests__/helpers";
 import { AppProviders } from "@/components/app/AppProviders";
 import { GOLDEN_BLOCK, meFor } from "@/components/app/__tests__/helpers";
 import { Toaster } from "@/components/feedback/Toaster";
@@ -2749,6 +2750,94 @@ describe("Cancel, Resume, Pause, Delete and Skip in the page (BR-F05-22, BR-F05-
 			).toBeVisible();
 		});
 
+		// AC-F05-56
+		test("Undo skip right after the skip: its button is gone, and the row has the focus", async () => {
+			wide();
+			let isSkipped = false;
+			const skipped = withNetflix({
+				skips: ["2026-11-05"],
+				nextDueOn: "2026-12-05",
+			});
+			route(network, "post", `/api/subscriptions/${netflix!.id}/skips`, () => {
+				isSkipped = true;
+				return ok(changed({ skips: ["2026-11-05"] }));
+			});
+			route(
+				network,
+				"delete",
+				`/api/subscriptions/${netflix!.id}/skips/2026-11-05`,
+				() => {
+					isSkipped = false;
+					return ok(changed());
+				},
+			);
+			const { user } = renderPage({
+				seed: golden,
+				answer: () => ok(isSkipped ? skipped : golden),
+			});
+			await skipNetflix(user);
+			const undoSkip = await screen.findByRole("button", {
+				name: "Undo skip",
+			});
+			await focusSettled();
+			await user.click(undoSkip);
+			await screen.findByText("The 5 Nov Netflix charge is back.");
+			await waitFor(() => expect(undoSkip).not.toBeInTheDocument());
+			await waitFor(() => expect(rowNamed("Netflix")).toHaveFocus());
+		});
+
+		// AC-F05-56
+		test("a dialog of the panel closed without saving, its Subscription gone meanwhile: Add a Subscription has the focus", async () => {
+			wide();
+			let isGone = false;
+			const { user, queryClient } = renderPage({
+				seed: golden,
+				answer: () =>
+					ok({
+						...golden,
+						items: golden.items.filter(
+							(item) => !isGone || item.id !== netflix!.id,
+						),
+					}),
+			});
+			await user.click(rowNamed("Netflix"));
+			await user.click(
+				within(panel()!).getByRole("button", { name: "Delete" }),
+			);
+			await screen.findByRole("alertdialog");
+			isGone = true;
+			await act(() => queryClient.invalidateQueries());
+			await waitFor(() =>
+				expect(
+					screen.queryByRole("row", { name: /^Netflix/, hidden: true }),
+				).toBeNull(),
+			);
+			await user.keyboard("{Escape}");
+			await waitFor(() =>
+				expect(screen.queryByRole("alertdialog")).toBeNull(),
+			);
+			await waitFor(() =>
+				expect(
+					screen.getByRole("button", { name: "Add a Subscription" }),
+				).toHaveFocus(),
+			);
+		});
+
+		// AC-F05-56
+		test("with its row gone, Dismiss after a Delete leaves the focus to Add a Subscription", async () => {
+			wide();
+			const { user } = await deleteNetflixFromPanel();
+			await waitFor(() =>
+				expect(screen.queryByRole("row", { name: /^Netflix/ })).toBeNull(),
+			);
+			await user.click(await screen.findByRole("button", { name: "Dismiss" }));
+			await waitFor(() =>
+				expect(
+					screen.getByRole("button", { name: "Add a Subscription" }),
+				).toHaveFocus(),
+			);
+		});
+
 		// AC-F05-50
 		test("cancel it instead swaps the confirmation for Cancel on the same Subscription", async () => {
 			wide();
@@ -2948,6 +3037,34 @@ describe("Cancel, Resume, Pause, Delete and Skip in the page (BR-F05-22, BR-F05-
 			await user.click(within(alert).getByRole("button", { name: "Dismiss" }));
 			expect(screen.queryByRole("alert")).toBeNull();
 		});
+
+		// AC-F05-56
+		test.each(["succeeds", "fails"])(
+			"the Undo that %s takes its button away: the Subscription's row has the focus",
+			async (way) => {
+				wide();
+				skipRoute();
+				route(
+					network,
+					"delete",
+					`/api/subscriptions/${netflix!.id}/skips/2026-11-05`,
+					() =>
+						way === "succeeds" ?
+							ok(changed({ version: netflix!.version + 2 }))
+						:	HttpResponse.error(),
+				);
+				const { user } = renderPage({ seed: golden });
+				await skipNetflix(user);
+				await focusSettled();
+				await user.click(screen.getByRole("button", { name: "Undo" }));
+				await waitFor(() =>
+					expect(
+						screen.queryByRole("button", { name: "Undo" }),
+					).toBeNull(),
+				);
+				await waitFor(() => expect(rowNamed("Netflix")).toHaveFocus());
+			},
+		);
 
 		// AC-F05-54
 		test("a 409 on Undo opens the conflict view: Keep theirs ends the notice, Keep mine sends it again at the saved version", async () => {

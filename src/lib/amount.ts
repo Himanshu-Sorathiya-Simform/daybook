@@ -207,6 +207,13 @@ export function formatAmountInput(
 	return `${parts.integer}${parts.fraction}`;
 }
 
+/** The amount as the field shows it after blur, with the user's grouping (BR-F03-04), or the
+ * text unchanged while it does not read as an amount. */
+export function tidyAmount(text: string, locale: Locale): string {
+	const amount = parseAmount(text, locale);
+	return amount.ok ? formatAmountInput(amount.minor, locale) : text;
+}
+
 /** The message F03 section 8 shows for an amount error, with examples in the user's format. */
 export function amountMessage(error: AmountError, locale: Locale): string {
 	const { currency, numberLocale } = locale;

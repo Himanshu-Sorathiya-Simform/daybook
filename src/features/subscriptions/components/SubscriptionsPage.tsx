@@ -2,21 +2,23 @@
 
 import type { SortingState } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { UndoNotice } from "@/components/feedback/UndoNotice";
 import { showToast } from "@/components/feedback/showToast";
 import { Section } from "@/components/surfaces/Section";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useDocked } from "@/hooks/useDocked";
+import { rowSelector, useLostFocus } from "@/hooks/useLostFocus";
 import { useWideWindow } from "@/hooks/useWideWindow";
 import { useOnline } from "@/hooks/useOnline";
-import type { RowArrows } from "@/hooks/useRowArrows";
+import { arrowsFor } from "@/hooks/useRowArrows";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { cn } from "@/lib/cn";
+import { useOpenParam } from "@/hooks/useOpenParam";
 import { asOfText } from "@/lib/date-format";
+import { pageShape } from "@/lib/page-shape";
 import type { ExpenseCategory, MonthItem } from "@/lib/subscriptions/model";
-import { useOpenParam } from "../hooks/useOpenParam";
 import { useQuickWrites } from "../hooks/useQuickWrites";
 import {
 	type SubscriptionNotices,
@@ -26,7 +28,7 @@ import { useSubscriptionSelection } from "../hooks/useSubscriptionSelection";
 import { useSubscriptionShortcuts } from "../hooks/useSubscriptionShortcuts";
 import { useSubscriptions } from "../hooks/useSubscriptions";
 import { CALENDAR_TEXT } from "../lib/calendar";
-import { chargesHref, type OpenTarget } from "../lib/deep-link";
+import { chargesHref } from "../lib/deep-link";
 import type { DialogKind } from "../lib/dialog";
 import type { MenuAction } from "../lib/menu";
 import { PAGE_TEXT } from "../lib/messages";
@@ -35,7 +37,6 @@ import type { PanelActionKey, StatusAction } from "../lib/panel";
 import { DEFAULT_SORTING } from "../lib/table";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 import {
-	pageShape,
 	shownView,
 	SUBSCRIPTION_VIEWS,
 	type SubscriptionsView,
@@ -58,16 +59,6 @@ export type SubscriptionsPageProps = {
 	initialWide?: boolean;
 	className?: string;
 };
-
-/** From here up the panel docks beside the list (BR-F05-40); the `dock` breakpoint. */
-const DOCKED = "(min-width: 1180px)";
-
-/** What Up and Down do in the list: nothing while the drawer is open, select with the panel
- * docked, else only move focus (BR-F05-45, D-571). */
-function arrowsFor(isCovered: boolean, isDocked: boolean): RowArrows {
-	if (isCovered) return "off";
-	return isDocked ? "select" : "focus";
-}
 
 /** The notice as the page shows it, with Undo when the write has one, or `null` for none. */
 function noticeOf(
@@ -138,12 +129,12 @@ export function SubscriptionsPage({
 		clearFilter,
 		markCharge,
 	} = useSubscriptionSelection(list);
-	useOpenParam(list?.items, (target: OpenTarget | null) => {
-		choose(target?.id ?? null);
+	useOpenParam(list?.items, (item) => {
+		choose(item?.id ?? null);
 		// A deep link shows its row, so a filter that would hide it goes.
-		if (target) clearFilter();
+		if (item) clearFilter();
 		// An ended Subscription is selected with its group open and showing every row.
-		if (target?.ended) {
+		if (item?.status === "ended") {
 			setEndedOpen(true);
 			setEndedAll(true);
 		}
@@ -229,8 +220,7 @@ export function SubscriptionsPage({
 		list,
 		query.isError || query.fetchStatus === "paused",
 	);
-	// The server can't know the width: it renders the docked panel, which CSS hides below 1180 px.
-	const docked = useMediaQuery(DOCKED, true);
+	const docked = useDocked();
 	const drawerOpen = showPanel && !docked && selected !== null;
 
 	// The notice shows in the panel while the Subscription it is about is selected, else above the
@@ -246,6 +236,12 @@ export function SubscriptionsPage({
 
 	// A dialog, or the conflict view of a refused write, takes the keys: the page behind rests.
 	const covered = dialog !== null || notices.conflict !== null;
+	const column = useRef<HTMLDivElement>(null);
+	useLostFocus(
+		column,
+		`${covered} ${notice?.id} ${notice?.failure}`,
+		notice && rowSelector(notice.subscriptionId),
+	);
 	useSubscriptionShortcuts({
 		item: list?.items.find((each) => each.id === selected) ?? null,
 		covered,
@@ -327,7 +323,10 @@ export function SubscriptionsPage({
 				className,
 			)}
 		>
-			<div className="flex min-w-0 flex-col gap-4">
+			<div
+				ref={column}
+				className="flex min-w-0 flex-col gap-4"
+			>
 				<SubscriptionsHeader
 					asOf={asOfText(online, query.dataUpdatedAt, locale)}
 					view={view}

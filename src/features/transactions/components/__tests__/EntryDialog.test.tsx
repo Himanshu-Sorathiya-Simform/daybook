@@ -18,10 +18,18 @@ import {
 
 import { renderInApp } from "@/components/app/__tests__/helpers";
 import { QUERY_ROOTS } from "@/lib/api/query-keys";
+import { GOLDEN_GOAL_LIST, goalItem } from "@/lib/goals/__tests__/fixtures";
+import type { GoalItem } from "@/lib/goals/answers";
 import { isUuidV7 } from "@/lib/ids";
 import { ok, refuse, route } from "../../hooks/__tests__/helpers";
 import type { EntryLocale } from "../../lib/entry";
-import { GOLDEN_CATEGORIES, GOLDEN_PAYEES, row } from "../../lib/__tests__/fixtures";
+import {
+	GOLDEN_CATEGORIES,
+	GOLDEN_PAYEES,
+	goalRow,
+	row,
+	VACATION,
+} from "../../lib/__tests__/fixtures";
 import { EntryDialog, type EntryDialogProps } from "../EntryDialog";
 
 const network = setupServer();
@@ -199,15 +207,17 @@ describe("the dialog (BR-F03-48)", () => {
 		expect(timePart("minute")).toHaveAttribute("aria-valuenow", "0");
 	});
 
-	// D-241
-	test("offers Expense, Income and Refund, and no Goal types until M2", () => {
+	test("offers all five types, and says nothing about them on a new one", () => {
 		renderDialog();
 
 		expect(
 			within(group("Type"))
 				.getAllByRole("radio")
 				.map((each) => each.closest("label")?.textContent),
-		).toEqual(["Expense", "Income", "Refund"]);
+		).toEqual(["Expense", "Income", "Refund", "To Goal", "From Goal"]);
+		for (const each of within(group("Type")).getAllByRole("radio"))
+			expect(each).toBeEnabled();
+		expect(group("Type")).not.toHaveAttribute("aria-describedby");
 		expect(group("Type")).toHaveClass("w-full");
 	});
 
@@ -1055,6 +1065,20 @@ describe("a refused save (flow 7.1, F03 section 8)", () => {
 		await user.keyboard("s");
 
 		expect(payee()).not.toHaveAttribute("aria-invalid");
+	});
+
+	test("the description's refusal goes when it changes", async () => {
+		creates(() =>
+			refuse(422, "validation_failed", {
+				fields: { description: "Not this one." },
+			}),
+		);
+		const { user } = renderDialog();
+		await fillValid(user);
+		await user.click(button("Save"));
+		expect(await screen.findByText("Not this one.")).toBeVisible();
+		await user.type(textbox("Description"), "x");
+		expect(screen.queryByText("Not this one.")).toBeNull();
 	});
 
 	test("a window refusal on a create keeps its own words under Date", async () => {
@@ -2285,5 +2309,606 @@ describe("duplicating a row (BR-F03-28)", () => {
 		).toBeInTheDocument();
 		expect(amount()).toHaveValue("");
 		expect(payee()).toHaveValue("");
+	});
+});
+
+describe("Goal types (BR-F03-48, BR-F03-51)", () => {
+	const [GOAL, FUND] = GOLDEN_GOAL_LIST.items as [GoalItem, GoalItem];
+	/** `GET /api/goals`: golden, or these Goals and this much unallocated. */
+	const listOf = (
+		items: GoalItem[] = [GOAL, FUND],
+		unallocatedAllTimeMinor = 8936300,
+	) => ({
+		...GOLDEN_GOAL_LIST,
+		items,
+		summary: { ...GOLDEN_GOAL_LIST.summary, unallocatedAllTimeMinor },
+	});
+	const goals = (respond: Parameters<typeof route>[3] = () => ok(listOf())) =>
+		route(network, "get", "/api/goals", respond);
+	const goalNames = () =>
+		within(group("Goal"))
+			.getAllByRole("radio", hidden)
+			.map((each) => each.closest("label")?.textContent?.replace(" ,", ","));
+	const goal = (name: RegExp) =>
+		within(group("Goal")).getByRole("radio", { name, ...hidden });
+	const goalTile = (name: RegExp) => goal(name).closest("label")!;
+	const pickType = (user: User, name: string) =>
+		user.click(typeRadio(name).closest("label")!);
+	const type = async (user: User, text: string) => {
+		await user.clear(amount());
+		await user.type(amount(), text);
+	};
+	const shownFields = () =>
+		["Payee", "Category", "Description", "Goal"].filter((name) =>
+			name === "Payee" ? screen.queryByRole("combobox", { name })
+			: name === "Description" ? screen.queryByRole("textbox", { name })
+			: screen.queryByRole("radiogroup", { name }),
+		);
+	const WARNING = /This is more than your unallocated savings/;
+	const edit = (overrides: Parameters<typeof goalRow>[0] = {}) => ({
+		mode: { kind: "edit", row: goalRow(overrides) } as const,
+	});
+	const edits = (respond: Parameters<typeof route>[3]) =>
+		route(network, "patch", `/api/transactions/${goalRow().id}`, respond);
+
+	// AC-F03-79
+	test("To Goal lists what each needs; From Goal, what is in each", async () => {
+		goals();
+		const { user } = renderDialog();
+		await pickType(user, "To Goal");
+		await screen.findByRole("radiogroup", { name: "Goal" });
+		expect(goalNames()).toEqual([
+			"Vacation · 16.7%, ₹6,250.00 a month to make March",
+			"Emergency fund · 10.0%, ₹90,000.00 to go",
+		]);
+		expect(shownFields()).toEqual(["Goal"]);
+		await pickType(user, "From Goal");
+		expect(goalNames()).toEqual([
+			"Vacation · 16.7%, ₹5,000.00 in it",
+			"Emergency fund · 10.0%, ₹10,000.00 in it",
+		]);
+	});
+
+	test("an entry without a Goal type never reads the Goals", async () => {
+		const reads = goals();
+		const { user, queryClient } = renderDialog();
+		await pickType(user, "Income");
+		await quiet(queryClient);
+		expect(reads).toHaveLength(0);
+		await pickType(user, "To Goal");
+		await waitFor(() => expect(reads).toHaveLength(1));
+	});
+
+	// AC-F03-79
+	test("Payee, Category and Description hide, are not sent, and come back as they were", async () => {
+		goals();
+		const sent = creates();
+		const { user, onCreated } = renderDialog();
+		await type(user, "640");
+		await choosePayee(user, "Swi", /Swiggy/);
+		await user.type(textbox("Description"), "Lunch");
+		await pickType(user, "To Goal");
+		expect(shownFields()).not.toContain("Payee");
+		await pickType(user, "Expense");
+		expect(payee()).toHaveValue("Swiggy");
+		expect(radio("Food")).toBeChecked();
+		expect(screen.getByText("From your last Swiggy Transaction")).toBeVisible();
+		expect(textbox("Description")).toHaveValue("Lunch");
+
+		await pickType(user, "From Goal");
+		await user.click(goalTile(/^Vacation/));
+		await user.click(button("Save"));
+		await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
+		expect(sent[0]?.body).toMatchObject({
+			type: "goal_withdrawal",
+			amountMinor: 64000,
+			goalId: VACATION.id,
+			payee: null,
+			category: null,
+			description: null,
+		});
+	});
+
+	test("through a Goal type, a category of the other list still goes, and one of the same stays", async () => {
+		goals();
+		const { user } = renderDialog();
+		await user.click(tile("Food"));
+		await pickType(user, "To Goal");
+		await pickType(user, "From Goal");
+		await pickType(user, "Refund");
+		expect(radio("Food")).toBeChecked();
+		await pickType(user, "To Goal");
+		await pickType(user, "Income");
+		for (const each of within(group("Category")).getAllByRole("radio"))
+			expect(each).not.toBeChecked();
+	});
+
+	test("the Goal is kept through another type, and through To Goal and From Goal", async () => {
+		goals();
+		const { user } = renderDialog();
+		await pickType(user, "To Goal");
+		await user.click(await waitFor(() => goalTile(/^Emergency/)));
+		await pickType(user, "Expense");
+		await pickType(user, "To Goal");
+		expect(goal(/^Emergency/)).toBeChecked();
+		await pickType(user, "From Goal");
+		expect(goal(/^Emergency/)).toBeChecked();
+	});
+
+	test("a chosen Goal the other type does not offer counts as none", async () => {
+		const empty = goalItem("emergencyFund", { money: { progressMinor: 0 } });
+		goals(() => ok(listOf([GOAL, empty])));
+		const sent = creates();
+		const { user } = renderDialog();
+		await type(user, "10");
+		await pickType(user, "To Goal");
+		await user.click(await waitFor(() => goalTile(/^Emergency/)));
+		await pickType(user, "From Goal");
+		expect(goalNames()).toHaveLength(1);
+		expect(goal(/^Vacation/)).not.toBeChecked();
+		await user.click(button("Save"));
+		await waitFor(() =>
+			expect(group("Goal")).toHaveAccessibleDescription("Choose a Goal."),
+		);
+		expect(sent).toHaveLength(0);
+	});
+
+	test("Save without a Goal says so and focuses the first; choosing one clears it", async () => {
+		goals();
+		creates();
+		const { user } = renderDialog();
+		await type(user, "10");
+		await pickType(user, "To Goal");
+		await screen.findByRole("radiogroup", { name: "Goal" });
+		await user.click(button("Save"));
+		await waitFor(() => expect(goal(/^Vacation/)).toHaveFocus());
+		expect(group("Goal")).toHaveAccessibleDescription("Choose a Goal.");
+		await user.click(goalTile(/^Vacation/));
+		await waitFor(() =>
+			expect(group("Goal")).not.toHaveAttribute("aria-invalid", "true"),
+		);
+	});
+
+	test("a type change after a refused Save asks for what the new type needs", async () => {
+		goals();
+		const { user } = renderDialog();
+		await user.click(button("Save"));
+		await waitFor(() =>
+			expect(amount()).toHaveAccessibleDescription("Enter an amount."),
+		);
+		await pickType(user, "To Goal");
+		await screen.findByRole("radiogroup", { name: "Goal" });
+		await user.click(button("Save"));
+		await waitFor(() =>
+			expect(group("Goal")).toHaveAccessibleDescription("Choose a Goal."),
+		);
+		await pickType(user, "Expense");
+		await waitFor(() =>
+			expect(payee()).toHaveAccessibleDescription(/Enter who you paid/),
+		);
+	});
+
+	test("while the Goals load a skeleton shows, and after a failure Retry reads them", async () => {
+		let answer: (response: Response) => void = () => {};
+		let fails = true;
+		const reads = goals(() =>
+			fails ?
+				(new Promise<Response>((resolve) => {
+					answer = resolve;
+				}) as never)
+			:	ok(listOf()),
+		);
+		const { user } = renderDialog();
+		await pickType(user, "To Goal");
+		expect(screen.getByRole("status", { name: "Loading Goals" })).toBeVisible();
+		await waitFor(() => expect(reads).toHaveLength(1));
+		answer(refuse(400, "bad_request"));
+		expect(await screen.findByText("Goals could not be loaded.")).toBeVisible();
+		fails = false;
+		await user.click(button("Retry"));
+		expect(
+			await screen.findByRole("radiogroup", { name: "Goal" }),
+		).toBeVisible();
+	});
+
+	test("offline with no Goals read, the line shows without Retry", async () => {
+		goals();
+		const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+		act(() => onlineManager.setOnline(false));
+		const { user } = renderDialog();
+		await pickType(user, "To Goal");
+		expect(screen.getByText("Goals could not be loaded.")).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		online.mockReturnValue(true);
+		act(() => {
+			window.dispatchEvent(new Event("online"));
+			onlineManager.setOnline(true);
+		});
+		expect(
+			await screen.findByRole("radiogroup", { name: "Goal" }),
+		).toBeVisible();
+	});
+
+	test("with no Goals, Create a Goal first closes the dialog on its way, without asking", async () => {
+		goals(() => ok(listOf([])));
+		const { user, onClose } = renderDialog();
+		await type(user, "10");
+		await pickType(user, "To Goal");
+		const link = await screen.findByRole("link", {
+			name: "Create a Goal first",
+		});
+		expect(link).toHaveAttribute("href", "/goals");
+		link.addEventListener("click", (event) => event.preventDefault());
+		await user.click(link);
+		expect(onClose).toHaveBeenCalledOnce();
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	});
+
+	test("Save and add another keeps To Goal and empties the Goal", async () => {
+		goals();
+		creates();
+		const { user, onCreated } = renderDialog();
+		await type(user, "10");
+		await pickType(user, "To Goal");
+		await user.click(await waitFor(() => goalTile(/^Vacation/)));
+		await user.click(button("Save and add another"));
+		await waitFor(() =>
+			expect(onCreated).toHaveBeenCalledWith(expect.anything(), "again"),
+		);
+		await waitFor(() => expect(amount()).toHaveFocus());
+		expect(typeRadio("To Goal")).toBeChecked();
+		expect(goal(/^Vacation/)).not.toBeChecked();
+		expect(amount()).toHaveValue("");
+	});
+
+	describe("the over-saving warning (BR-F03-15, D-102, D-702)", () => {
+		test("shows above 89,363.00, not at it, and only for To Goal", async () => {
+			goals();
+			const { user } = renderDialog();
+			await type(user, "89363");
+			await pickType(user, "To Goal");
+			await screen.findByRole("radiogroup", { name: "Goal" });
+			expect(screen.queryByText(WARNING)).toBeNull();
+			// Nor an empty box where it would be.
+			expect(screen.queryByRole("status")).toBeNull();
+			await type(user, "89363.01");
+			expect(
+				screen.getByText(
+					"This is more than your unallocated savings of ₹89,363.00. You can still save it.",
+				),
+			).toBeVisible();
+			await pickType(user, "From Goal");
+			expect(screen.queryByText(WARNING)).toBeNull();
+			await pickType(user, "Expense");
+			expect(screen.queryByText(WARNING)).toBeNull();
+		});
+
+		test("does not stop Save", async () => {
+			goals();
+			const sent = creates();
+			const { user, onCreated } = renderDialog();
+			await type(user, "90000");
+			await pickType(user, "To Goal");
+			await user.click(await waitFor(() => goalTile(/^Emergency/)));
+			expect(screen.getByText(WARNING)).toBeVisible();
+			await user.click(button("Save"));
+			await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
+			expect(sent[0]?.body).toMatchObject({
+				type: "goal_contribution",
+				amountMinor: 9000000,
+				goalId: FUND.id,
+			});
+		});
+
+		test("an amount that does not read yet, or Goals not read, warn of nothing", async () => {
+			goals(() => refuse(400, "bad_request"));
+			const { user } = renderDialog();
+			await type(user, "99999999");
+			await pickType(user, "To Goal");
+			await screen.findByText("Goals could not be loaded.");
+			expect(screen.queryByText(WARNING)).toBeNull();
+		});
+
+		// AC-F03-80
+		test("an edit from 5,000.00 warns from 94,363.01", async () => {
+			goals();
+			const { user } = renderDialog(edit({ amountMinor: 500000 }));
+			await screen.findByRole("radiogroup", { name: "Goal" });
+			await type(user, "94363");
+			expect(screen.queryByText(WARNING)).toBeNull();
+			await type(user, "94363.01");
+			expect(screen.getByText(WARNING)).toBeVisible();
+		});
+
+		// AC-F03-80
+		test("with less than nothing unallocated, only an edit that adds warns", async () => {
+			goals(() => ok(listOf([GOAL], -100)));
+			const { user } = renderDialog(edit());
+			await screen.findByRole("radiogroup", { name: "Goal" });
+			await user.click(button("Add a note"));
+			await user.type(textbox("Note"), "x");
+			expect(screen.queryByText(WARNING)).toBeNull();
+			await type(user, "3000.01");
+			expect(screen.getByText(WARNING)).toHaveTextContent("₹0.00");
+		});
+	});
+
+	describe("refusals", () => {
+		// Flow 7.10
+		test("too large a withdrawal says so under the amount, until the Goal or the type changes", async () => {
+			const MOST = "You can take out at most ₹5,000.00 from Vacation.";
+			const reads = goals();
+			creates(() =>
+				refuse(422, "validation_failed", { fields: { amountMinor: MOST } }),
+			);
+			const { user } = renderDialog();
+			await type(user, "6000");
+			await pickType(user, "From Goal");
+			await user.click(await waitFor(() => goalTile(/^Vacation/)));
+			for (const change of [
+				() => user.click(goalTile(/^Emergency/)),
+				() => pickType(user, "To Goal"),
+			]) {
+				await user.click(button("Save"));
+				await waitFor(() =>
+					expect(amount()).toHaveAccessibleDescription(MOST),
+				);
+				await change();
+				expect(amount()).not.toHaveAccessibleDescription(MOST);
+			}
+			// Each refusal reads the Goals again.
+			await waitFor(() => expect(reads.length).toBeGreaterThanOrEqual(3));
+		});
+
+		test("a Goal deleted elsewhere is said under Goal, and leaves the list", async () => {
+			let items = [GOAL, FUND];
+			goals(() => ok(listOf(items)));
+			creates(() => {
+				items = [FUND];
+				return refuse(422, "parent_missing", {
+					fields: { goalId: "Choose a Goal." },
+				});
+			});
+			const { user } = renderDialog();
+			await type(user, "10");
+			await pickType(user, "To Goal");
+			await user.click(await waitFor(() => goalTile(/^Vacation/)));
+			await user.click(button("Save"));
+			await waitFor(() => expect(goalNames()).toHaveLength(1));
+			expect(group("Goal")).toHaveAccessibleDescription("Choose a Goal.");
+			expect(goal(/^Emergency/)).not.toBeChecked();
+		});
+
+		test("the server's message under Goal goes when another is chosen", async () => {
+			goals();
+			creates(() =>
+				refuse(422, "parent_missing", {
+					fields: { goalId: "Not one of yours." },
+				}),
+			);
+			const { user } = renderDialog();
+			await type(user, "10");
+			await pickType(user, "To Goal");
+			await user.click(await waitFor(() => goalTile(/^Vacation/)));
+			await user.click(button("Save"));
+			await waitFor(() =>
+				expect(group("Goal")).toHaveAccessibleDescription(
+					"Not one of yours.",
+				),
+			);
+			await user.click(goalTile(/^Emergency/));
+			expect(screen.queryByText("Not one of yours.")).toBeNull();
+		});
+
+		test("a Goal completed elsewhere is said at the top of a create, which stays open to choose another", async () => {
+			let items = [GOAL, FUND];
+			goals(() => ok(listOf(items)));
+			const SAYS = "Vacation is completed. Reopen it to add money.";
+			creates(() => {
+				items = [
+					FUND,
+					goalItem("vacation", { item: { state: "completed" } }),
+				];
+				return refuse(422, "goal_read_only", { message: SAYS });
+			});
+			const { user } = renderDialog();
+			await type(user, "10");
+			await pickType(user, "To Goal");
+			await user.click(await waitFor(() => goalTile(/^Vacation/)));
+			await user.click(button("Save"));
+			expect(await screen.findByText(SAYS)).toBeVisible();
+			await waitFor(() => expect(goalNames()).toHaveLength(1));
+			expect(button("Save")).not.toHaveAttribute("aria-disabled");
+			expect(goalTile(/^Emergency/)).toBeVisible();
+		});
+	});
+
+	// AC-F03-83
+	describe("editing a Goal Transaction", () => {
+		test("opens with its Goal, the other group's types disabled and why", async () => {
+			goals();
+			renderDialog({ ...edit({ note: "Tickets" }), onDelete: vi.fn() });
+			await screen.findByRole("radiogroup", { name: "Goal" });
+			expect(typeRadio("To Goal")).toBeChecked();
+			expect(typeRadio("From Goal")).toBeEnabled();
+			for (const name of ["Expense", "Income", "Refund"])
+				expect(typeRadio(name)).toBeDisabled();
+			expect(group("Type")).toHaveAccessibleDescription(
+				"A Goal Transaction can switch between To Goal and From Goal.",
+			);
+			expect(amount()).toHaveValue("3,000.00");
+			expect(goal(/^Vacation/)).toBeChecked();
+			expect(textbox("Note")).toHaveValue("Tickets");
+			expect(shownFields()).toEqual(["Goal"]);
+			expect(button("Delete")).toBeVisible();
+		});
+
+		test("an edit of an expense has the Goal types disabled and why", () => {
+			renderDialog({ mode: { kind: "edit", row: row() } });
+			for (const name of ["To Goal", "From Goal"])
+				expect(typeRadio(name)).toBeDisabled();
+			for (const name of ["Expense", "Income", "Refund"])
+				expect(typeRadio(name)).toBeEnabled();
+			expect(group("Type")).toHaveAccessibleDescription(
+				"To change this into a Goal Transaction, delete it and add a new one.",
+			);
+		});
+
+		test("sends the type and the Goal alone when they are what changed", async () => {
+			goals();
+			const sent = edits(() => ok(goalRow({ version: 2 })));
+			const { user, onEdited } = renderDialog(edit());
+			await waitFor(() => goalTile(/^Emergency/));
+			await pickType(user, "From Goal");
+			await user.click(goalTile(/^Emergency/));
+			await user.click(button("Save"));
+			await waitFor(() => expect(onEdited).toHaveBeenCalledOnce());
+			expect(sent[0]?.body).toEqual({
+				type: "goal_withdrawal",
+				goalId: FUND.id,
+			});
+		});
+
+		test("when the Goals can't be read it still saves, with its Goal kept", async () => {
+			goals(() => refuse(400, "bad_request"));
+			const sent = edits(() => ok(goalRow({ version: 2 })));
+			const { user, onEdited } = renderDialog(edit());
+			await screen.findByText("Goals could not be loaded.");
+			await type(user, "2500");
+			await user.click(button("Save"));
+			await waitFor(() => expect(onEdited).toHaveBeenCalledOnce());
+			expect(sent[0]?.body).toEqual({ amountMinor: 250000, currency: "INR" });
+		});
+
+		test("the conflict view names the Goal it was moved to", async () => {
+			goals();
+			edits(() =>
+				refuse(409, "version_conflict", {
+					details: {
+						current: goalRow({ amountMinor: 350000, version: 2 }),
+					},
+				}),
+			);
+			const { user } = renderDialog(edit());
+			await user.click(await waitFor(() => goalTile(/^Emergency/)));
+			await user.click(button("Save"));
+			const view = await screen.findByRole("dialog", {
+				name: "This Transaction changed on another device",
+			});
+			expect(
+				within(view).getByRole("row", { name: /^Goal/ }),
+			).toHaveTextContent(/Emergency fund.*Vacation/);
+			expect(view).toHaveTextContent("Keep mine saves your change to Goal");
+		});
+
+		// BR-F03-50, flow 7.3
+		test.each(["Close", "Escape"])(
+			"a Goal that turns out completed makes it read-only, with the reason and Close alone; %s closes it",
+			async (way) => {
+				let state: GoalItem["state"] = "active";
+				goals(() =>
+					ok(listOf([goalItem("vacation", { item: { state } }), FUND])),
+				);
+				const REASON =
+					"Vacation is completed, so its Transactions can't be changed.";
+				const sent = edits(() => {
+					state = "completed";
+					return refuse(422, "goal_read_only", { message: REASON });
+				});
+				const { user, onClose } = renderDialog({
+					...edit(),
+					onDelete: vi.fn(),
+				});
+				await screen.findByRole("radiogroup", { name: "Goal" });
+				await type(user, "2500");
+				await user.click(button("Save"));
+				await waitFor(() => expect(amount()).toBeDisabled());
+
+				expect(screen.getAllByText(REASON)).toHaveLength(1);
+				expect(typeRadio("From Goal")).toBeDisabled();
+				expect(goal(/^Emergency/)).toBeDisabled();
+				expect(dateButton()).toBeDisabled();
+				for (const name of ["Save", "Delete", "Cancel"])
+					expect(screen.queryByRole("button", { name })).toBeNull();
+				await user.keyboard("{Control>}{Enter}{/Control}");
+				expect(sent).toHaveLength(1);
+				// Nothing typed can be saved, so closing does not ask.
+				// Save had the focus and is gone.
+				await waitFor(() =>
+					expect(
+						screen.getAllByRole("button", { name: "Close" }).at(-1),
+					).toHaveFocus(),
+				);
+				if (way === "Escape") await user.keyboard("{Escape}");
+				else
+					await user.click(
+						screen.getAllByRole("button", { name: "Close" }).at(-1)!,
+					);
+				expect(onClose).toHaveBeenCalledOnce();
+				expect(screen.queryByRole("alertdialog")).toBeNull();
+			},
+		);
+
+		test("a locked Goal is read-only as soon as the Goals say so, offline line and all", async () => {
+			goals(() =>
+				ok(listOf([goalItem("vacation", { item: { locked: true } })])),
+			);
+			const { user } = renderDialog(edit());
+			expect(
+				await screen.findByText(
+					"Vacation is locked. Upgrade, or choose it as one of your 3 editable Goals.",
+				),
+			).toBeVisible();
+			expect(
+				screen.getAllByRole("button", { name: "Close" }).at(-1),
+			).toHaveFocus();
+			vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+			act(() => {
+				window.dispatchEvent(new Event("offline"));
+			});
+			expect(
+				screen.queryByText("You are offline. Connect to save."),
+			).toBeNull();
+			await user.keyboard("{Escape}");
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		});
+	});
+
+	describe("duplicating a Goal Transaction (BR-F03-28)", () => {
+		test("copies its Goal, can take any type, and creates a new one", async () => {
+			goals();
+			const sent = creates();
+			const { user, onCreated } = renderDialog({
+				mode: { kind: "duplicate", row: goalRow() },
+			});
+			await waitFor(() => expect(goal(/^Vacation/)).toBeChecked());
+			for (const each of within(group("Type")).getAllByRole("radio"))
+				expect(each).toBeEnabled();
+			await user.click(button("Save"));
+			await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
+			expect(sent[0]?.body).toMatchObject({
+				type: "goal_contribution",
+				amountMinor: 300000,
+				goalId: VACATION.id,
+				occurredOn: "2026-11-02",
+			});
+		});
+
+		test("turned into an expense it starts with no category, and stays editable for an ended Goal", async () => {
+			goals(() =>
+				ok(listOf([goalItem("vacation", { item: { state: "completed" } })])),
+			);
+			const { user } = renderDialog({
+				mode: { kind: "duplicate", row: goalRow() },
+			});
+			expect(
+				await screen.findByRole("link", { name: "Create a Goal first" }),
+			).toBeVisible();
+			expect(amount()).toBeEnabled();
+			await pickType(user, "Expense");
+			await user.click(tile("Food"));
+			await pickType(user, "Refund");
+			expect(radio("Food")).toBeChecked();
+		});
 	});
 });

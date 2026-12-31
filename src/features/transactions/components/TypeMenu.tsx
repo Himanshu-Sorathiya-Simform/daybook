@@ -20,8 +20,7 @@ export type TypeMenuProps = {
 
 /**
  * The Type control (BR-F03-39): a trigger reading "Type Any", a type's name or how many are
- * chosen, opening a checkbox per type with its count. Until M2 it offers Expense, Income and
- * Refund. Each press commits, and the popover stays open.
+ * chosen, opening a checkbox per type with its count. Each press commits, and the popover stays open.
  */
 export function TypeMenu({
 	value,

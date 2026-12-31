@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { WIDGETS } from "@/lib/dashboard/widgets";
 import { BUDGET_HEAD, BUDGET_ROW, BUDGET_TOTAL } from "../budgetsLayout";
+import { GOAL_HEAD, GOAL_LINES, GOAL_LIST, GOAL_ROW } from "../goalsLayout";
 import { WidgetSkeleton } from "../WidgetSkeleton";
 
 const IDS = WIDGETS.map((widget) => widget.id).filter((id) => id !== "heatmap");
@@ -45,13 +46,22 @@ describe("WidgetSkeleton (section 6, AC-F08-34)", () => {
 		expect(container.querySelectorAll(".h-2.rounded-full")).toHaveLength(4);
 	});
 
-	test("Goals and Investments draw the one line their empty state will be", () => {
-		for (const id of ["goals", "investments"] as const) {
-			const { container, unmount } = render(<WidgetSkeleton id={id} />);
-			expect(container.querySelectorAll(".py-2")).toHaveLength(1);
-			expect(container.querySelectorAll(".h-2.rounded-full")).toHaveLength(0);
-			unmount();
-		}
+	test("Investments draws the one line its empty state will be", () => {
+		const { container } = render(<WidgetSkeleton id="investments" />);
+		expect(container.querySelectorAll(".py-2")).toHaveLength(1);
+		expect(container.querySelectorAll(".h-2.rounded-full")).toHaveLength(0);
+	});
+
+	test("Goals draws 3 Goals, each an icon and a bar, from the widget's classes", () => {
+		const { container } = render(<WidgetSkeleton id="goals" />);
+		expect(container.querySelector("ul")!.className).toBe(GOAL_LIST);
+		expect(container.querySelectorAll("li")).toHaveLength(3);
+		expect(container.querySelectorAll(".size-7")).toHaveLength(3);
+		expect(container.querySelectorAll(".h-2.rounded-full")).toHaveLength(3);
+		const row = container.querySelector("li > div")!;
+		expect(row.className).toBe(GOAL_ROW);
+		expect(row.lastElementChild!.className).toBe(GOAL_LINES);
+		expect(row.lastElementChild!.firstElementChild!.className).toBe(GOAL_HEAD);
 	});
 
 	test("Budgets draws its total and the Not budgeted line under the bars, from the widget's classes", () => {

@@ -8,9 +8,11 @@ import {
 } from "@tanstack/react-form";
 import { useRef, useState } from "react";
 
+import { RetryLine } from "@/components/feedback/RetryLine";
 import { Button } from "@/components/actions/Button";
 import { AmountInput } from "@/components/forms/AmountInput";
 import { ChoiceGroup } from "@/components/forms/ChoiceGroup";
+import { WriteDialog } from "@/components/surfaces/WriteDialog";
 import { useFocusFirstInvalid } from "@/hooks/useFocusFirstInvalid";
 import { amountMessage, formatAmountInput, parseAmount } from "@/lib/amount";
 import { useSubscriptionCharges } from "../hooks/useSubscriptionCharges";
@@ -22,8 +24,6 @@ import { RESUME_TEXT, type ResumeChoice, resumeView } from "../lib/resume";
 import type { Confirmed } from "../lib/notices";
 import type { SubscriptionItem, SubscriptionsLocale } from "../lib/types";
 import { DialogConflict } from "./DialogConflict";
-import { WriteDialog } from "./WriteDialog";
-import { ChargesRetry } from "./ChargesRetry";
 import { ChargesStrip } from "./ChargesStrip";
 
 export type ResumeDialogProps = {
@@ -124,6 +124,7 @@ export function ResumeDialog({
 	return (
 		<>
 			<WriteDialog
+				offlineNote={DIALOG_TEXT.offline}
 				title={RESUME_TEXT.title(name)}
 				isOpen={isOpen}
 				onClose={onClose}
@@ -167,7 +168,7 @@ export function ResumeDialog({
 						</form.Field>
 					:	<p className="text-body text-ink">{view.plainLine}</p>)}
 				{failed ?
-					<ChargesRetry
+					<RetryLine
 						message={DIALOG_TEXT.chargesFailed}
 						retryLabel={DIALOG_TEXT.retry}
 						onRetry={() => void charges.refetch()}

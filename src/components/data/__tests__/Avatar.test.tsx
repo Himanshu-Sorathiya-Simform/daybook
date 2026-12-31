@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { Avatar } from "@/components/data/Avatar";
+import { GOAL_COLORS, GOAL_ICONS } from "@/lib/goals/model";
 import { CATEGORY_LABELS, categoryColor, type CategoryKey } from "@/lib/categories";
 
 function root(container: HTMLElement) {
@@ -15,6 +16,9 @@ function lettersOf(container: HTMLElement) {
 		.querySelector("[data-initials]")
 		?.getAttribute("data-initials");
 }
+
+/** Golden's Vacation Goal, as a Transaction names it. */
+const VACATION = { icon: "plane", color: "teal" } as const;
 
 describe("initials", () => {
 	test.each([
@@ -139,35 +143,58 @@ describe("category tint", () => {
 });
 
 describe("a Goal", () => {
-	test("shows a piggy bank and no initials, whatever the payee is", () => {
+	test("shows the Goal's icon and no initials, whatever the payee is", () => {
 		const { container } = render(
 			<Avatar
-				goal
+				goal={VACATION}
 				payee="Vacation"
 				category="food"
 			/>,
 		);
 
-		expect(root(container)).toHaveTextContent("");
-		expect(root(container).querySelector("svg")).toBeInTheDocument();
+		expect(root(container).querySelector("[data-initials]")).toBeNull();
+		expect(root(container).querySelector("svg")).toHaveClass("lucide-plane");
 	});
 
-	test("uses the salary colour, not the category's", () => {
+	test("uses the Goal's color, not the category's", () => {
 		const { container } = render(
 			<Avatar
-				goal
+				goal={VACATION}
 				category="food"
 			/>,
 		);
 
-		expect(root(container).style.background).toContain("var(--cat-salary)");
+		expect(root(container).style.background).toContain("var(--goal-teal)");
 		expect(root(container).querySelector("svg")?.style.color).toBe(
-			"var(--cat-salary)",
+			"var(--goal-teal)",
 		);
 	});
 
+	test.each(GOAL_ICONS)("draws a different icon for %s", (icon) => {
+		const drawn = (each: (typeof GOAL_ICONS)[number]) => {
+			const { container, unmount } = render(
+				<Avatar goal={{ icon: each, color: "blue" }} />,
+			);
+			const mark = root(container).querySelector("svg")!.innerHTML;
+			unmount();
+			return mark;
+		};
+		const others = GOAL_ICONS.filter((each) => each !== icon).map(drawn);
+		expect(others).not.toContain(drawn(icon));
+	});
+
+	test.each(GOAL_COLORS)("tints itself in %s", (color) => {
+		const { container } = render(<Avatar goal={{ icon: "gift", color }} />);
+		expect(root(container).style.background).toContain(`var(--goal-${color})`);
+	});
+
+	test("is hidden from screen readers, since the title names the Goal", () => {
+		const { container } = render(<Avatar goal={VACATION} />);
+		expect(root(container)).toHaveAttribute("aria-hidden", "true");
+	});
+
 	test("looks different from a payee with no letters", () => {
-		const goal = render(<Avatar goal />);
+		const goal = render(<Avatar goal={VACATION} />);
 		const goalIcon = root(goal.container)
 			.querySelector("svg")!
 			.getAttribute("class");
@@ -201,7 +228,7 @@ describe("pending", () => {
 	test("a pending Goal has the dashed edge too", () => {
 		const { container } = render(
 			<Avatar
-				goal
+				goal={VACATION}
 				pending
 			/>,
 		);
@@ -229,7 +256,7 @@ describe("size", () => {
 
 			const withIcon = render(
 				<Avatar
-					goal
+					goal={VACATION}
 					size={size}
 				/>,
 			);

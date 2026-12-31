@@ -419,6 +419,55 @@ describe("AppShell session (BR-F01-12, BR-F01-13)", () => {
 	});
 });
 
+// AC-F06-38
+describe("AppShell lapse banner (BR-F06-15, D-703)", () => {
+	const TEXT =
+		"Premium ended, so 2 Goals are locked. Choose which 3 stay editable.";
+	const lapse = () =>
+		network.use(
+			http.get(url("/api/me"), () =>
+				HttpResponse.json({
+					data: {
+						...meFor("u1"),
+						user: { ...SERVER_USER, id: "u1", name: "Asha Lapsed" },
+						goals: { lockedCount: 2, needsChoice: true },
+						capabilities: {
+							"goals.active.max": {
+								allowed: true,
+								reason: "ok",
+								limit: 3,
+							},
+						},
+					},
+				}),
+			),
+		);
+
+	test("shows once, above the shell of another page, and Choose goes to the dialog on /goals", async () => {
+		lapse();
+		const { user, router } = await renderShell({ pathname: "/budgets" });
+		const message = await screen.findByText(TEXT);
+		expect(screen.getAllByText(TEXT)).toHaveLength(1);
+		expect(
+			message.compareDocumentPosition(screen.getByRole("banner"))
+				& Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		await user.click(screen.getByRole("button", { name: "Choose" }));
+		expect(router.push).toHaveBeenCalledExactlyOnceWith("/goals?choose=1");
+	});
+
+	test("is left to the page on /goals", async () => {
+		lapse();
+		const { user } = await renderShell({ pathname: "/goals" });
+		// The new name shows that /api/me has answered.
+		await waitFor(async () => {
+			await openMenu(user);
+			expect(screen.getByText("Asha Lapsed")).toBeInTheDocument();
+		});
+		expect(screen.queryByText(TEXT)).toBeNull();
+	});
+});
+
 describe("AppShell logout (D-502, D-515)", () => {
 	test("Log out signs out and loads /login", async () => {
 		const signOuts: Request[] = [];

@@ -77,7 +77,12 @@ function widget({
 				/>
 			);
 		case "goals":
-			return <GoalsWidget />;
+			return (
+				<GoalsWidget
+					data={data}
+					locale={locale}
+				/>
+			);
 		case "upcoming":
 			return (
 				<UpcomingWidget

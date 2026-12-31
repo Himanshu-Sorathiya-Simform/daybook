@@ -9,7 +9,7 @@ A Budget is a monthly spending limit for one expense category. Its limit applies
 | Milestone  | M2. Before M5, writes are online only, with F03's stand-ins: Save disabled offline, and a failed save keeps the dialog open (D-241)                                                                                                                 |
 | Plan       | Free and Premium, with no gating; one-month limits included (D-560)                                                                                                                                                                                 |
 | Depends on | [F03](F03-transactions.md) (category spending, summary, drill-down), [F02](F02-onboarding-profile-settings.md) (month, locale), [P2](../platform/P2-data-access-and-security.md); P1 (write queue, from M5); F08, F09, F10, F11 read Budget figures |
-| Decisions  | D-33, D-40, D-46, D-110, D-111, D-171, D-185, D-213, D-241, D-246 to D-249, D-265, D-269, D-281, D-400, D-512, D-553, D-560 to D-580, D-583, D-616, D-621, D-629                                                                                    |
+| Decisions  | D-33, D-40, D-46, D-110, D-111, D-171, D-185, D-213, D-241, D-246 to D-249, D-265, D-269, D-281, D-400, D-512, D-553, D-560 to D-580, D-583, D-616, D-621, D-629, D-716                                                                             |
 
 ## 1. User stories
 
@@ -235,6 +235,7 @@ Examples in this spec write amounts without the currency symbol and months as `e
     - **A failed Undo or Remove:** nothing changes, and the notice reads the failure instead, with Dismiss: "The Budget could not be saved. Check your connection and try again." or "This Budget was deleted on another device." (section 8), after which the page reads the Budgets again, as it does after the dialog's 404. A Remove that fails shows this notice above the list, or in the panel when its Budget is selected.
     - **How long:** until Undo, Dismiss, the next write, or a change of month. An answer that arrives after the notice has ended or been replaced changes nothing on the page (D-575).
     - **Buttons:** Undo and Dismiss show wherever the notice does. While Undo or Remove is on its way its buttons rest and a second press sends nothing, even one in the same frame (D-615); a failed one has Dismiss alone and is announced at once, the other notices politely (D-575).
+    - **Focus:** when the button that had the focus is gone after a write, an Undo or a Dismiss, the focus moves to the category's row, or to Add a Budget when it has none (D-716, NFR-13).
     - **What Undo sends:**
         - after a create sent as `POST`, `DELETE` with the version it returned; an Add sent as `PATCH` (BR-F04-19) counts as a change;
         - after a schedule change, a one-month limit or a removal, a restoring `PATCH` (BR-F04-33) with the previous schedule and one-month limits and `If-Match` set to the version the change returned;
@@ -537,6 +538,7 @@ F08's widget, F09's chart, F10's threshold detector and F11's report all call th
 - **AC-F04-32** (performance) On the stress account with golden's four Budgets, pressing a state count, pressing a table heading, selecting a row and saving a change of limit each stay within INP 200 ms (root 11.1, D-580).
 - **AC-F04-33** (unit) Add a Budget's first focus (D-583): opened with no category, focus is on the first category tile and not in the limit; opened from a Not budgeted row for Health, Health is chosen and focus is in the limit; Change limit keeps starting in the limit, and Stop budgeting, which has no limit to enter, keeps starting on the dialog itself.
 - **AC-F04-34** (client integration) What the server draws from the device's cookies (BR-F04-14, D-629): with the view cookie `table` and the window class `wide` the page is the table at once and not the list; with `narrow` it is the list; with no cookies, the list. The browser keeps the server's view where storage holds none, follows storage where it holds a choice, and writes the view and the window class to their cookies.
+- **AC-F04-35** (client integration) Given a change of golden's Food limit with its notice in the docked panel, when Undo is pressed and works or fails, or the failure is dismissed, then Food's row has the focus. Given a deleted Budget whose category has no row left, when its notice is dismissed, then Add a Budget has the focus (BR-F04-29, D-716).
 
 ## 15. Illustrations
 

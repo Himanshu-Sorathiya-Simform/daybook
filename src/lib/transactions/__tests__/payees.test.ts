@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 
 import {
+	PAYEE_MAX,
+	payeeCounter,
 	PAYEE_WINDOW_DAYS,
 	payeeMatches,
 	payeeWindowStart,
-} from "@/lib/transactions/payees";
+} from "../payees";
 
 describe("payeeMatches (BR-F03-45, BR-F03-61, D-481)", () => {
 	// AC-F03-44
@@ -55,5 +57,21 @@ describe("payeeWindowStart (BR-F03-44, D-481)", () => {
 
 	test("counts a leap day as a day", () => {
 		expect(payeeWindowStart("2028-03-01")).toBe("2027-03-03");
+	});
+});
+
+describe("payeeCounter (BR-F03-48)", () => {
+	test("shows from 61 characters, and goes on past the limit of 80", () => {
+		expect(PAYEE_MAX).toBe(80);
+		expect(payeeCounter("")).toBeUndefined();
+		expect(payeeCounter("a".repeat(60))).toBeUndefined();
+		expect(payeeCounter("a".repeat(61))).toBe("61 / 80");
+		expect(payeeCounter("a".repeat(80))).toBe("80 / 80");
+		expect(payeeCounter("a".repeat(85))).toBe("85 / 80");
+	});
+
+	test("counts code points, as the server does (D-230)", () => {
+		expect(payeeCounter("😀".repeat(60))).toBeUndefined();
+		expect(payeeCounter(`${"a".repeat(59)}😀😀`)).toBe("61 / 80");
 	});
 });
