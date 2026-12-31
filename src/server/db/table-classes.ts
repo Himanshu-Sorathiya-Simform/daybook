@@ -16,6 +16,8 @@ export type TableClass =
 export const TABLE_CLASSES = {
 	currencies: "reference",
 	categories: "reference",
+	assets: "reference",
+	asset_prices: "reference",
 	profile: "private",
 	idempotency_records: "private",
 	subscriptions: "private",
@@ -25,6 +27,7 @@ export const TABLE_CLASSES = {
 	transaction_views: "private",
 	budgets: "private",
 	dashboard_views: "private",
+	investment_trades: "private",
 	daily_pass_markers: "system",
 } as const satisfies Record<string, TableClass>;
 

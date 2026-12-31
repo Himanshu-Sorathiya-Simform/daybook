@@ -1,5 +1,7 @@
 import "server-only";
 import {
+	assetPrices,
+	assets,
 	budgets,
 	categories,
 	currencies,
@@ -7,6 +9,7 @@ import {
 	dashboardViews,
 	goals,
 	idempotencyRecords,
+	investmentTrades,
 	profile,
 	subscriptionSkips,
 	subscriptions,
@@ -29,6 +32,8 @@ export const ALL_TABLES = [
 	rateLimit,
 	currencies,
 	categories,
+	assets,
+	assetPrices,
 	profile,
 	idempotencyRecords,
 	subscriptions,
@@ -38,5 +43,6 @@ export const ALL_TABLES = [
 	transactionViews,
 	budgets,
 	dashboardViews,
+	investmentTrades,
 	dailyPassMarkers,
 ] as const;

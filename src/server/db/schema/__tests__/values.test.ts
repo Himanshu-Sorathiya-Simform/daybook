@@ -31,8 +31,28 @@ describe("what a column reads as", () => {
 		expect(typesOf(/^date$/)).toEqual(all(/^date$/, "string"));
 	});
 
+	// F07 section 3: a price goes straight into BigInt arithmetic, never through a number.
+	const PRICES = ["asset_prices.base_price", "assets.origin_price"];
+
 	test("an amount in the smallest unit is a number (MON-1)", () => {
-		expect(typesOf(/^bigint/).length).toBeGreaterThan(3);
-		expect(typesOf(/^bigint/)).toEqual(all(/^bigint/, "number"));
+		const amounts = typesOf(/^bigint/).filter(
+			([name]) => !PRICES.includes(name!),
+		);
+		expect(amounts.length).toBeGreaterThan(3);
+		expect(amounts).toEqual(amounts.map(([name]) => [name, "number"]));
+	});
+
+	test("an asset's price in 10⁻⁸ USD is a BigInt", () => {
+		expect(
+			typesOf(/^bigint/)
+				.filter(([name]) => PRICES.includes(name!))
+				.sort(),
+		).toEqual(PRICES.map((name) => [name, "bigint"]));
+	});
+
+	test("a quantity is text, so no digit is lost (MON-9)", () => {
+		expect(typesOf(/^numeric/)).toEqual([
+			["investment_trades.quantity", "string"],
+		]);
 	});
 });

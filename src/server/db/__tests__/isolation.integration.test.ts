@@ -334,12 +334,17 @@ describe("schemas and reference data (AC-P2-03, TST-1)", () => {
 	// SEC-3
 	test("the runtime role reads the reference data", async () => {
 		const counts = await as(runtime, a, (client) =>
-			client.query<{ currencies: number; categories: number }>(
+			client.query<Record<"currencies" | "categories" | "assets", number>>(
 				`SELECT (SELECT count(*)::int FROM app.currencies) AS currencies,
-				        (SELECT count(*)::int FROM app.categories) AS categories`,
+				        (SELECT count(*)::int FROM app.categories) AS categories,
+				        (SELECT count(*)::int FROM app.assets WHERE NOT fixture) AS assets`,
 			),
 		);
-		expect(counts.rows[0]).toEqual({ currencies: 6, categories: 20 });
+		expect(counts.rows[0]).toEqual({
+			currencies: 6,
+			categories: 20,
+			assets: 24,
+		});
 	});
 
 	// SEC-3
@@ -350,6 +355,22 @@ describe("schemas and reference data (AC-P2-03, TST-1)", () => {
 		],
 		["update", "UPDATE app.currencies SET exponent = 3 WHERE code = 'INR'"],
 		["delete from", "DELETE FROM app.categories WHERE key = 'food'"],
+		[
+			"add an asset to",
+			`INSERT INTO app.assets (key, symbol, name, type, quantity_scale, origin_price, fixture)
+			 VALUES ('mine', 'MINE', 'Mine', 'stock', 0, 100, true)`,
+		],
+		[
+			"set an asset's origin price in",
+			"UPDATE app.assets SET origin_price = 100 WHERE key = 'nwt'",
+		],
+		["remove an asset from", "DELETE FROM app.assets WHERE key = 'nwt'"],
+		[
+			"add a price to",
+			"INSERT INTO app.asset_prices (asset_key, date, base_price) VALUES ('nwt', '2099-01-01', 100)",
+		],
+		["change a price in", "UPDATE app.asset_prices SET base_price = 100"],
+		["remove a price from", "DELETE FROM app.asset_prices"],
 	])("the runtime role cannot %s reference data", async (_label, statement) => {
 		expect(
 			await sqlState(as(runtime, a, (client) => client.query(statement))),

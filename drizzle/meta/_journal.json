@@ -78,6 +78,13 @@
       "when": 1798450396488,
       "tag": "0010_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798721742434,
+      "tag": "0011_investments",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,9 @@ import {
 	index,
 	integer,
 	jsonb,
+	numeric,
 	pgSchema,
+	primaryKey,
 	smallint,
 	text,
 	timestamp,
@@ -73,6 +75,66 @@ export const categories = appSchema.table(
 		check("categories_key_format", sql`${t.key} ~ '^[a-z_]+$'`),
 		check("categories_kind_values", sql`${t.kind} IN ('expense', 'income')`),
 		check("categories_position_positive", sql`${t.position} >= 1`),
+	],
+);
+
+/** The mock assets (F07 section 3, D-106): the catalog's 24, mirrored from
+ * `src/server/investments/catalog.ts` by migration, and the golden fixture, which only the
+ * golden loader writes (BR-F07-17). `origin_price` is in 10⁻⁸ USD. `position` is the order
+ * within a type, which the portfolio generator picks by; the fixture is never picked, so it
+ * has none. Drift and volatility stay in code: no query needs them. */
+export const assets = appSchema.table(
+	"assets",
+	{
+		key: text("key").primaryKey(),
+		symbol: text("symbol").notNull(),
+		name: text("name").notNull(),
+		type: text("type").notNull(),
+		quantityScale: smallint("quantity_scale").notNull(),
+		originPrice: bigint("origin_price", { mode: "bigint" }).notNull(),
+		position: smallint("position"),
+		fixture: boolean("fixture").notNull().default(false),
+	},
+	(t) => [
+		unique("assets_type_position_key").on(t.type, t.position),
+		check("assets_key_format", sql`${t.key} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+		check("assets_symbol_format", sql`${t.symbol} ~ '^[A-Z0-9]{1,10}$'`),
+		check("assets_name_length", sql`char_length(${t.name}) BETWEEN 1 AND 60`),
+		// The type and its decimal places in one check, so an unknown type fails it too.
+		check(
+			"assets_type_scale",
+			sql`(${t.type} IN ('stock', 'etf') AND ${t.quantityScale} = 0)
+				OR (${t.type} = 'mutual_fund' AND ${t.quantityScale} = 3)
+				OR (${t.type} = 'crypto' AND ${t.quantityScale} = 8)`,
+		),
+		check("assets_origin_price_floor", sql`${t.originPrice} >= 100`),
+		check(
+			"assets_position_range",
+			sql`CASE WHEN ${t.fixture} THEN ${t.position} IS NULL
+				ELSE ${t.position} IS NOT NULL AND ${t.position} BETWEEN 1 AND 6 END`,
+		),
+	],
+);
+
+/** One simulated price for each asset and UTC day, in 10⁻⁸ USD (BR-F07-01). The daily pass
+ * appends the catalog's (JOB-3) and nothing ever changes one. The key serves both reads: an
+ * asset's prices in a range, and its latest on or before a day. */
+export const assetPrices = appSchema.table(
+	"asset_prices",
+	{
+		assetKey: text("asset_key")
+			.notNull()
+			.references(() => assets.key),
+		date: date("date", { mode: "string" }).notNull(),
+		basePrice: bigint("base_price", { mode: "bigint" }).notNull(),
+	},
+	(t) => [
+		primaryKey({
+			name: "asset_prices_pkey",
+			columns: [t.assetKey, t.date],
+		}),
+		check("asset_prices_date_from_origin", sql`${t.date} >= '2020-01-01'`),
+		check("asset_prices_base_price_floor", sql`${t.basePrice} >= 100`),
 	],
 );
 
@@ -620,6 +682,44 @@ export const budgets = appSchema.table(
 		entriesCheck("budgets_schedule_entries", t.schedule, "from"),
 		entriesCheck("budgets_overrides_entries", t.overrides, "month"),
 		check("budgets_version_positive", sql`${t.version} >= 1`),
+	],
+);
+
+/**
+ * One buy or sell of the seeded portfolio (F07 section 3, BR-F07-05). It holds units and a
+ * day, never money: every amount comes from the units and that day's price in the user's
+ * current currency (D-275). `quantity` is an exact decimal (MON-9). It is not `numeric(p, 8)`,
+ * which would round a ninth decimal away instead of refusing it, and its upper bound also
+ * refuses `NaN` and infinity, which Postgres counts as larger than any number. How many
+ * decimals the asset itself allows is the generator's to keep.
+ *
+ * A trade is never updated, so it has no `version`; `updated_at` stays the creation instant.
+ * Two trades of one asset may share a day, so no key forbids it. A portfolio has at most 76
+ * trades and is read whole up to a date, which the index serves.
+ */
+export const investmentTrades = appSchema.table(
+	"investment_trades",
+	{
+		...privateColumns(),
+		assetKey: text("asset_key")
+			.notNull()
+			.references(() => assets.key),
+		tradeDate: date("trade_date", { mode: "string" }).notNull(),
+		side: text("side").notNull(),
+		quantity: numeric("quantity").notNull(),
+	},
+	(t) => [
+		index("investment_trades_user_date_idx").on(t.userId, t.tradeDate),
+		check("investment_trades_side_values", sql`${t.side} IN ('buy', 'sell')`),
+		check(
+			"investment_trades_quantity_range",
+			sql`${t.quantity} > 0 AND ${t.quantity} <= 1000000000000`,
+		),
+		check("investment_trades_quantity_scale", sql`scale(${t.quantity}) <= 8`),
+		check(
+			"investment_trades_date_from_origin",
+			sql`${t.tradeDate} >= '2020-01-01'`,
+		),
 	],
 );
 

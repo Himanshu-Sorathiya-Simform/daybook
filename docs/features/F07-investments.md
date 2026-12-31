@@ -48,15 +48,15 @@ The portfolio is read-only; it exists so the dashboard and charts have real time
 
 **Asset** (reference data. Migrations write the catalog; only the golden loader writes the fixture asset. The runtime role reads both)
 
-| Field            | Meaning                                                                                           | Example                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `key`            | Stable identifier, never changed: the lowercase symbol for catalog assets                         | `mix`                                                   |
-| `symbol`, `name` | Fictional; never a real company or coin                                                           | `MIX`, Mock Index ETF                                   |
-| `type`           | `stock`, `etf`, `crypto`, `mutual_fund`                                                           | `etf`                                                   |
-| `quantityScale`  | Decimal places allowed in quantities                                                              | 0 for stocks and ETFs, 3 for mutual funds, 8 for crypto |
-| `originPrice`    | The base price on the origin date, 2020-01-01. For the fixture asset, its first price             | `10000000000` (100.00 USD)                              |
-| `position`       | Order within its type, 1 to 6: the order of the catalog table below. The generator's picks use it | `1`                                                     |
-| `fixture`        | True only for the golden test asset (BR-F07-17). Price catch-up and the generator skip it         | `false`                                                 |
+| Field            | Meaning                                                                                                                       | Example                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `key`            | Stable identifier, never changed: the lowercase symbol for catalog assets                                                     | `mix`                                                   |
+| `symbol`, `name` | Fictional; never a real company or coin                                                                                       | `MIX`, Mock Index ETF                                   |
+| `type`           | `stock`, `etf`, `crypto`, `mutual_fund`                                                                                       | `etf`                                                   |
+| `quantityScale`  | Decimal places allowed in quantities                                                                                          | 0 for stocks and ETFs, 3 for mutual funds, 8 for crypto |
+| `originPrice`    | The base price on the origin date, 2020-01-01. For the fixture asset, its first price                                         | `10000000000` (100.00 USD)                              |
+| `position`       | Order within its type, 1 to 6: the order of the catalog table below. The generator's picks use it. The fixture asset has none | `1`                                                     |
+| `fixture`        | True only for the golden test asset (BR-F07-17). Price catch-up and the generator skip it                                     | `false`                                                 |
 
 **Price** (reference data, written only by the system module): `(assetKey, date, basePrice)`.
 
@@ -85,13 +85,13 @@ where num/den is the currency's factor below and `e` is its exponent.
 
 **Trade** (private; the portfolio is its trades)
 
-| Field           | Meaning          | Rules                                                                                  |
-| --------------- | ---------------- | -------------------------------------------------------------------------------------- |
-| `id`, `user_id` | P2               |                                                                                        |
-| `assetKey`      | The asset        | References the catalog                                                                 |
-| `tradeDate`     | When it happened | Before the onboarding date (BR-F07-05)                                                 |
-| `side`          | `buy` or `sell`  |                                                                                        |
-| `quantity`      | Units            | Positive decimal, at most the asset's `quantityScale` places; a string in JSON (MON-9) |
+| Field           | Meaning          | Rules                                                                                                                                 |
+| --------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `user_id` | P2               |                                                                                                                                       |
+| `assetKey`      | The asset        | References the catalog                                                                                                                |
+| `tradeDate`     | When it happened | Before the onboarding date (BR-F07-05)                                                                                                |
+| `side`          | `buy` or `sell`  |                                                                                                                                       |
+| `quantity`      | Units            | Positive decimal, at most the asset's `quantityScale` places, which the generator keeps; the table allows 8; a string in JSON (MON-9) |
 
 Trades hold **no money**. Money always comes from a trade's units and a price in the user's current currency. A currency change therefore re-prices the whole portfolio automatically (D-275). A trade happens at the close of its date (golden): its flow is its quantity valued at that date's price.
 
@@ -468,7 +468,8 @@ Read-only, from M5 (P1). The last viewed range's summary, series and holdings ar
 
 **Modules**
 
-- `lib/investments`: the catalog, the answers' types, the messages and range resolution (BR-F07-15), safe in the browser.
+- `lib/investments`: the asset types and their order, the answers' types, the messages and range resolution (BR-F07-15), safe in the browser.
+- `server/investments/catalog`: the 24 assets, with their drift and volatility.
 - `server/investments/prices`: the price step and the pure price function (BR-F07-01).
 - `server/investments/generate`: the pure generator (BR-F07-05).
 - `server/investments/figures`: the pure figure functions (BR-F07-07 to BR-F07-14, BR-F07-19 to BR-F07-28).

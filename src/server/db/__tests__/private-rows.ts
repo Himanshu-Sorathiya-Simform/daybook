@@ -145,6 +145,17 @@ export const PRIVATE_ROWS: { [K in PrivateTable]: (userId: string) => Row } = {
 		overrides: "[]",
 		version: 2,
 	}),
+	// 12 units of Northwind Tech: a catalog asset, so the row needs no fixture.
+	investment_trades: (userId) => ({
+		id: randomUUID(),
+		user_id: userId,
+		created_at: GOLDEN_NOW,
+		updated_at: GOLDEN_NOW,
+		asset_key: "nwt",
+		trade_date: "2026-08-14",
+		side: "buy",
+		quantity: "12",
+	}),
 };
 
 /** Inserts one row into `app.<table>`. Table and column names come from this file only. */
