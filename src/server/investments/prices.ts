@@ -70,8 +70,8 @@ export function priceOn(asset: CatalogAsset, date: string): bigint {
 	const index = dayIndex(date);
 	if (index < 0)
 		throw new RangeError(`There are no prices before ${ORIGIN_DATE}.`);
-	let walk = walks.get(asset.key);
-	if (!walk) walks.set(asset.key, (walk = [asset.originPrice]));
+	const walk = walks.get(asset.key) ?? [asset.originPrice];
+	walks.set(asset.key, walk);
 	while (walk.length <= index)
 		walk.push(nextPrice(asset, dayAt(walk.length), walk.at(-1)!));
 	return walk[index]!;

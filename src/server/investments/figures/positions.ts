@@ -32,18 +32,14 @@ export function positionsAt(data: PortfolioData, date: string): Position[] {
 	for (const trade of data.trades) {
 		if (trade.date > date) break;
 		const { assetKey } = trade;
-		let position = positions.get(assetKey);
-		if (!position)
-			positions.set(
-				assetKey,
-				(position = {
-					assetKey,
-					units: ZERO,
-					cost: ZERO,
-					realized: ZERO,
-					value: ZERO,
-				}),
-			);
+		const position: Position = positions.get(assetKey) ?? {
+			assetKey,
+			units: ZERO,
+			cost: ZERO,
+			realized: ZERO,
+			value: ZERO,
+		};
+		positions.set(assetKey, position);
 		if (trade.side === "buy") position.cost += trade.flow;
 		else {
 			const removed = roundedDivision(

@@ -23,16 +23,16 @@ export function tradeMonths(data: PortfolioData, to: string): TradeMonth[] {
 	for (const trade of newestTrades(data, to)) {
 		const month = monthOf(trade.date);
 		let last = months.at(-1);
-		if (last?.month !== month)
-			months.push(
-				(last = {
-					month,
-					boughtMinor: 0,
-					boughtWithoutMonthlyMinor: 0,
-					soldMinor: 0,
-					trades: [],
-				}),
-			);
+		if (last?.month !== month) {
+			last = {
+				month,
+				boughtMinor: 0,
+				boughtWithoutMonthlyMinor: 0,
+				soldMinor: 0,
+				trades: [],
+			};
+			months.push(last);
+		}
 		last.trades.push(trade);
 		if (trade.side === "sell") last.soldMinor += trade.flowMinor;
 		else {

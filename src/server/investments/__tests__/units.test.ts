@@ -34,6 +34,8 @@ describe("a stored quantity", () => {
 		expect(unitsFrom("7.500", 3)).toBe(BigInt(7_500));
 		expect(unitsFrom("10.0000", 3)).toBe(BigInt(10_000));
 		expect(unitsFrom("10.0", 0)).toBe(BigInt(10));
+		expect(unitsFrom("1.0100", 3)).toBe(BigInt(1_010));
+		expect(unitsFrom("0.000", 3)).toBe(BigInt(0));
 	});
 
 	test.each([
