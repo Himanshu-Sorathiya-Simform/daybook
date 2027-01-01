@@ -6,6 +6,7 @@ import {
 	insertBudgets,
 	insertProfile,
 	type LoadedBudget,
+	loadGoldenPortfolio,
 } from "../../../../../seed/load-golden";
 import { connectOwner } from "../../../db/__tests__/owner";
 import { createUser } from "../../../db/__tests__/private-rows";
@@ -305,16 +306,27 @@ describe("golden October (F08 section 5)", () => {
 		]);
 	});
 
-	test("the placeholder: no portfolio until F07", async () => {
+	// BR-F07-29
+	test("no portfolio without a trade", async () => {
 		expect((await month(golden, "2026-10")).result.investments).toBeNull();
 	});
 
-	// AC-F08-11
-	// Six today: rollup, listTransactions, budgetMonth, subscriptionSummary, goalProgress and
-	// accountEmpty. F07's two loadPortfolio statements bring it to the budget of 8 (D-640).
-	test("runs 6 statements of its budget of 8", async () => {
-		const { statements } = await month(golden, "2026-10");
-		expect(statements).toBe(6);
+	// AC-F08-11: rollup, listTransactions, budgetMonth, subscriptionSummary, goalProgress,
+	// loadPortfolio's two and accountEmpty. Without a trade there are no prices to read.
+	test("the portfolio's October, within the budget of 8 statements", async () => {
+		const who = (await goldenBudgetUser(owner, "dash-investments")).userId;
+		users.push(who);
+		await loadGoldenPortfolio(owner, who);
+		const { result, statements } = await month(who, "2026-10");
+		expect(result.investments).toMatchObject({
+			valueMinor: 198_000,
+			changeMinor: -12_000,
+			twrTenths: -10,
+			asOfPriceDate: "2026-10-31",
+		});
+		expect(result.investments!.series).toHaveLength(31);
+		expect(statements).toBe(8);
+		expect((await month(golden, "2026-10")).statements).toBe(7);
 	});
 
 	// AC-F08-02

@@ -5,9 +5,11 @@ import { parseOwnerEnv, parseServerEnv } from "../../src/server/env";
 import { createUser } from "../../src/server/db/__tests__/private-rows";
 import {
 	GOLDEN_ALL,
+	GOLDEN_ASSET,
 	GOLDEN_BUDGETS,
 	GOLDEN_GOALS,
 	GOLDEN_NOW,
+	GOLDEN_PRICES,
 	GOLDEN_SKIPS,
 	GOLDEN_SUBSCRIPTIONS,
 	goldenRow,
@@ -15,6 +17,7 @@ import {
 import {
 	loadGolden,
 	loadGoldenBudgets,
+	loadGoldenPortfolio,
 	type LoadedBudget,
 	type LoadedGolden,
 } from "../load-golden";
@@ -617,5 +620,58 @@ describe("a load before catch-up (AC-F05-03)", () => {
 	test("does not change the ordinary load", () => {
 		expect(first.rows).toHaveLength(27);
 		expect(first.id(27)).toBeDefined();
+	});
+});
+
+// BR-F07-17, docs/03-golden-dataset.md (Investments)
+describe("the portfolio", () => {
+	test("two loads share one asset and its three prices, and each user gets two trades", async () => {
+		const ids = [
+			await loadGoldenPortfolio(owner, first.userId),
+			await loadGoldenPortfolio(owner, second.userId),
+		];
+		expect(new Set(ids.flat()).size).toBe(4);
+		const asset = await owner.query(
+			`SELECT symbol, name, type, quantity_scale, origin_price::int, position, fixture
+			 FROM app.assets WHERE key = 'golden-mix'`,
+		);
+		expect(asset.rows).toEqual([
+			{
+				symbol: GOLDEN_ASSET.symbol,
+				name: GOLDEN_ASSET.name,
+				type: "etf",
+				quantity_scale: 0,
+				origin_price: 120_481_928,
+				position: null,
+				fixture: true,
+			},
+		]);
+		const prices = await owner.query(
+			`SELECT date::text, base_price::int AS "basePrice" FROM app.asset_prices
+			 WHERE asset_key = 'golden-mix' ORDER BY date`,
+		);
+		expect(prices.rows).toEqual(GOLDEN_PRICES);
+		expect(
+			await asUser(
+				first.userId,
+				`SELECT id, asset_key, trade_date::text, side, quantity::text
+				 FROM app.investment_trades ORDER BY trade_date`,
+			),
+		).toEqual([
+			{
+				id: ids[0]![0],
+				asset_key: "golden-mix",
+				trade_date: "2026-09-30",
+				side: "buy",
+				quantity: "10",
+			},
+			{
+				id: ids[0]![1],
+				asset_key: "golden-mix",
+				trade_date: "2026-10-15",
+				side: "buy",
+				quantity: "10",
+			},
+		]);
 	});
 });

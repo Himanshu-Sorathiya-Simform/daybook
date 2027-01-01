@@ -78,7 +78,7 @@ export type DashboardAnswer = {
 		count: number;
 		upcoming: NextRenewal[];
 	};
-	/** F07's figures. `null` until F07 is built (D-640). */
+	/** F07's figures for the month, `null` without a portfolio (BR-F07-29). */
 	investments: DashboardInvestments | null;
 	/** The month's 8 newest Transactions in list order, with their days' totals. */
 	recent: { items: Transaction[]; groups: GroupTotal[] };
@@ -100,11 +100,13 @@ export type DashboardGoal = Pick<
 	| "locked"
 >;
 
+/** The portfolio in the month (BR-F08-15): its value at the end, or today, and each day's. */
 export type DashboardInvestments = {
 	valueMinor: number;
 	changeMinor: number;
 	twrTenths: number | null;
-	asOfPriceDate: string;
+	/** `null` in a month before the first trade. */
+	asOfPriceDate: string | null;
 	series: { date: string; valueMinor: number }[];
 };
 

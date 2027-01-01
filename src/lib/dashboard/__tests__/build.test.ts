@@ -100,6 +100,7 @@ const october = (changes: Partial<DashboardInput> = {}): DashboardInput => ({
 	budgets: view("2026-10"),
 	subscriptions: SUBSCRIPTIONS,
 	goals: [],
+	investments: null,
 	recent: { items: [] as Transaction[], groups: [] },
 	accountEmpty: false,
 	...changes,
@@ -210,11 +211,21 @@ describe("buildDashboard, golden October (F08 section 5)", () => {
 		]);
 	});
 
-	test("passes the Subscriptions and the recent rows through, and the portfolio stays empty", () => {
+	test("passes the Subscriptions and the recent rows through, and the portfolio too", () => {
 		expect(answer.subscriptions).toBe(SUBSCRIPTIONS);
 		expect(answer.recent).toEqual({ items: [], groups: [] });
 		expect(answer.goals).toEqual([]);
 		expect(answer.investments).toBeNull();
+		const investments = {
+			valueMinor: 198_000,
+			changeMinor: -12_000,
+			twrTenths: -10,
+			asOfPriceDate: "2026-10-31",
+			series: [{ date: "2026-10-31", valueMinor: 198_000 }],
+		};
+		expect(buildDashboard(october({ investments })).investments).toBe(
+			investments,
+		);
 	});
 
 	// BR-F08-13: the first 4 active Goals, in the order given, with the widget's fields alone.

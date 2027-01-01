@@ -5,13 +5,16 @@ import type { GoalRecord } from "@/lib/goals/model";
 
 import {
 	GOLDEN_ALL,
+	GOLDEN_ASSET,
 	GOLDEN_BUDGETS,
 	GOLDEN_GOALS,
 	GOLDEN_NOW,
+	GOLDEN_PRICES,
 	GOLDEN_PROFILE,
 	GOLDEN_SKIPS,
 	GOLDEN_SUBSCRIPTIONS,
 	GOLDEN_TODAY,
+	GOLDEN_TRADES,
 	type GoldenSubscription,
 	type GoldenTransaction,
 } from "./golden";
@@ -295,4 +298,43 @@ export async function loadGoldenBudgets(
 	}));
 	await insertBudgets(client, userId, budgets);
 	return budgets;
+}
+
+/**
+ * Loads golden's portfolio for `userId` (docs/03-golden-dataset.md, Investments): the fixture
+ * asset and its three prices, which every load shares and only the first one writes, then the two
+ * trades. Kept apart from `loadGolden` for the reason `loadGoldenBudgets` is. Returns the trades'
+ * ids, by date.
+ */
+export async function loadGoldenPortfolio(
+	client: ClientBase,
+	userId: string,
+): Promise<string[]> {
+	const { key, symbol, name, type, quantityScale } = GOLDEN_ASSET;
+	await client.query(
+		`INSERT INTO app.assets (key, symbol, name, type, quantity_scale, origin_price, fixture)
+		 VALUES ($1, $2, $3, $4, $5, $6, true)
+		 ON CONFLICT (key) DO NOTHING`,
+		[key, symbol, name, type, quantityScale, GOLDEN_PRICES[0].basePrice],
+	);
+	await client.query(
+		`INSERT INTO app.asset_prices (asset_key, date, base_price)
+		 SELECT $1, price.date, price."basePrice"
+		 FROM jsonb_to_recordset($2::jsonb) AS price(date date, "basePrice" bigint)
+		 ON CONFLICT (asset_key, date) DO NOTHING`,
+		[key, JSON.stringify(GOLDEN_PRICES)],
+	);
+	const prefix = loadPrefix();
+	const trades = GOLDEN_TRADES.map((trade) => ({
+		...trade,
+		id: reId(trade.id, prefix),
+	}));
+	await client.query(
+		`INSERT INTO app.investment_trades
+		   (id, user_id, created_at, updated_at, asset_key, trade_date, side, quantity)
+		 SELECT trade.id, $1, $2, $2, $3, trade.date, trade.side, trade.quantity
+		 FROM jsonb_to_recordset($4::jsonb) AS trade(id uuid, date date, side text, quantity numeric)`,
+		[userId, GOLDEN_NOW, key, JSON.stringify(trades)],
+	);
+	return trades.map((trade) => trade.id);
 }

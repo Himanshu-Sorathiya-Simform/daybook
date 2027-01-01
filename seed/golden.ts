@@ -23,7 +23,7 @@ export const GOLDEN_PROFILE = {
 
 /** Fixed UUIDv7 ids, so the fixture loads at most once per database (BR-F15-26). The fourth
  * group names the kind: 8000 Transactions, 8001 Goals, 8002 Subscriptions, 8003 pending,
- * 8004 Budgets, 8005 skipped charges. */
+ * 8004 Budgets, 8005 skipped charges, 8006 investment trades. */
 const id = (kind: string, n: number) =>
 	`0199a000-0000-7000-${kind}-${String(n).padStart(12, "0")}`;
 
@@ -369,3 +369,26 @@ export function goldenRow(n: number): GoldenTransaction {
 		throw new RangeError(`The golden dataset has rows #1 to #27, not #${n}.`);
 	return row;
 }
+
+/** The fixture asset of golden's portfolio (F07, BR-F07-17). Price catch-up and the portfolio
+ * generator skip it, so it keeps exactly `GOLDEN_PRICES`. */
+export const GOLDEN_ASSET = {
+	key: "golden-mix",
+	symbol: "MIX",
+	name: "Mock Index ETF (golden)",
+	type: "etf",
+	quantityScale: 0,
+} as const;
+
+/** Its three prices, in 10^-8 USD. At 83 rupees each is exactly ₹100.00, ₹110.00 and ₹99.00. */
+export const GOLDEN_PRICES = [
+	{ date: "2026-09-30", basePrice: 120_481_928 },
+	{ date: "2026-10-15", basePrice: 132_530_120 },
+	{ date: "2026-10-31", basePrice: 119_277_108 },
+] as const;
+
+/** Golden's two trades. */
+export const GOLDEN_TRADES = [
+	{ id: id("8006", 1), date: "2026-09-30", side: "buy", quantity: "10" },
+	{ id: id("8006", 2), date: "2026-10-15", side: "buy", quantity: "10" },
+] as const;
