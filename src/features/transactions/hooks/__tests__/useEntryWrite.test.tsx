@@ -12,7 +12,10 @@ import { renderHookInApp } from "./helpers";
 
 const network = setupServer();
 beforeAll(() => network.listen({ onUnhandledFrame: "error" }));
-afterEach(() => network.resetHandlers());
+afterEach(() => {
+	network.resetHandlers();
+	vi.useRealTimers();
+});
 afterAll(() => network.close());
 
 const LOCALE: EntryLocale = {
@@ -191,24 +194,31 @@ describe("what a refusal says and refreshes", () => {
 		expect(result.current.failure).toBe("Your change wasn't saved. Try again.");
 	});
 
-	test("a date refused on an edit names the row's own window; on a create it keeps the server's words", () => {
-		const refusal = () =>
-			new ApiRequestError("http", {
-				status: 422,
-				code: "date_out_of_window",
-				message: "",
-				fields: { occurredOn: "Server words." },
-				details: { firstOn: "2026-10-06", lastOn: "2026-10-16" },
-			});
-		const edit = setup(row());
-		act(() => edit.result.current.refused(refusal()));
-		expect(edit.result.current.server.date).toBe(
-			"Choose a date from 6 Oct to 16 Oct.",
-		);
-		const create = setup();
-		act(() => create.result.current.refused(refusal()));
-		expect(create.result.current.server.date).toBe("Server words.");
-	});
+	test.each([
+		["in the same year", "2026-11-02T06:30:00Z", "6 Oct to 16 Oct"],
+		["in a later year", "2027-01-01T06:30:00Z", "6 Oct 2026 to 16 Oct 2026"],
+	])(
+		"a date refused on an edit names the row's own window, %s; on a create it keeps the server's words",
+		(_, now, days) => {
+			vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+			const refusal = () =>
+				new ApiRequestError("http", {
+					status: 422,
+					code: "date_out_of_window",
+					message: "",
+					fields: { occurredOn: "Server words." },
+					details: { firstOn: "2026-10-06", lastOn: "2026-10-16" },
+				});
+			const edit = setup(row());
+			act(() => edit.result.current.refused(refusal()));
+			expect(edit.result.current.server.date).toBe(
+				`Choose a date from ${days}.`,
+			);
+			const create = setup();
+			act(() => create.result.current.refused(refusal()));
+			expect(create.result.current.server.date).toBe("Server words.");
+		},
+	);
 
 	test("Keep theirs puts the saved row in every list, a charge's Subscription included", async () => {
 		const { result, queryClient } = setup(row());
