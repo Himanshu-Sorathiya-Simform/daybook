@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { ASSET_TYPES } from "@/lib/investments/assets";
-import { CATALOG, ORIGIN_DATE } from "../catalog";
+import { CATALOG } from "../catalog";
 
 const spec = readFileSync("docs/features/F07-investments.md", "utf8");
 
@@ -26,10 +26,6 @@ function specRow(type: string) {
 }
 
 const ofType = (type: string) => CATALOG.filter((asset) => asset.type === type);
-
-test("prices start on 2020-01-01 (BR-F07-01)", () => {
-	expect(ORIGIN_DATE).toBe("2020-01-01");
-});
 
 // D-106
 test("holds 24 assets with their own keys, symbols and names, 6 of each type", () => {

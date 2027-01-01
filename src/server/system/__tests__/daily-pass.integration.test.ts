@@ -10,6 +10,7 @@ import { Timing } from "../../api/timing";
 import { systemPool } from "../../db/pools";
 import { parseOwnerEnv } from "../../env";
 import {
+	catchUpPricesStep,
 	DAILY_PASS_STEPS,
 	type DailyPassStep,
 	resetDailyPassNote,
@@ -40,6 +41,9 @@ beforeAll(async () => {
 		connectionString: parseOwnerEnv(process.env).DATABASE_URL_OWNER,
 	});
 	await owner.connect();
+	// These days are decades ahead, and price catch-up would fill every day until them. It has
+	// its own file, `prices.integration.test.ts`; `testStep` stands in for it here.
+	DAILY_PASS_STEPS.splice(DAILY_PASS_STEPS.indexOf(catchUpPricesStep), 1);
 	DAILY_PASS_STEPS.push(testStep);
 });
 
@@ -113,7 +117,7 @@ test("the next UTC day runs again, whatever any user's zone", async () => {
 	expect(calls).toEqual([DAY_1, DAY_2]);
 });
 
-// AC-P2-26 (the half that needs no prices: F07 adds them)
+// AC-P2-26
 test("two runs at once write the marker and run each step once", async () => {
 	await Promise.all([runDailyPassIfDue(DAY_1), runDailyPassIfDue(DAY_1)]);
 	expect(await markers()).toEqual(["2099-01-01"]);

@@ -1,9 +1,6 @@
 import "server-only";
 import type { AssetType } from "@/lib/investments/assets";
 
-/** The first day with prices (BR-F07-01). */
-export const ORIGIN_DATE = "2020-01-01";
-
 /** One of the 24 fictional assets (F07 section 3, D-272). */
 export type CatalogAsset = {
 	/** The stable identifier: the lowercase symbol. */
