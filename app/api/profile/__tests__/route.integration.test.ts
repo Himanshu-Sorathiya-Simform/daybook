@@ -12,6 +12,10 @@ import {
 	freezeGoldenClock,
 } from "@/server/api/__tests__/endpoint";
 import { signedInUser } from "@/server/auth/__tests__/sessions";
+import {
+	generatedTrades,
+	storedTrades,
+} from "@/server/dal/investments/__tests__/trades";
 import { serverEnv } from "@/server/env";
 import { GET as listTransactions } from "../../transactions/route";
 import { GET, POST } from "../route";
@@ -277,6 +281,95 @@ describe("POST /api/profile (BR-F02-08)", () => {
 		expect(row!.last_catch_up_on).toBe("2026-11-02");
 		// The catch-up update never bumps the version (BR-P2-14).
 		expect(row!.version).toBe(1);
+	});
+
+	// AC-F07-25
+	describe("the portfolio (BR-F07-04)", () => {
+		test("is written with the profile: the generated trades, at the request's clock", async () => {
+			const who = await newUser("profile-portfolio");
+			expect((await post(who, INDIA)).status).toBe(201);
+			const trades = await storedTrades(owner, who.id);
+			expect(trades).toEqual(generatedTrades(who.id, "2026-11-02"));
+			expect(trades.length).toBeGreaterThanOrEqual(64);
+			const { rows } = await owner.query<{
+				id: string;
+				at: Date;
+				changed: Date;
+			}>(
+				`SELECT id, created_at AS at, updated_at AS changed
+				 FROM app.investment_trades WHERE user_id = $1`,
+				[who.id],
+			);
+			for (const row of rows) {
+				expect(row.id).toMatch(UUID_V7);
+				expect(row.at.toISOString()).toBe(GOLDEN_NOW);
+				expect(row.changed.toISOString()).toBe(GOLDEN_NOW);
+			}
+		});
+
+		test("starts from today in the chosen zone, not in UTC or India", async () => {
+			const who = await newUser("profile-portfolio-zone");
+			await post(who, {
+				country: "US",
+				currency: "USD",
+				timezone: "America/Los_Angeles",
+				weekStart: "sunday",
+			});
+			// 22:30 on 1 November in Los Angeles.
+			expect(await storedTrades(owner, who.id)).toEqual(
+				generatedTrades(who.id, "2026-11-01"),
+			);
+		});
+
+		// AC-F07-05
+		test("differs between two users of the same day, whatever their currency", async () => {
+			const [first, second] = [
+				await newUser("profile-portfolio-a"),
+				await newUser("profile-portfolio-b"),
+			];
+			await post(first, INDIA);
+			await post(second, { ...INDIA, currency: "USD" });
+			const [ours, theirs] = [
+				await storedTrades(owner, first.id),
+				await storedTrades(owner, second.id),
+			];
+			expect(ours).not.toEqual(theirs);
+			// The currency plays no part in it.
+			expect(theirs).toEqual(generatedTrades(second.id, "2026-11-02"));
+		});
+
+		test("is written once by a repeat, a second create and two at the same moment", async () => {
+			const who = await newUser("profile-portfolio-once");
+			const key = randomUUIDv7();
+			await Promise.all([
+				post(who, INDIA, { "idempotency-key": key }),
+				post(who, INDIA, { "idempotency-key": key }),
+				post(who, INDIA),
+			]);
+			await post(who, INDIA, { "idempotency-key": key });
+			await post(who, INDIA);
+			expect(await storedTrades(owner, who.id)).toEqual(
+				generatedTrades(who.id, "2026-11-02"),
+			);
+		});
+
+		test("is not given to a profile that was already there without one", async () => {
+			const who = await goldenUser("profile-portfolio-existing");
+			expect((await post(who, INDIA)).status).toBe(200);
+			expect(await storedTrades(owner, who.id)).toEqual([]);
+		});
+
+		test("a refused create writes no trade", async () => {
+			const who = await newUser("profile-portfolio-refused");
+			await post(who, { ...INDIA, timezone: "Asia/Dubai" });
+			expect(await storedTrades(owner, who.id)).toEqual([]);
+		});
+
+		test("leaves the currency editable (BR-F02-14)", async () => {
+			const who = await newUser("profile-portfolio-currency");
+			const answer = await post(who, INDIA);
+			expect(answer.body).toMatchObject({ data: { currencyEditable: true } });
+		});
 	});
 
 	describe("idempotency (BR-P2-18)", () => {

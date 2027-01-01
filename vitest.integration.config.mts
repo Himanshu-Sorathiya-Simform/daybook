@@ -6,12 +6,16 @@ import { configDefaults, defineConfig } from "vitest/config";
  * - verify breaks the schema inside rolled-back transactions, which lock the tables it touches;
  * - scripts runs bootstrap, which sets every role's password again;
  * - auth adds a temporary constraint to `auth.account`, which would fail other sign-ups;
- * - daily-pass writes the shared day markers and purges every user's old records. */
+ * - daily-pass writes the shared day markers and purges every user's old records;
+ * - prices removes and writes the shared asset prices;
+ * - investments gives a portfolio to every user of the database without one. */
 const SERIAL = [
 	"scripts/db/__tests__/verify.integration.test.ts",
 	"scripts/db/__tests__/scripts.integration.test.ts",
 	"src/server/auth/__tests__/auth.integration.test.ts",
 	"src/server/system/__tests__/daily-pass.integration.test.ts",
+	"src/server/system/__tests__/prices.integration.test.ts",
+	"scripts/db/__tests__/investments.integration.test.ts",
 ];
 
 /** The database tests (`pnpm test:integration`): `*.integration.test.ts` files, run in Node

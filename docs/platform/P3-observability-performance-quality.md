@@ -136,7 +136,7 @@ P2's startup validation (BR-P2-38) treats the Sentry variables, `SANITY_WRITE_TO
     - `/api/dashboard`;
     - `/api/budgets`, `/api/subscriptions` and `/api/goals`;
     - each `/api/analytics/*` endpoint over a 5-year monthly range, except the heat map with `year` set to the current year, and Goal progress with the 5 oldest active Goals;
-    - `/api/investments/*` with `range=1y`;
+    - `/api/investments/*` with `range=1y`, and its largest holding for `/assets/[key]`;
     - `/api/insights`;
     - `/api/search` with `q=swi`, every scope. Its Learn call runs after the commit and is timed apart as `after;dur` (D-386; F13, AC-F13-10);
     - the monthly report JSON.

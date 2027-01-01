@@ -24,6 +24,8 @@ describe("TABLE_CLASSES", () => {
 		expect(Object.fromEntries(others)).toEqual({
 			currencies: "reference",
 			categories: "reference",
+			assets: "reference",
+			asset_prices: "reference",
 			daily_pass_markers: "system",
 		});
 	});

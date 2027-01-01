@@ -8,6 +8,8 @@ import {
 	INCOME_CATEGORIES,
 } from "@/lib/categories";
 import { CURRENCY_EXPONENTS } from "@/lib/currency";
+import { QUANTITY_SCALES } from "@/lib/investments/assets";
+import { CATALOG } from "../../investments/catalog";
 
 const MIGRATIONS = "drizzle";
 
@@ -52,6 +54,21 @@ describe("reference rows", () => {
 			String(index + 1),
 		]);
 		expect(insertedRows("categories")).toEqual(expected);
+	});
+
+	// D-106, D-272
+	test("assets equal the catalog: key, symbol, name, type, scale, origin price and order", () => {
+		expect(insertedRows("assets")).toEqual(
+			CATALOG.map((asset) => [
+				asset.key,
+				asset.symbol,
+				asset.name,
+				asset.type,
+				String(QUANTITY_SCALES[asset.type]),
+				String(asset.originPrice),
+				String(asset.position),
+			]),
+		);
 	});
 });
 
@@ -284,6 +301,83 @@ describe("0010_goals, the hand-written parts", () => {
 		expect(statements[statement('"transactions_goal_fk"')]).toContain(
 			"ON DELETE no action",
 		);
+	});
+
+	test("every statement is split by a breakpoint, so none runs two statements at once", () => {
+		for (const candidate of statements) {
+			const code = candidate
+				.split("\n")
+				.filter((line) => !line.trim().startsWith("--"))
+				.join("\n");
+			expect(
+				code.split(";").filter((part) => part.trim() !== ""),
+			).toHaveLength(code.trim() === "" ? 0 : 1);
+		}
+	});
+});
+
+describe("0011_investments, the hand-written parts", () => {
+	const sql = readFileSync(join(MIGRATIONS, "0011_investments.sql"), "utf8");
+	const statements = sql.split("--> statement-breakpoint");
+	const statement = (text: string) =>
+		statements.findIndex((candidate) => candidate.includes(text));
+	const CRUD = "SELECT, INSERT, UPDATE, DELETE";
+
+	test("the trades have RLS enabled and forced, the two policies and the two grants", () => {
+		for (const text of [
+			'ALTER TABLE "app"."investment_trades" ENABLE ROW LEVEL SECURITY',
+			'ALTER TABLE "app"."investment_trades" FORCE ROW LEVEL SECURITY',
+			'CREATE POLICY owner_isolation ON "app"."investment_trades" FOR ALL TO daybook_runtime',
+			'CREATE POLICY system_access ON "app"."investment_trades" FOR ALL TO daybook_system',
+			`GRANT ${CRUD} ON "app"."investment_trades" TO daybook_runtime`,
+			`GRANT ${CRUD} ON "app"."investment_trades" TO daybook_system`,
+		])
+			expect(statement(text), text).toBeGreaterThan(-1);
+		expect(sql).not.toMatch(/GRANT ALL|TO PUBLIC|BYPASSRLS|SECURITY DEFINER/i);
+	});
+
+	test("the policies carry the same expressions as the Goals'", () => {
+		const policies = (name: string, table: string) =>
+			readFileSync(join(MIGRATIONS, name), "utf8")
+				.split("--> statement-breakpoint")
+				.filter((each) =>
+					new RegExp(`CREATE POLICY \\w+ ON "app"."${table}"`).test(each),
+				)
+				.map((each) =>
+					each
+						.slice(each.indexOf("CREATE POLICY"))
+						.replaceAll(`"${table}"`, "<table>")
+						.replace(/\s+/g, " ")
+						.trim(),
+				);
+		const expected = policies("0010_goals.sql", "goals");
+		expect(expected).toHaveLength(2);
+		expect(policies("0011_investments.sql", "investment_trades")).toEqual(
+			expected,
+		);
+	});
+
+	// SEC-3
+	test.each(["assets", "asset_prices"])(
+		"%s is read by the runtime role and written by the system role alone",
+		(table) => {
+			const grants = statements
+				.map((each) => /GRANT [^;]*;/.exec(each)?.[0])
+				.filter((grant) => grant?.includes(`"app"."${table}"`));
+			expect(grants).toEqual([
+				`GRANT SELECT ON "app"."${table}" TO daybook_runtime;`,
+				`GRANT ${CRUD} ON "app"."${table}" TO daybook_system;`,
+			]);
+			expect(sql).not.toContain(`"app"."${table}" ENABLE ROW LEVEL SECURITY`);
+		},
+	);
+
+	// BR-F07-02: about 61,000 rows, which the daily pass and the script generate.
+	test("writes the assets and no price", () => {
+		expect(statement('INSERT INTO "app"."assets"')).toBeGreaterThan(
+			statement('CREATE TABLE "app"."assets"'),
+		);
+		expect(sql).not.toMatch(/INSERT INTO "app"\."asset_prices"/);
 	});
 
 	test("every statement is split by a breakpoint, so none runs two statements at once", () => {

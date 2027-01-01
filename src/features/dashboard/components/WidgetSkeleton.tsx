@@ -128,7 +128,7 @@ const goalsBody = () => (
 	</ul>
 );
 
-/** The one line Investments shows until F07: an empty state's own line. */
+/** The one line Investments shows until its page is built: an empty state's own line. */
 const emptyLine = () => (
 	<div className="py-2">
 		<LineSkeleton

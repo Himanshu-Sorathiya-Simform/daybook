@@ -4,6 +4,7 @@ import { utcDate } from "@/lib/time";
 import { describeError } from "../api/errors";
 import { type Timing, timeQueries } from "../api/timing";
 import { systemPool } from "../db/pools";
+import { catchUpPrices } from "./prices";
 
 /** One task of the daily pass. It runs inside the pass's system transaction, so its writes
  * commit with the day's marker or not at all. */
@@ -23,9 +24,17 @@ export const purgeIdempotencyRecords: DailyPassStep = async (client, now) => {
 	]);
 };
 
-/** The pass's tasks, in order. Price catch-up (JOB-3, F07) and the processed Stripe event
- * purge (F12) join this list when those features are built (D-437). */
-export const DAILY_PASS_STEPS: DailyPassStep[] = [purgeIdempotencyRecords];
+/** Price catch-up (JOB-3, BR-F07-02): each catalog asset's prices up to today's UTC date. */
+export const catchUpPricesStep: DailyPassStep = async (client, now) => ({
+	pricesUpdated: (await catchUpPrices(client, now)) > 0,
+});
+
+/** The pass's tasks, in order. The processed Stripe event purge (F12) joins this list when
+ * that feature is built (D-437). */
+export const DAILY_PASS_STEPS: DailyPassStep[] = [
+	catchUpPricesStep,
+	purgeIdempotencyRecords,
+];
 
 /** After a failure, the process waits this long before trying again (BR-P2-27). */
 const RETRY_AFTER_MS = 60 * 1000;

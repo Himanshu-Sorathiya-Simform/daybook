@@ -6,9 +6,9 @@ import { WIDGET_TEXT } from "../lib/messages";
 import { WidgetFrame } from "./WidgetFrame";
 
 /**
- * Investments (BR-F08-15). Until F07 is built the dashboard has no portfolio (`investments:
- * null`), and this reads "No investments yet." with no Simulated badge (D-640); F07 brings the
- * value, the change, the return and the sparkline with the portfolio itself.
+ * Investments (BR-F08-15). The dashboard's answer already carries the portfolio, but until the
+ * Investments page is built this reads "No investments yet." with no Simulated badge (D-640);
+ * the page brings the value, the change, the return and the sparkline.
  */
 export function InvestmentsWidget() {
 	return (

@@ -15,7 +15,7 @@ Every figure comes from the same server functions as the Transactions list, the 
 | Milestone  | M3 (dashboard, saved views and their sync). Pending annotations, the persisted cache, offline reading and the views' local copy (offline Customize, tab-to-tab sync) arrive with P1 (M5, D-641). The insights widget arrives with F10 (M6) and Latest from Learn with F14 (M7); until then both are absent from the registry                                                         |
 | Plan       | Free and Premium. One widget is Premium: the calendar heat map (`analytics.heatmap.view`). Drag-and-drop is Stretch (`dashboard.dragAndDrop`)                                                                                                                                                                                                                                        |
 | Depends on | [F03](F03-transactions.md), [F04](F04-budgets.md), [F05](F05-subscriptions.md), [F06](F06-goals.md), [F07](F07-investments.md) for figures; [F02](F02-onboarding-profile-settings.md) (month, locale, week start); [P4](../platform/P4-capabilities.md) (`<Gate>`); F09 (chart rules, the heat map), F10 (insights), F14 (posts), F15 (Load demo data, `accountEmpty`), P1 (offline) |
-| Decisions  | D-25, D-40, D-54, D-55, D-63, D-108 to D-111, D-113, D-114, D-116, D-117, D-120, D-183, D-185, D-279 to D-283, D-293 to D-295, D-385, D-632 to D-670, D-688, D-690, D-712                                                                                                                                                                                                            |
+| Decisions  | D-25, D-40, D-54, D-55, D-63, D-108 to D-111, D-113, D-114, D-116, D-117, D-120, D-183, D-185, D-279 to D-283, D-293 to D-295, D-385, D-632 to D-670, D-688, D-690, D-712, D-731                                                                                                                                                                                                     |
 
 ## 1. User stories
 
@@ -105,7 +105,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     - **The series:** `incomeExpenses` is the 12 months ending at M, with 0 for a month without rows; `months` is each month's Out from `earliestMonth` to the current month, for the month menu. Both come from one monthly grouping of `rollup`.
     - **Budgets and renewals:** `budgets` carries F04's overall figure, its top 5, the state counts, how many Budgets the month has (`count`) and the unbudgeted categories with spending; `recent` holds the 8 rows and their days' totals (`items` and `groups`); `subscriptions` carries F05's costs and its next 4 renewals.
 
-    The dashboard, the Transactions list and the reports therefore cannot disagree (root success criterion 1, TST-2). Until F07 is built, `investments` is `null`; it adds its statements to BR-F08-04's budget when it arrives (D-640).
+    The dashboard, the Transactions list and the reports therefore cannot disagree (root success criterion 1, TST-2). An account without a portfolio gets `investments: null`, and so does every account in a month before 2020 (F07, BR-F07-29, D-731).
 
 - **BR-F08-04** **Statement budget** (D-293). After the wrapper's setup, the handler runs at most 8 SQL statements:
     1. `rollup`: every Transaction figure, the daily and monthly series and the earliest `occurredOn`, in one statement;
@@ -172,7 +172,7 @@ The month summary is not a widget (D-632). It is always shown above the widgets,
     - a sparkline of M's daily values, through today;
     - the label "Simulated".
 
-    Without a portfolio (`investments: null`) it reads "No investments yet." with no badge, which is all it shows until F07 is built (D-640).
+    Without a portfolio (`investments: null`) it reads "No investments yet." with no badge. Until the Investments page is built it reads that for every account, and the figures wait in the answer (D-640).
 
     The sparkline is an image with a text label: "Portfolio value from ₹1,000.00 on 1 Oct to ₹1,980.00 on 31 Oct; lowest ₹1,000.00, highest ₹2,200.00." The full series, with View as table, is on Investments. Selecting the widget opens `/investments?from=<first day of M>&to=<last day of M, or today>`, which shows the same figures (F07, BR-F07-15).
 

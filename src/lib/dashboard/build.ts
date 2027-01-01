@@ -13,7 +13,11 @@ import type { NextRenewal } from "@/lib/subscriptions/answers";
 import type { GroupTotal } from "@/lib/transactions/answers";
 import type { Transaction } from "@/lib/transactions/model";
 
-import type { DashboardAnswer, DashboardGoal } from "./answers";
+import type {
+	DashboardAnswer,
+	DashboardGoal,
+	DashboardInvestments,
+} from "./answers";
 import {
 	budgetCounts,
 	changeTenths,
@@ -47,6 +51,8 @@ export type DashboardInput = {
 	};
 	/** Every Goal, in the Goals page's order (BR-F06-35). */
 	goals: readonly GoalItem[];
+	/** The month's portfolio, or `null` without one (F07). */
+	investments: DashboardInvestments | null;
 	recent: { items: Transaction[]; groups: GroupTotal[] };
 	accountEmpty: boolean;
 };
@@ -88,8 +94,7 @@ function widgetGoals(goals: readonly GoalItem[]): DashboardGoal[] {
 }
 
 /** The dashboard's answer (F08 section 15): every figure from the owning functions' results,
- * with the comparisons and series the page needs worked out once, here. The portfolio is a
- * placeholder until F07 is built (D-640). */
+ * with the comparisons and series the page needs worked out once, here. */
 export function buildDashboard(input: DashboardInput): DashboardAnswer {
 	const { month, totals, budgets } = input;
 	const current = input.today.slice(0, 7);
@@ -170,8 +175,7 @@ export function buildDashboard(input: DashboardInput): DashboardAnswer {
 		})),
 		goals: widgetGoals(input.goals),
 		subscriptions: input.subscriptions,
-		// TODO(F07): loadPortfolio's figures and series.
-		investments: null,
+		investments: input.investments,
 		recent: input.recent,
 	};
 }
